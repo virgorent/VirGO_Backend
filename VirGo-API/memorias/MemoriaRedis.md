@@ -12,6 +12,5 @@
 
 ## Pendiente
 
-- Crear la base en Upstash y guardar la conexión en SSM (T9803, T9804).
-- Correr `RedisCacheTests` con `VIRGO_TEST_REDIS` contra Upstash (CA-04).
+- Guardar la conexión en SSM (T9804). La base de Upstash ya existe y pasó CA-04 (2026-11-29).
 - Medir comandos y costo una semana después de desplegar (T9807).

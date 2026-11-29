@@ -5,7 +5,7 @@
 | CA-01 | `VenueListIsCachedPerFilter` | ✅ |
 | CA-02 | `CacheFailureFallsBackToTheSource`, `CatalogStillWorksWhenRedisIsDown` | ✅ |
 | CA-03 | `KeysDoNotExposeClientInput` | ✅ |
-| CA-04 | `RedisCacheTests` (3 pruebas) con `VIRGO_TEST_REDIS` apuntando a Upstash | ⏳ |
+| CA-04 | `RedisCacheTests` 3/3 contra Upstash (us-east-1, TLS) en 5 s; PING 68 ms (2026-11-29) | ✅ |
 | CA-05 | Costo tras desplegar | ⏳ |
 | CA-06 | `EditingAVenueRefreshesEveryFilteredList`, `PublishingAVenueRefreshesEveryFilteredList` | ✅ |
 | CA-07 | `AFailedPublishKeepsTheCachedLists` | ✅ |
