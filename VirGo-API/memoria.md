@@ -476,6 +476,17 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Cómo se detectó:** `RedisCacheTests` pasó 1/3 (solo la prueba que no depende de escribir), aunque el `PING` respondía.
 - **Corrección:** con la credencial completa, `RedisCacheTests` 3/3; el parámetro se reemplazó (versión 2) y se verificó que ya no usa `default_ro`. El script local de conexión ahora rechaza credenciales `*_ro`.
 - **Lección:** un `PING` no prueba escritura; validar siempre con `RedisCacheTests` antes de guardar en SSM.
+
+### 2026-11-29 · Compresión de respuestas (spec 102)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `102-compresion-respuestas` (T10201–T10204). **Aprobado por Karasu** («Apruebo 102 y 103», 2026-11-29).
+- **Origen:** la auditoría con los prompts de evaluación v2 del profesor marcó *payload compression* como faltante.
+- **Qué se hizo:** `ResponseCompression` con Brotli (preferido) y Gzip, nivel `Fastest`, para `application/json` y `application/problem+json`. Se excluye `/api/v1/auth` porque sus respuestas llevan tokens (BREACH). La prueba de humo verifica el catálogo comprimido en producción.
+- **Evidencia:** 7 pruebas nuevas en `CompressionTests`; todas las suites en verde (306 pruebas); el adaptador de Lambda registra `gzip`, `deflate` y `br`.
+- **Costo:** $0.
+- **Pendiente:** revisión del PR, despliegue y humo (CA-06).
+
 ### 2026-11-29 · Paginación de listados (spec 103)
 
 - **Autor:** Karasu (líder) + Claude.
