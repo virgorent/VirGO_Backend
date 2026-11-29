@@ -12,5 +12,6 @@
 
 ## Pendiente
 
-- Guardar la conexión en SSM (T9804). La base de Upstash ya existe y pasó CA-04 (2026-11-29).
+- La conexión ya está en SSM (T9804, 2026-11-29). Credenciales de Upstash rotadas ese día: la contraseña anterior quedó expuesta en el chat y ya no funciona.
+- Confirmar en el panel de Upstash que llegan comandos después del siguiente arranque o despliegue de la API.
 - Medir comandos y costo una semana después de desplegar (T9807).
