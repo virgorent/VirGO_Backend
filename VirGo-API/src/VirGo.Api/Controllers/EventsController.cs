@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using VirGo.Api.Paging;
+using VirGo.Application.Common;
 using VirGo.Application.Events;
 using VirGo.Application.Marketplace;
 using VirGo.Domain.Events;
@@ -19,12 +21,14 @@ public sealed class EventsController(IEventRepository events, IVenueRepository v
     private static readonly string[] GuestStatuses = ["confirmed", "pending", "declined"];
 
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    public async Task<IActionResult> List([FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
         var userId = CurrentUserId();
         if (userId is null) return Unauthorized();
-        var result = await events.ListForOwnerAsync(userId, cancellationToken);
-        return Ok(new { data = result.Select(ToResponse) });
+        var pageErrors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
+        if (pageErrors.Count > 0) return ValidationProblem(pageErrors);
+        var paged = PagedList.From(await events.ListForOwnerAsync(userId, pageRequest, cancellationToken), pageRequest);
+        return Ok(new { data = paged.Items.Select(ToResponse), page = PageQuery.Meta(paged) });
     }
 
     [HttpPost]

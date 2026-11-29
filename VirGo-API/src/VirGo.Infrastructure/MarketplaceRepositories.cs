@@ -1,6 +1,7 @@
 using System.Globalization;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using VirGo.Application.Common;
 using VirGo.Application.Jobs;
 using VirGo.Application.Marketplace;
 using VirGo.Domain.Marketplace;
@@ -33,13 +34,18 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         }
     ];
 
-    public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        page ??= PageRequest.First;
         var result = venues.Where(venue =>
             (string.IsNullOrWhiteSpace(zone) || string.Equals(zone, venue.Zone, StringComparison.OrdinalIgnoreCase))
             && (string.IsNullOrWhiteSpace(category) || venue.Categories.Contains(category, StringComparer.OrdinalIgnoreCase))
-            && venue.Status == "published").ToArray();
+            && venue.Status == "published")
+            .OrderBy(venue => venue.Id, StringComparer.Ordinal)
+            .Skip(page.Skip)
+            .Take(page.Fetch)
+            .ToArray();
         return Task.FromResult<IReadOnlyList<Venue>>(result);
     }
 
@@ -163,12 +169,15 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<Quote>> ListVisibleAsync(string clientId, IReadOnlyCollection<string> targetIds, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Quote>> ListVisibleAsync(string clientId, IReadOnlyCollection<string> targetIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        page ??= PageRequest.First;
         lock (gate)
         {
-            var visible = quotes.Where(quote => quote.ClientId == clientId || targetIds.Contains(quote.TargetId, StringComparer.Ordinal)).OrderByDescending(quote => quote.CreatedAt).Take(100).ToArray();
+            var visible = quotes.Where(quote => quote.ClientId == clientId || targetIds.Contains(quote.TargetId, StringComparer.Ordinal))
+                .OrderByDescending(quote => quote.CreatedAt).ThenBy(quote => quote.Id, StringComparer.Ordinal)
+                .Skip(page.Skip).Take(page.Fetch).ToArray();
             return Task.FromResult<IReadOnlyList<Quote>>(visible);
         }
     }
@@ -252,10 +261,16 @@ public sealed class InMemoryBookingRepository : IBookingRepository
     private readonly Dictionary<string, Booking> idempotentBookings = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
 
-    public Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        lock (gate) return Task.FromResult<IReadOnlyList<Booking>>(bookings.Where(booking => booking.ClientId == userId || venueIds.Contains(booking.VenueId, StringComparer.Ordinal)).OrderByDescending(booking => booking.CreatedAt).Take(100).ToArray());
+        page ??= PageRequest.First;
+        lock (gate)
+        {
+            return Task.FromResult<IReadOnlyList<Booking>>(bookings.Where(booking => booking.ClientId == userId || venueIds.Contains(booking.VenueId, StringComparer.Ordinal))
+                .OrderByDescending(booking => booking.CreatedAt).ThenBy(booking => booking.Id, StringComparer.Ordinal)
+                .Skip(page.Skip).Take(page.Fetch).ToArray());
+        }
     }
 
     public Task<Booking?> FindVisibleAsync(string id, string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default)
@@ -314,8 +329,9 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
 {
     private readonly IMongoCollection<BsonDocument> venues = database.GetCollection<BsonDocument>("venues");
 
-    public async Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
+        page ??= PageRequest.First;
         var filters = new List<FilterDefinition<BsonDocument>>
         {
             Builders<BsonDocument>.Filter.Eq("status", "published")
@@ -329,7 +345,11 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
             filters.Add(Builders<BsonDocument>.Filter.AnyEq("categories", category));
         }
 
-        var documents = await venues.Find(Builders<BsonDocument>.Filter.And(filters)).Limit(100).ToListAsync(cancellationToken);
+        var documents = await venues.Find(Builders<BsonDocument>.Filter.And(filters))
+            .Sort(Builders<BsonDocument>.Sort.Ascending("_id"))
+            .Skip(page.Skip)
+            .Limit(page.Fetch)
+            .ToListAsync(cancellationToken);
         return documents.Select(Map).ToArray();
     }
 
@@ -522,11 +542,16 @@ public sealed class MongoQuoteRepository(IMongoDatabase database) : IQuoteReposi
         return quotes.InsertOneAsync(document, cancellationToken: cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Quote>> ListVisibleAsync(string clientId, IReadOnlyCollection<string> targetIds, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Quote>> ListVisibleAsync(string clientId, IReadOnlyCollection<string> targetIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
+        page ??= PageRequest.First;
         var filters = new List<FilterDefinition<BsonDocument>> { Builders<BsonDocument>.Filter.Eq("clientId", clientId) };
         if (targetIds.Count > 0) filters.Add(Builders<BsonDocument>.Filter.In("target.id", targetIds));
-        var documents = await quotes.Find(Builders<BsonDocument>.Filter.Or(filters)).SortByDescending(document => document["createdAt"]).Limit(100).ToListAsync(cancellationToken);
+        var documents = await quotes.Find(Builders<BsonDocument>.Filter.Or(filters))
+            .Sort(Builders<BsonDocument>.Sort.Descending("createdAt").Ascending("_id"))
+            .Skip(page.Skip)
+            .Limit(page.Fetch)
+            .ToListAsync(cancellationToken);
         return documents.Select(Map).ToArray();
     }
 
@@ -590,11 +615,16 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
     private readonly IMongoCollection<BsonDocument> bookings = database.GetCollection<BsonDocument>("bookings");
     private readonly IMongoCollection<BsonDocument> counters = database.GetCollection<BsonDocument>("counters");
 
-    public async Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
+        page ??= PageRequest.First;
         var filters = new List<FilterDefinition<BsonDocument>> { Builders<BsonDocument>.Filter.Eq("clientId", userId) };
         if (venueIds.Count > 0) filters.Add(Builders<BsonDocument>.Filter.In("venue.venueId", venueIds));
-        var documents = await bookings.Find(Builders<BsonDocument>.Filter.Or(filters)).SortByDescending(document => document["createdAt"]).Limit(100).ToListAsync(cancellationToken);
+        var documents = await bookings.Find(Builders<BsonDocument>.Filter.Or(filters))
+            .Sort(Builders<BsonDocument>.Sort.Descending("createdAt").Ascending("_id"))
+            .Skip(page.Skip)
+            .Limit(page.Fetch)
+            .ToListAsync(cancellationToken);
         return documents.Select(Map).ToArray();
     }
 

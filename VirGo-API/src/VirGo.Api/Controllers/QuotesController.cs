@@ -6,6 +6,8 @@ using VirGo.Application.Abstractions;
 using VirGo.Application.Auth;
 using VirGo.Application.Marketplace;
 using VirGo.Api.Dto;
+using VirGo.Api.Paging;
+using VirGo.Application.Common;
 using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
@@ -53,13 +55,15 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
     }
 
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    public async Task<IActionResult> List([FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        var pageErrors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
+        if (pageErrors.Count > 0) return ValidationProblem(pageErrors);
         var ownedVenues = await venues.ListOwnedAsync(userId, cancellationToken);
-        var result = await quotes.ListVisibleAsync(userId, ownedVenues.Select(venue => venue.Id).ToArray(), cancellationToken);
-        return Ok(new { data = result.Select(QuoteView.From) });
+        var paged = PagedList.From(await quotes.ListVisibleAsync(userId, ownedVenues.Select(venue => venue.Id).ToArray(), pageRequest, cancellationToken), pageRequest);
+        return Ok(new { data = paged.Items.Select(QuoteView.From), page = PageQuery.Meta(paged) });
     }
 
     [HttpGet("{id}")]

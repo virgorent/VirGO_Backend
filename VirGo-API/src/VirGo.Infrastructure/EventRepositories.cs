@@ -1,5 +1,6 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
+using VirGo.Application.Common;
 using VirGo.Application.Events;
 using VirGo.Domain.Events;
 
@@ -25,12 +26,15 @@ public sealed class InMemoryEventRepository : IEventRepository
         }
     ];
 
-    public Task<IReadOnlyList<VirGoEvent>> ListForOwnerAsync(string ownerId, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<VirGoEvent>> ListForOwnerAsync(string ownerId, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        page ??= PageRequest.First;
         lock (events)
         {
-            return Task.FromResult<IReadOnlyList<VirGoEvent>>(events.Where(item => item.OwnerId == ownerId).OrderBy(item => item.Date, StringComparer.Ordinal).ToArray());
+            return Task.FromResult<IReadOnlyList<VirGoEvent>>(events.Where(item => item.OwnerId == ownerId)
+                .OrderBy(item => item.Date, StringComparer.Ordinal).ThenBy(item => item.Id, StringComparer.Ordinal)
+                .Skip(page.Skip).Take(page.Fetch).ToArray());
         }
     }
 
@@ -67,9 +71,14 @@ public sealed class MongoEventRepository(IMongoDatabase database) : IEventReposi
 {
     private readonly IMongoCollection<BsonDocument> events = database.GetCollection<BsonDocument>("events");
 
-    public async Task<IReadOnlyList<VirGoEvent>> ListForOwnerAsync(string ownerId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<VirGoEvent>> ListForOwnerAsync(string ownerId, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
-        var documents = await events.Find(Builders<BsonDocument>.Filter.Eq("ownerId", ownerId)).SortBy(document => document["date"]).ToListAsync(cancellationToken);
+        page ??= PageRequest.First;
+        var documents = await events.Find(Builders<BsonDocument>.Filter.Eq("ownerId", ownerId))
+            .Sort(Builders<BsonDocument>.Sort.Ascending("date").Ascending("_id"))
+            .Skip(page.Skip)
+            .Limit(page.Fetch)
+            .ToListAsync(cancellationToken);
         return documents.Select(Map).ToArray();
     }
 

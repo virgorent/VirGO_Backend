@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using VirGo.Application.Auth;
 using VirGo.Application.Marketplace;
 using VirGo.Api.Dto;
+using VirGo.Api.Paging;
+using VirGo.Application.Common;
+using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
 
@@ -62,13 +65,15 @@ public sealed class BookingsController(BookingHandler handler, IUserRepository u
     }
 
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken cancellationToken)
+    public async Task<IActionResult> List([FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
         var userId = User.FindFirst("sub")?.Value;
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        var pageErrors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
+        if (pageErrors.Count > 0) return ValidationProblem(pageErrors);
         var ownedVenues = await venues.ListOwnedAsync(userId, cancellationToken);
-        var result = await bookings.ListVisibleAsync(userId, ownedVenues.Select(venue => venue.Id).ToArray(), cancellationToken);
-        return Ok(new { data = result.Select(BookingResponse.From) });
+        var paged = PagedList.From(await bookings.ListVisibleAsync(userId, ownedVenues.Select(venue => venue.Id).ToArray(), pageRequest, cancellationToken), pageRequest);
+        return Ok(new { data = paged.Items.Select(BookingResponse.From), page = PageQuery.Meta(paged) });
     }
 
     [HttpGet("{id}")]
@@ -91,4 +96,19 @@ public sealed class BookingsController(BookingHandler handler, IUserRepository u
         return booking is null ? NotFound() : Ok(BookingResponse.From(booking));
     }
 
+    private ObjectResult ValidationProblem(Dictionary<string, string[]> errors)
+    {
+        var problem = new ValidationProblemDetails(errors)
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "La solicitud tiene datos inválidos.",
+            Instance = Request.Path
+        };
+        problem.Extensions["traceId"] = HttpContext.TraceIdentifier;
+        return new ObjectResult(problem)
+        {
+            StatusCode = StatusCodes.Status400BadRequest,
+            ContentTypes = ["application/problem+json"]
+        };
+    }
 }

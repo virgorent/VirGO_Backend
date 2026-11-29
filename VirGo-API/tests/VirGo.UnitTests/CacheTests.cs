@@ -2,6 +2,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using VirGo.Application.Common;
 using VirGo.Application.Marketplace;
 using VirGo.Domain.Marketplace;
 using VirGo.Infrastructure.Caching;
@@ -163,6 +164,27 @@ public sealed class CacheTests
         Assert.DoesNotContain("\n", key);
         Assert.NotEqual(CachedVenueRepository.ListKey("a", "b"), CachedVenueRepository.ListKey("ab", null));
         Assert.NotEqual(CachedVenueRepository.ListKey("a", null, "v1"), CachedVenueRepository.ListKey("a", null, "v2"));
+        Assert.NotEqual(CachedVenueRepository.ListKey("a", null, "v1", "1:20"), CachedVenueRepository.ListKey("a", null, "v1", "2:20"));
+    }
+
+    [Fact]
+    public async Task EachCatalogPageHasItsOwnEntry()
+    {
+        var inner = new CountingVenues { Venue = Sample() };
+        var repository = new CachedVenueRepository(inner, Service(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()))));
+        var firstPage = new PageRequest(1, 20);
+        var secondPage = new PageRequest(2, 20);
+
+        await repository.ListPublishedAsync("Centro", null, firstPage);
+        await repository.ListPublishedAsync("Centro", null, secondPage);
+        await repository.ListPublishedAsync("Centro", null, firstPage);
+        await repository.ListPublishedAsync("Centro", null, secondPage);
+        Assert.Equal(2, inner.ListCalls);
+
+        await repository.UpdateAsync(Rename("Casa Oliva 2"));
+        await repository.ListPublishedAsync("Centro", null, firstPage);
+        await repository.ListPublishedAsync("Centro", null, secondPage);
+        Assert.Equal(4, inner.ListCalls);
     }
 
     private static PatchVenueCommand Rename(string name) =>
@@ -184,7 +206,7 @@ public sealed class CacheTests
         public int FindCalls { get; private set; }
         public Venue? Venue { get; init; }
 
-        public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
         {
             ListCalls++;
             return Task.FromResult<IReadOnlyList<Venue>>([]);

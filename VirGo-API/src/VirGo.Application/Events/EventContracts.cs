@@ -1,3 +1,4 @@
+using VirGo.Application.Common;
 using VirGo.Domain.Events;
 
 namespace VirGo.Application.Events;
@@ -5,7 +6,7 @@ namespace VirGo.Application.Events;
 // Solo el dueño (ownerId) lee y modifica su evento; cualquier otro usuario obtiene null (404).
 public interface IEventRepository
 {
-    Task<IReadOnlyList<VirGoEvent>> ListForOwnerAsync(string ownerId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<VirGoEvent>> ListForOwnerAsync(string ownerId, PageRequest? page = null, CancellationToken cancellationToken = default);
     Task<VirGoEvent?> FindForOwnerAsync(string id, string ownerId, CancellationToken cancellationToken = default);
     Task<VirGoEvent> CreateAsync(VirGoEvent item, CancellationToken cancellationToken = default);
     Task<VirGoEvent?> UpdateForOwnerAsync(VirGoEvent item, string ownerId, CancellationToken cancellationToken = default);
