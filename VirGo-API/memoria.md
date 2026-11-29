@@ -447,7 +447,7 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Limitaciones:** el test unitario invoca el mapper privado por reflexión para evitar `InternalsVisibleTo`; las factories de integración usan persistencia en memoria y no reproducen el documento Mongo sin `amenities`. No se ejecutó init de MongoDB, ni se conectó a Atlas/AWS/SSM/producción.
 - **Costo:** $0.
 
-### 2026-11-29 · Compresión de respuestas (spec 102, propuesto)
+### 2026-11-29 · Compresión de respuestas (spec 102)
 
 - **Autor:** Karasu (líder) + Claude.
 - **Módulo / tareas:** `102-compresion-respuestas` (T10201–T10204). **Aprobado por Karasu** («Apruebo 102 y 103», 2026-11-29).
