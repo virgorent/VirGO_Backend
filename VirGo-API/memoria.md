@@ -446,3 +446,33 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Pendiente:** PR, revisión humana, checks requeridos, despliegue y humo HTTPS.
 - **Limitaciones:** el test unitario invoca el mapper privado por reflexión para evitar `InternalsVisibleTo`; las factories de integración usan persistencia en memoria y no reproducen el documento Mongo sin `amenities`. No se ejecutó init de MongoDB, ni se conectó a Atlas/AWS/SSM/producción.
 - **Costo:** $0.
+
+### 2026-11-29 · Redis con Upstash e invalidación del catálogo
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `098-cache-redis` (T9805, T9806; P-01).
+- **Decisión:** Karasu eligió **Upstash gratis** como proveedor de Redis (excepción externa del Art. VII), frente a ElastiCache, que exige VPC y NAT (~US$32/mes).
+- **Qué se hizo:**
+  - ADR-37: versión del catálogo en la llave de cada lista. Editar o publicar un salón borra `cache:venues:version`, así que las listas con cualquier filtro se vuelven a leer. Antes solo se borraba la lista sin filtros.
+  - `RedisCacheTests` (3 pruebas) contra un Redis real por TLS; se activan con `VIRGO_TEST_REDIS` y se omiten sin ella.
+  - Se corrigió el nombre del parámetro: `/virgo/prod/Redis/ConnectionString` (el plan decía `/virgo/prod/redis-url`, que la API no lee). No hace falta cambiar `template.yaml`.
+- **Evidencia:** Unit 49/49, Integration 88/88 (+3 omitidas), Security 38/38, Contract 24/24; compilación sin advertencias.
+- **Costo:** $0.
+- **Pendiente:** crear la base en Upstash, guardar la conexión en SSM, correr CA-04 y desplegar (Esau).
+
+### 2026-11-29 · Upstash conectado a producción (SSM)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `098-cache-redis` (T9803, T9804, CA-04).
+- **Qué se hizo:** Karasu creó la base gratuita `virgo-cache` en Upstash (AWS `us-east-1`, TLS). `RedisCacheTests` pasó 3/3 contra ella. Como la contraseña llegó a mostrarse en el chat, se **rotaron las credenciales**: se comprobó que la anterior es rechazada y la nueva responde `PING`. Con autorización de Karasu se creó `/virgo/prod/Redis/ConnectionString` (SecureString, `alias/aws/ssm`, versión 1) desde un archivo local fuera del repositorio; el valor no se mostró ni quedó en el historial.
+- **Lección:** la contraseña de Redis en Upstash está en **Connect → TCP**; el token de **REST** es otra credencial y da `WRONGPASS`. Copiar con el ojo cerrado y nunca compartir capturas con la contraseña visible.
+- **Costo:** $0.
+- **Pendiente:** la Lambda toma el parámetro en su siguiente arranque en frío o despliegue; luego medir comandos en Upstash (T9807).
+
+### 2026-11-29 · Corrección: credencial de solo lectura en SSM
+
+- **Autor:** Karasu (líder) + Claude.
+- **Problema:** tras rotar las credenciales de Upstash, la URL copiada era la de **solo lectura** (`default_ro`, casilla «Read-Only Token» marcada) y así se guardó en `/virgo/prod/Redis/ConnectionString` (versión 1). La API seguía funcionando (fallo abierto), pero la caché no podía escribir.
+- **Cómo se detectó:** `RedisCacheTests` pasó 1/3 (solo la prueba que no depende de escribir), aunque el `PING` respondía.
+- **Corrección:** con la credencial completa, `RedisCacheTests` 3/3; el parámetro se reemplazó (versión 2) y se verificó que ya no usa `default_ro`. El script local de conexión ahora rechaza credenciales `*_ro`.
+- **Lección:** un `PING` no prueba escritura; validar siempre con `RedisCacheTests` antes de guardar en SSM.
