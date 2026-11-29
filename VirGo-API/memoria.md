@@ -476,7 +476,7 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Cómo se detectó:** `RedisCacheTests` pasó 1/3 (solo la prueba que no depende de escribir), aunque el `PING` respondía.
 - **Corrección:** con la credencial completa, `RedisCacheTests` 3/3; el parámetro se reemplazó (versión 2) y se verificó que ya no usa `default_ro`. El script local de conexión ahora rechaza credenciales `*_ro`.
 - **Lección:** un `PING` no prueba escritura; validar siempre con `RedisCacheTests` antes de guardar en SSM.
-### 2026-11-29 · Paginación de listados (spec 103, propuesto)
+### 2026-11-29 · Paginación de listados (spec 103)
 
 - **Autor:** Karasu (líder) + Claude.
 - **Módulo / tareas:** `103-paginacion-listados` (T10301–T10306). **Aprobado por Karasu** («Apruebo 102 y 103», 2026-11-29). Depende de `098` (PR #61).
