@@ -12,6 +12,6 @@
 
 ## Pendiente
 
-- La conexión ya está en SSM (T9804, 2026-11-29). Credenciales de Upstash rotadas ese día: la contraseña anterior quedó expuesta en el chat y ya no funciona.
+- La conexión ya está en SSM (T9804, 2026-11-29; versión 2, con credencial de escritura). La versión 1 era de solo lectura (`default_ro`). Credenciales de Upstash rotadas ese día: la contraseña anterior quedó expuesta en el chat y ya no funciona.
 - Confirmar en el panel de Upstash que llegan comandos después del siguiente arranque o despliegue de la API.
 - Medir comandos y costo una semana después de desplegar (T9807).

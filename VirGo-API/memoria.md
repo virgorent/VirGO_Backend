@@ -468,3 +468,11 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Lección:** la contraseña de Redis en Upstash está en **Connect → TCP**; el token de **REST** es otra credencial y da `WRONGPASS`. Copiar con el ojo cerrado y nunca compartir capturas con la contraseña visible.
 - **Costo:** $0.
 - **Pendiente:** la Lambda toma el parámetro en su siguiente arranque en frío o despliegue; luego medir comandos en Upstash (T9807).
+
+### 2026-11-29 · Corrección: credencial de solo lectura en SSM
+
+- **Autor:** Karasu (líder) + Claude.
+- **Problema:** tras rotar las credenciales de Upstash, la URL copiada era la de **solo lectura** (`default_ro`, casilla «Read-Only Token» marcada) y así se guardó en `/virgo/prod/Redis/ConnectionString` (versión 1). La API seguía funcionando (fallo abierto), pero la caché no podía escribir.
+- **Cómo se detectó:** `RedisCacheTests` pasó 1/3 (solo la prueba que no depende de escribir), aunque el `PING` respondía.
+- **Corrección:** con la credencial completa, `RedisCacheTests` 3/3; el parámetro se reemplazó (versión 2) y se verificó que ya no usa `default_ro`. El script local de conexión ahora rechaza credenciales `*_ro`.
+- **Lección:** un `PING` no prueba escritura; validar siempre con `RedisCacheTests` antes de guardar en SSM.
