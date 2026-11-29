@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `102-compresion-respuestas` |
-| Estado | Propuesto — pendiente de aprobación de Karasu |
+| Estado | Aprobado por Karasu (2026-11-29) |
 | Spec / Plan / Check | [spec.md](spec.md) · [plan.md](plan.md) · [check.md](check.md) |
 
 | ID | Tarea | Depende de | Responsable | Verificación | Estado |
