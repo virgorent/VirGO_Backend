@@ -446,3 +446,13 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Pendiente:** PR, revisión humana, checks requeridos, despliegue y humo HTTPS.
 - **Limitaciones:** el test unitario invoca el mapper privado por reflexión para evitar `InternalsVisibleTo`; las factories de integración usan persistencia en memoria y no reproducen el documento Mongo sin `amenities`. No se ejecutó init de MongoDB, ni se conectó a Atlas/AWS/SSM/producción.
 - **Costo:** $0.
+
+### 2026-11-29 · Compresión de respuestas (spec 102, propuesto)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `102-compresion-respuestas` (T10201–T10204). Spec en estado **Propuesto**, pendiente de aprobación de Karasu.
+- **Origen:** la auditoría con los prompts de evaluación v2 del profesor marcó *payload compression* como faltante.
+- **Qué se hizo:** `ResponseCompression` con Brotli (preferido) y Gzip, nivel `Fastest`, para `application/json` y `application/problem+json`. Se excluye `/api/v1/auth` porque sus respuestas llevan tokens (BREACH). La prueba de humo verifica el catálogo comprimido en producción.
+- **Evidencia:** 7 pruebas nuevas en `CompressionTests`; todas las suites en verde (306 pruebas); el adaptador de Lambda registra `gzip`, `deflate` y `br`.
+- **Costo:** $0.
+- **Pendiente:** aprobación del spec, PR, despliegue y humo (CA-06).
