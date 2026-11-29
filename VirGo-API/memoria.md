@@ -446,3 +446,16 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Pendiente:** PR, revisión humana, checks requeridos, despliegue y humo HTTPS.
 - **Limitaciones:** el test unitario invoca el mapper privado por reflexión para evitar `InternalsVisibleTo`; las factories de integración usan persistencia en memoria y no reproducen el documento Mongo sin `amenities`. No se ejecutó init de MongoDB, ni se conectó a Atlas/AWS/SSM/producción.
 - **Costo:** $0.
+
+### 2026-11-29 · Redis con Upstash e invalidación del catálogo
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `098-cache-redis` (T9805, T9806; P-01).
+- **Decisión:** Karasu eligió **Upstash gratis** como proveedor de Redis (excepción externa del Art. VII), frente a ElastiCache, que exige VPC y NAT (~US$32/mes).
+- **Qué se hizo:**
+  - ADR-37: versión del catálogo en la llave de cada lista. Editar o publicar un salón borra `cache:venues:version`, así que las listas con cualquier filtro se vuelven a leer. Antes solo se borraba la lista sin filtros.
+  - `RedisCacheTests` (3 pruebas) contra un Redis real por TLS; se activan con `VIRGO_TEST_REDIS` y se omiten sin ella.
+  - Se corrigió el nombre del parámetro: `/virgo/prod/Redis/ConnectionString` (el plan decía `/virgo/prod/redis-url`, que la API no lee). No hace falta cambiar `template.yaml`.
+- **Evidencia:** Unit 49/49, Integration 88/88 (+3 omitidas), Security 38/38, Contract 24/24; compilación sin advertencias.
+- **Costo:** $0.
+- **Pendiente:** crear la base en Upstash, guardar la conexión en SSM, correr CA-04 y desplegar (Esau).

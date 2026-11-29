@@ -3,10 +3,15 @@
 | CA | Evidencia | Estado |
 |---|---|---|
 | CA-01 | `VenueListIsCachedPerFilter` | ✅ |
-| CA-02 | `CacheFailureFallsBackToTheSource` | ✅ |
+| CA-02 | `CacheFailureFallsBackToTheSource`, `CatalogStillWorksWhenRedisIsDown` | ✅ |
 | CA-03 | `KeysDoNotExposeClientInput` | ✅ |
-| CA-04 | Prueba con Redis real | ⏳ |
+| CA-04 | `RedisCacheTests` (3 pruebas) con `VIRGO_TEST_REDIS` apuntando a Upstash | ⏳ |
 | CA-05 | Costo tras desplegar | ⏳ |
+| CA-06 | `EditingAVenueRefreshesEveryFilteredList`, `PublishingAVenueRefreshesEveryFilteredList` | ✅ |
+| CA-07 | `AFailedPublishKeepsTheCachedLists` | ✅ |
 
-- [ ] P-01 y P-02 respondidas.
+Suites locales (2026-11-29): Unit 49/49, Integration 88/88 (+3 omitidas sin Redis), Security 38/38, Contract 24/24.
+
+- [x] P-01 respondida: Upstash, elegido por Karasu (2026-11-29).
+- [ ] P-02: medir el consumo tras desplegar (T9807).
 - [ ] PR revisado por otra persona.

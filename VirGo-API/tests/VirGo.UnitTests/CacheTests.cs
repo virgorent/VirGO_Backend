@@ -101,6 +101,60 @@ public sealed class CacheTests
     }
 
     [Fact]
+    public async Task EditingAVenueRefreshesEveryFilteredList()
+    {
+        var inner = new CountingVenues { Venue = Sample() };
+        var repository = new CachedVenueRepository(inner, Service(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()))));
+        await repository.ListPublishedAsync("Centro", "Jardin");
+        await repository.ListPublishedAsync(null, null);
+
+        await repository.UpdateAsync(Rename("Casa Oliva 2"));
+        await repository.ListPublishedAsync("Centro", "Jardin");
+        await repository.ListPublishedAsync(null, null);
+
+        Assert.Equal(4, inner.ListCalls);
+    }
+
+    [Fact]
+    public async Task PublishingAVenueRefreshesEveryFilteredList()
+    {
+        var inner = new CountingVenues { Venue = Sample() };
+        var repository = new CachedVenueRepository(inner, Service(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()))));
+        await repository.ListPublishedAsync("Norte", null);
+
+        await repository.PublishAsync("v1", "o1");
+        await repository.ListPublishedAsync("Norte", null);
+
+        Assert.Equal(2, inner.ListCalls);
+    }
+
+    [Fact]
+    public async Task AFailedPublishKeepsTheCachedLists()
+    {
+        var inner = new CountingVenues();
+        var repository = new CachedVenueRepository(inner, Service(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()))));
+        await repository.ListPublishedAsync("Centro", null);
+
+        Assert.Null(await repository.PublishAsync("missing", "o1"));
+        await repository.ListPublishedAsync("Centro", null);
+
+        Assert.Equal(1, inner.ListCalls);
+    }
+
+    [Fact]
+    public async Task CatalogStillWorksWhenRedisIsDown()
+    {
+        var inner = new CountingVenues { Venue = Sample() };
+        var repository = new CachedVenueRepository(inner, Service(new BrokenCache()));
+
+        await repository.ListPublishedAsync("Centro", null);
+        await repository.UpdateAsync(Rename("Casa Oliva 2"));
+        await repository.ListPublishedAsync("Centro", null);
+
+        Assert.Equal(2, inner.ListCalls);
+    }
+
+    [Fact]
     public void KeysDoNotExposeClientInput()
     {
         var key = CachedVenueRepository.ListKey("evil\r\nFLUSHALL", null);
@@ -108,7 +162,11 @@ public sealed class CacheTests
         Assert.DoesNotContain("evil", key);
         Assert.DoesNotContain("\n", key);
         Assert.NotEqual(CachedVenueRepository.ListKey("a", "b"), CachedVenueRepository.ListKey("ab", null));
+        Assert.NotEqual(CachedVenueRepository.ListKey("a", null, "v1"), CachedVenueRepository.ListKey("a", null, "v2"));
     }
+
+    private static PatchVenueCommand Rename(string name) =>
+        new("o1", "v1", name, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
     private static DistributedCacheService Service(IDistributedCache cache) =>
         new(cache, NullLogger<DistributedCacheService>.Instance);
