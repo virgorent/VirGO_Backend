@@ -479,10 +479,10 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 ### 2026-11-29 · Paginación de listados (spec 103, propuesto)
 
 - **Autor:** Karasu (líder) + Claude.
-- **Módulo / tareas:** `103-paginacion-listados` (T10301–T10306). Spec en estado **Propuesto**, pendiente de aprobación de Karasu. Depende de `098` (PR #61).
+- **Módulo / tareas:** `103-paginacion-listados` (T10301–T10306). **Aprobado por Karasu** («Apruebo 102 y 103», 2026-11-29). Depende de `098` (PR #61).
 - **Origen:** los listados cortaban en 100 sin forma de pedir más; la auditoría con los prompts v2 del profesor marcó la paginación como faltante.
 - **Qué se hizo:** `page` (1–500) y `pageSize` (1–100, por defecto 100) en `GET /venues`, `/quotes`, `/bookings` y `/events`; respuesta `data` + `page: { number, size, hasMore }`; `Skip` + `Limit(pageSize + 1)` con orden estable (`_id` como desempate); la página entra en la llave de caché del catálogo. Se quitó el `PageRequest` sin uso de `Result.cs` (andamiaje de `000`).
 - **Compatibilidad:** sin parámetros la app recibe lo mismo que hoy; la app ignora campos desconocidos.
 - **Evidencia:** 24 pruebas nuevas; todas las suites en verde.
 - **Costo:** $0.
-- **Pendiente:** aprobación, PR, avisar a Móvil y desplegar.
+- **Pendiente:** revisión del PR (después de #61), avisar a Móvil y desplegar.

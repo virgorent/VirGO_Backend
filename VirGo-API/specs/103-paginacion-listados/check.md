@@ -9,7 +9,7 @@
 | CA-05 | `PaginationTests.QuotesAndBookingsPageNewestFirst` | ✅ |
 | CA-06 | `CacheTests.EachCatalogPageHasItsOwnEntry` | ✅ |
 
-- [ ] Spec aprobado por Karasu.
+- [x] Spec aprobado por Karasu («Apruebo 102 y 103», 2026-11-29).
 - [ ] PR revisado por otra persona.
 
 Suites locales (2026-11-29): Unit 61/61 (12 nuevas), Integration 100/100 + 3 omitidas sin Redis (12 nuevas), Security 38/38, Contract 24/24, Database 101/101, Performance 3/3. Compilación sin advertencias.

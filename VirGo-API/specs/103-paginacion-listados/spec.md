@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `103-paginacion-listados` |
 | Versión | 0.1.0 |
-| Estado | Propuesto — pendiente de aprobación de Karasu |
+| Estado | Aprobado por Karasu (2026-11-29) |
 | Fecha | 2026-11-29 |
 | Constitución | v1.2.0 ratificada |
 | Depende de | `098-cache-redis` (PR #61): la llave de caché del catálogo incluye la página |
