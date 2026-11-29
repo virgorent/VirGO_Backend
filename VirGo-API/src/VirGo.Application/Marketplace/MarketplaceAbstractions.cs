@@ -1,3 +1,4 @@
+using VirGo.Application.Common;
 using VirGo.Domain.Marketplace;
 
 namespace VirGo.Application.Marketplace;
@@ -11,7 +12,7 @@ public sealed class DuplicateBookingIdempotencyException : Exception
 
 public interface IVenueRepository
 {
-    Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Venue>> ListOwnedAsync(string ownerId, CancellationToken cancellationToken = default);
     Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default);
     Task<Venue> CreateAsync(CreateVenueCommand command, CancellationToken cancellationToken = default);
@@ -22,7 +23,7 @@ public interface IVenueRepository
 public interface IQuoteRepository
 {
     Task AddAsync(Quote quote, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Quote>> ListVisibleAsync(string clientId, IReadOnlyCollection<string> targetIds, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Quote>> ListVisibleAsync(string clientId, IReadOnlyCollection<string> targetIds, PageRequest? page = null, CancellationToken cancellationToken = default);
     Task<Quote?> FindVisibleAsync(string id, string clientId, IReadOnlyCollection<string> targetIds, CancellationToken cancellationToken = default);
     Task<Quote?> FindByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<Quote?> UpdateAsync(Quote quote, string expectedStatus, CancellationToken cancellationToken = default);
@@ -30,7 +31,7 @@ public interface IQuoteRepository
 
 public interface IBookingRepository
 {
-    Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default);
     Task<Booking?> FindVisibleAsync(string id, string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default);
     Task<Booking?> FindByFolioVisibleAsync(string folio, string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default);
     Task<Booking?> FindByIdempotencyKeyAsync(string clientId, string idempotencyKey, CancellationToken cancellationToken = default);

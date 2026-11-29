@@ -3,7 +3,10 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirGo.Api.Dto;
+using VirGo.Api.Paging;
+using VirGo.Application.Common;
 using VirGo.Application.Marketplace;
+using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
 
@@ -19,12 +22,14 @@ public sealed class VenuesController(
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> List([FromQuery] string? zone, [FromQuery] string? category, CancellationToken cancellationToken)
+    public async Task<IActionResult> List([FromQuery] string? zone, [FromQuery] string? category, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
-        var result = await venues.ListPublishedAsync(zone, category, cancellationToken);
+        var pageErrors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
+        if (pageErrors.Count > 0) return ValidationProblem(pageErrors);
+        var paged = PagedList.From(await venues.ListPublishedAsync(zone, category, pageRequest, cancellationToken), pageRequest);
         return Ok(new
         {
-            data = result.Select(venue => new
+            data = paged.Items.Select(venue => new
             {
                 id = venue.Id,
                 name = venue.Name,
@@ -38,7 +43,8 @@ public sealed class VenuesController(
                 amenities = venue.Amenities,
                 photos = venue.Photos,
                 rating = new { average = venue.RatingAverage, count = venue.RatingCount }
-            })
+            }),
+            page = PageQuery.Meta(paged)
         });
     }
 

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using VirGo.Application.Abstractions;
+using VirGo.Application.Common;
 using VirGo.Application.Marketplace;
 using VirGo.Domain.Marketplace;
 
@@ -21,12 +22,14 @@ public sealed class CachedVenueRepository(IVenueRepository inner, ICacheService 
     public async Task<IReadOnlyList<Venue>> ListPublishedAsync(
         string? zone,
         string? category,
+        PageRequest? page = null,
         CancellationToken cancellationToken = default)
     {
+        page ??= PageRequest.First;
         var version = await CatalogVersionAsync(cancellationToken);
         var venues = await cache.GetOrCreateAsync(
-            ListKey(zone, category, version),
-            async token => (await inner.ListPublishedAsync(zone, category, token)).ToArray(),
+            ListKey(zone, category, version, page.Key),
+            async token => (await inner.ListPublishedAsync(zone, category, page, token)).ToArray(),
             ListTimeToLive,
             cancellationToken);
         return venues;
@@ -85,8 +88,8 @@ public sealed class CachedVenueRepository(IVenueRepository inner, ICacheService 
         return venue;
     }
 
-    public static string ListKey(string? zone, string? category, string version = "") =>
-        $"cache:venues:{Hash($"{version}\u001f{zone}\u001f{category}")}";
+    public static string ListKey(string? zone, string? category, string version = "", string page = "") =>
+        $"cache:venues:{Hash($"{version}\u001f{zone}\u001f{category}\u001f{page}")}";
 
     public static string DetailKey(string id) => $"cache:venue:{Hash(id)}";
 

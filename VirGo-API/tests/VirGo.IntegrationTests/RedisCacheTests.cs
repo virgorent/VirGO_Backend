@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using VirGo.Application.Common;
 using VirGo.Application.Marketplace;
 using VirGo.Domain.Marketplace;
 using VirGo.Infrastructure.Caching;
@@ -109,7 +110,7 @@ public sealed class RedisCacheTests : IDisposable
     {
         public int ListCalls { get; private set; }
 
-        public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
         {
             ListCalls++;
             return Task.FromResult<IReadOnlyList<Venue>>([]);
