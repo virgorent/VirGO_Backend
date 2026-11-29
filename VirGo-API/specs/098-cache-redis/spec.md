@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `098-cache-redis` |
 | Versión | 1.0.0 |
-| Estado | Implementado en local; falta probar con Redis real |
+| Estado | Código e invalidación listos; falta crear Upstash y guardar su conexión en SSM |
 | Fecha | 2026-11-06 |
 | Plan | [plan.md](plan.md) · Tareas: [task.md](task.md) · Verificación: [check.md](check.md) |
 
@@ -22,6 +22,7 @@ El proyecto de referencia del curso usa Redis para escalar sin estado. VirGo cor
 | RF-04 | Sin `Redis:ConnectionString`, se usa caché en memoria. |
 | RF-05 | Las llaves no contienen texto enviado por el cliente. |
 | RF-06 | Sesiones, bloqueos y datos privados no se guardan en caché. |
+| RF-07 | Al editar o publicar un salón se borran su detalle, la lista «mis salones» del dueño y **todas** las listas del catálogo, con cualquier filtro. |
 
 ## 3. Criterios de aceptación
 
@@ -32,15 +33,17 @@ El proyecto de referencia del curso usa Redis para escalar sin estado. VirGo cor
 | CA-03 | **Dado** un filtro con saltos de línea, **cuando** se genera la llave, **entonces** no aparece en ella. |
 | CA-04 | **Dado** un Redis real por TLS, **cuando** se consulta dos veces, **entonces** la segunda sale de la caché. |
 | CA-05 | **Dado** el despliegue, **cuando** se revisa el costo, **entonces** sigue en $0. |
+| CA-06 | **Dado** un catálogo filtrado en caché, **cuando** el dueño edita o publica un salón, **entonces** la siguiente consulta con ese filtro lee la base. |
+| CA-07 | **Dado** un catálogo en caché, **cuando** una edición o publicación falla (salón ajeno o inexistente), **entonces** la caché se conserva. |
 
 ## 4. Fuera de alcance
 
-- Invalidación por escritura: se agrega con `026` y `027`, que modifican salones.
 - Rate limiting distribuido.
+- Validación de sesiones JWT en Redis (ADR-36).
 
 ## 5. Preguntas abiertas
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| P-01 | ¿Se aprueba Upstash como segunda excepción externa del Art. VII? | Equipo |
+| P-01 | ~~¿Se aprueba Upstash como segunda excepción externa del Art. VII?~~ **Sí:** Karasu eligió Upstash gratis (2026-11-29). | Karasu |
 | P-02 | ¿Basta con el plan gratuito para el tráfico del curso? | Equipo |
