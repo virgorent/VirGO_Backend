@@ -81,6 +81,35 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task PasswordForgotDoesNotRevealWhetherEmailExists()
+    {
+        using var client = factory.CreateClient();
+        using var known = await client.PostAsJsonAsync("/api/v1/auth/password/forgot", new { email = "demo@virgo.mx" });
+        using var unknown = await client.PostAsJsonAsync("/api/v1/auth/password/forgot", new { email = "missing@virgo.mx" });
+
+        Assert.Equal(HttpStatusCode.Accepted, known.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, unknown.StatusCode);
+        Assert.Equal(
+            await known.Content.ReadAsStringAsync(),
+            await unknown.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task PasswordResetAndEmailVerifyRejectMalformedCodes()
+    {
+        using var client = factory.CreateClient();
+        using var reset = await client.PostAsJsonAsync(
+            "/api/v1/auth/password/reset",
+            new { email = "demo@virgo.mx", code = "123", password = "New-password-123" });
+        using var verify = await client.PostAsJsonAsync(
+            "/api/v1/auth/email/verify",
+            new { email = "demo@virgo.mx", code = "not-a-code" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reset.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, verify.StatusCode);
+    }
+
+    [Fact]
     public async Task DeleteAccountAnonymizesUserAndRevokesAllSessions()
     {
         using var client = factory.CreateClient();

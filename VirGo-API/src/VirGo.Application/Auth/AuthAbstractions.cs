@@ -35,6 +35,26 @@ public interface IUserRepository
         CancellationToken cancellationToken = default);
 
     Task ResetLoginFailuresAsync(string userId, DateTime now, CancellationToken cancellationToken = default);
+
+    Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default);
+
+    Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default);
+}
+
+public sealed record PasswordReset(
+    string Id,
+    string UserId,
+    string Purpose,
+    string CodeHash,
+    int Attempts,
+    DateTime ExpiresAt);
+
+public interface IPasswordResetRepository
+{
+    Task ReplaceAsync(PasswordReset reset, CancellationToken cancellationToken = default);
+    Task<PasswordReset?> FindAsync(string userId, string purpose, CancellationToken cancellationToken = default);
+    Task<bool> IncrementAttemptsAsync(string id, CancellationToken cancellationToken = default);
+    Task DeleteAsync(string id, CancellationToken cancellationToken = default);
 }
 
 public interface ISessionRepository
