@@ -31,6 +31,13 @@ venues_status="$(curl --silent --show-error --output /dev/null --write-out '%{ht
   "$base_url/api/v1/venues")"
 test "$venues_status" = "200"
 
+# Spec 102 (CA-06): el catálogo llega comprimido con gzip y se lee completo al descomprimirlo.
+gzip_headers="$(mktemp)"
+trap 'rm -f "$headers_file" "$gzip_headers"' EXIT
+curl --fail --silent --show-error --compressed --dump-header "$gzip_headers" \
+  -H 'accept-encoding: gzip' "$base_url/api/v1/venues" | grep -q '"data"'
+grep -qi '^content-encoding: gzip' "$gzip_headers"
+
 profile_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
   "$base_url/api/v1/users/me")"
 test "$profile_status" = "401"
