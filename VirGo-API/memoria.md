@@ -498,13 +498,13 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Costo:** $0.
 - **Pendiente:** revisión del PR (después de #61), avisar a Móvil y desplegar.
 
-### 2026-11-29 · Moderación de texto (spec 104, propuesto)
+### 2026-11-29 · Moderación de texto (spec 104)
 
 - **Autor:** Karasu (líder) + Claude.
-- **Módulo / tareas:** `104-moderacion-texto` (T10401–T10404). Spec en estado **Propuesto**, pendiente de aprobación de Karasu.
+- **Módulo / tareas:** `104-moderacion-texto` (T10401–T10404). **Aprobado por Karasu** («Apruebo 104», 2026-11-29).
 - **Origen:** los prompts de evaluación v2 del profesor preguntan si se valida que no se suba texto inapropiado; la API solo validaba longitudes.
 - **Qué se hizo:** `TextModeration` con lista embebida (`Moderation/blocklist.txt`, palabras exactas y raíces), comparación por palabra completa y normalización de acentos (conservando la ñ), números/símbolos que imitan letras, letras repetidas, letras separadas y plurales. Se aplica en 14 campos de registro, salones, bloqueos, eventos, invitados, pendientes, cotizaciones y respuesta del dueño; responde 400 con `errors.<campo> = ["Contiene palabras no permitidas."]` sin repetir el texto.
 - **Falsos positivos evitados:** «vergüenza» (se quitó la raíz `vergue*`), «disputa», «computadora», «escultura», «Calcuta», «Jardín El Vergel», «pinche de cocina».
 - **Evidencia:** 64 pruebas nuevas (48 unitarias, 16 de integración); todas las suites en verde.
 - **Costo:** $0.
-- **Pendiente:** aprobación, PR; reseñas y chat deben usar `TextModeration` cuando se implementen.
+- **Pendiente:** revisión del PR; reseñas y chat deben usar `TextModeration` cuando se implementen.

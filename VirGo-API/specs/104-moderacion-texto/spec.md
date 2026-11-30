@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `104-moderacion-texto` |
 | Versión | 0.1.0 |
-| Estado | Propuesto — pendiente de aprobación de Karasu |
+| Estado | Aprobado por Karasu (2026-11-29) |
 | Fecha | 2026-11-29 |
 | Constitución | v1.2.0 ratificada |
 | Plan | [plan.md](plan.md) · Tareas: [task.md](task.md) · Verificación: [check.md](check.md) |
