@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using VirGo.Application.Abstractions;
 using VirGo.Application.Auth;
 using VirGo.Application.Marketplace;
+using VirGo.Application.Moderation;
 using VirGo.Api.Dto;
 using VirGo.Api.Paging;
 using VirGo.Application.Common;
@@ -87,6 +88,10 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
             || request.Deposit < 0 || request.Deposit > request.Total || request.Message?.Length > 1000)
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: "La respuesta de cotización es inválida.");
+        }
+        if (TextModeration.IsOffensive(request.Message))
+        {
+            return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["message"] = [TextModeration.ErrorMessage] });
         }
 
         var ownedVenues = await venues.ListOwnedAsync(userId, cancellationToken);
@@ -183,6 +188,11 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         if (request.Message is not null && request.Message.Length > 2000)
         {
             errors["message"] = ["El mensaje no puede superar 2000 caracteres."];
+        }
+        TextModeration.Check(errors, "message", request.Message);
+        if (request.RequestedServices is not null && request.RequestedServices.Any(TextModeration.IsOffensive))
+        {
+            TextModeration.Check(errors, "requestedServices", string.Join(' ', request.RequestedServices));
         }
 
         return errors;
