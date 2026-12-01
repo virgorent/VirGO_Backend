@@ -21,7 +21,7 @@ public sealed class User
 
     public required UserRole Role { get; init; }
 
-    public bool IsVerified { get; init; }
+    public bool IsVerified { get; set; }
 
     public int FailedLoginCount { get; set; }
 

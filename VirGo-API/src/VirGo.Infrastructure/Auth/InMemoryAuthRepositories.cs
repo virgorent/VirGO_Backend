@@ -145,6 +145,69 @@ public sealed class InMemoryUserRepository : IUserRepository
 
         return Task.CompletedTask;
     }
+
+    public Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = users.Values.FirstOrDefault(candidate => candidate.Id == userId);
+        if (user is not null)
+        {
+            user.PasswordHash = passwordHash;
+            user.UpdatedAt = now;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = users.Values.FirstOrDefault(candidate => candidate.Id == userId);
+        if (user is null) return Task.FromResult(false);
+        user.IsVerified = true;
+        user.UpdatedAt = now;
+        return Task.FromResult(true);
+    }
+}
+
+public sealed class InMemoryPasswordResetRepository : IPasswordResetRepository
+{
+    private readonly object sync = new();
+    private readonly Dictionary<string, PasswordReset> resets = new(StringComparer.Ordinal);
+
+    public Task ReplaceAsync(PasswordReset reset, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (sync)
+        {
+            foreach (var key in resets.Where(pair => pair.Value.UserId == reset.UserId).Select(pair => pair.Key).ToArray()) resets.Remove(key);
+            resets[reset.Id] = reset;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task<PasswordReset?> FindAsync(string userId, string purpose, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (sync) return Task.FromResult(resets.Values.FirstOrDefault(reset => reset.UserId == userId && reset.Purpose == purpose));
+    }
+
+    public Task<bool> IncrementAttemptsAsync(string id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (sync)
+        {
+            if (!resets.TryGetValue(id, out var reset) || reset.Attempts >= 5) return Task.FromResult(false);
+            resets[id] = reset with { Attempts = reset.Attempts + 1 };
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task DeleteAsync(string id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (sync) resets.Remove(id);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class InMemorySessionRepository : ISessionRepository

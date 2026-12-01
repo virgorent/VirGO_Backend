@@ -52,7 +52,8 @@ export const passwordResetsValidator = jsonSchema('passwordResets', {
   userId: uuid(),
   expiresAt: date(),
   codeHash: string(255),
-  attempts: int(0, 5)
+  attempts: int(0, 5),
+  purpose: enumOf(['password-reset', 'email-verification'])
 }, ['_id', 'userId', 'expiresAt', 'codeHash', 'attempts']);
 
 export const sessionsValidator = jsonSchema('sessions', {

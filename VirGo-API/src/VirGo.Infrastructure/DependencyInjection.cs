@@ -8,6 +8,7 @@ using VirGo.Infrastructure.Persistence.MongoDb;
 using VirGo.Infrastructure.Auth;
 using VirGo.Application.Auth;
 using VirGo.Application.Marketplace;
+using VirGo.Application.Events;
 using VirGo.Infrastructure.Caching;
 using Amazon.SimpleEmailV2;
 using Amazon.SQS;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<LoginHandler>();
         services.AddScoped<RegisterHandler>();
         services.AddScoped<LogoutHandler>();
+        services.AddScoped<PasswordRecoveryHandler>();
         services.AddScoped<DeleteAccountHandler>();
         services.AddScoped<QuoteHandler>();
         services.AddScoped<BookingHandler>();
@@ -50,6 +52,7 @@ public static class DependencyInjection
         {
             services.AddSingleton<IUserRepository, InMemoryUserRepository>();
             services.AddSingleton<ISessionRepository, InMemorySessionRepository>();
+            services.AddSingleton<IPasswordResetRepository, InMemoryPasswordResetRepository>();
             services.AddSingleton<IVenueRepository, InMemoryVenueRepository>();
             services.AddSingleton<IVenueAvailabilityRepository, InMemoryVenueAvailabilityRepository>();
             services.AddSingleton<InMemoryQuoteRepository>();
@@ -57,17 +60,24 @@ public static class DependencyInjection
             services.AddSingleton<IQuoteExpiry>(serviceProvider => serviceProvider.GetRequiredService<InMemoryQuoteRepository>());
             services.AddSingleton<INoticeRepository, InMemoryNoticeRepository>();
             services.AddSingleton<IBookingRepository, InMemoryBookingRepository>();
+            services.AddSingleton<IEventRepository, InMemoryEventRepository>();
+            services.AddSingleton<IEventGuestRepository, InMemoryEventGuestRepository>();
+            services.AddSingleton<IEventTaskRepository, InMemoryEventTaskRepository>();
         }
         else
         {
             services.AddSingleton<IUserRepository, MongoUserRepository>();
             services.AddSingleton<ISessionRepository, MongoSessionRepository>();
+            services.AddSingleton<IPasswordResetRepository, MongoPasswordResetRepository>();
             services.AddSingleton<IVenueRepository, MongoVenueRepository>();
             services.AddSingleton<IVenueAvailabilityRepository, MongoVenueAvailabilityRepository>();
             services.AddSingleton<IQuoteRepository, MongoQuoteRepository>();
             services.AddSingleton<IQuoteExpiry, MongoQuoteExpiry>();
             services.AddSingleton<INoticeRepository, MongoNoticeRepository>();
             services.AddSingleton<IBookingRepository, MongoBookingRepository>();
+            services.AddSingleton<IEventRepository, MongoEventRepository>();
+            services.AddSingleton<IEventGuestRepository, MongoEventGuestRepository>();
+            services.AddSingleton<IEventTaskRepository, MongoEventTaskRepository>();
         }
 
         if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
@@ -115,7 +125,16 @@ public static class DependencyInjection
         }
 
         var senderAddress = configuration["Email:SenderAddress"];
-        if (string.IsNullOrWhiteSpace(senderAddress))
+        if (string.Equals(configuration["Email:Provider"], "Smtp", StringComparison.OrdinalIgnoreCase))
+        {
+            var host = configuration["Email:Smtp:Host"] ?? "smtp.gmail.com";
+            var port = int.TryParse(configuration["Email:Smtp:Port"], out var parsedPort) ? parsedPort : 587;
+            var username = configuration["Email:Smtp:Username"] ?? throw new InvalidOperationException("Email:Smtp:Username is required for SMTP.");
+            var appPassword = configuration["Email:Smtp:AppPassword"] ?? throw new InvalidOperationException("Email:Smtp:AppPassword is required for SMTP.");
+            if (string.IsNullOrWhiteSpace(senderAddress)) throw new InvalidOperationException("Email:SenderAddress is required for SMTP.");
+            services.AddSingleton<IEmailSender>(_ => new SmtpEmailSender(host, port, username, appPassword, senderAddress));
+        }
+        else if (string.IsNullOrWhiteSpace(senderAddress))
         {
             services.AddSingleton<IEmailSender, LoggingEmailSender>();
         }

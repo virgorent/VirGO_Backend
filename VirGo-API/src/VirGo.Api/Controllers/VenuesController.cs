@@ -3,7 +3,10 @@ using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirGo.Api.Dto;
+using VirGo.Api.Paging;
+using VirGo.Application.Common;
 using VirGo.Application.Marketplace;
+using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
 
@@ -21,12 +24,14 @@ public sealed class VenuesController(
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> List([FromQuery] string? zone, [FromQuery] string? category, CancellationToken cancellationToken)
+    public async Task<IActionResult> List([FromQuery] string? zone, [FromQuery] string? category, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
     {
-        var result = await venues.ListPublishedAsync(zone, category, cancellationToken);
+        var pageErrors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
+        if (pageErrors.Count > 0) return ValidationProblem(pageErrors);
+        var paged = PagedList.From(await venues.ListPublishedAsync(zone, category, pageRequest, cancellationToken), pageRequest);
         return Ok(new
         {
-            data = result.Select(venue => new
+            data = paged.Items.Select(venue => new
             {
                 id = venue.Id,
                 name = venue.Name,
@@ -40,7 +45,8 @@ public sealed class VenuesController(
                 amenities = venue.Amenities,
                 photos = venue.Photos,
                 rating = new { average = venue.RatingAverage, count = venue.RatingCount }
-            })
+            }),
+            page = PageQuery.Meta(paged)
         });
     }
 
@@ -313,7 +319,9 @@ public sealed class VenuesController(
     public async Task<IActionResult> Block(string id, CreateVenueBlockRequest? request, CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue("sub");
-        if (string.IsNullOrWhiteSpace(userId) || !Guid.TryParse(id, out var parsedId) || request is null || !DateOnly.TryParseExact(request.Date, "yyyy-MM-dd", out var date) || request.Reason is not ("maintenance" or "own_event" or "other") || request.Note?.Length > 200) return Problem(statusCode: StatusCodes.Status400BadRequest, title: "El bloqueo es inválido.");
+        // Un id que no es GUID no puede existir: 404, igual que en DELETE y en el resto de rutas del salón.
+        if (string.IsNullOrWhiteSpace(userId) || !Guid.TryParse(id, out var parsedId)) return NotFound();
+        if (request is null || !DateOnly.TryParseExact(request.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) || request.Reason is not ("maintenance" or "own_event" or "other") || request.Note?.Length > 200) return Problem(statusCode: StatusCodes.Status400BadRequest, title: "El bloqueo es inválido.");
         var owned = (await venues.ListOwnedAsync(userId, cancellationToken)).Any(venue => venue.Id == parsedId.ToString("D"));
         if (!owned) return NotFound();
         var created = await availability.AddBlockAsync(parsedId.ToString("D"), new VenueBlockRequest(date, request.Reason, request.Note), cancellationToken);
