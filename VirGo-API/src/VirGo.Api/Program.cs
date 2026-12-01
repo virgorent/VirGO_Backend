@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Threading.RateLimiting;
 using System.Text;
 using System.Text.Json;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.IdentityModel.Tokens;
 using VirGo.Api.Errors;
 using VirGo.Api.Middleware;
@@ -40,6 +42,18 @@ builder.Logging.AddJsonConsole(options =>
 });
 
 builder.Services.AddAWSLambdaHosting(LambdaEventSource.HttpApi);
+
+// Compresión de respuestas (spec 102). Brotli tiene preferencia sobre Gzip; nivel Fastest para no
+// gastar CPU de la Lambda. /api/v1/auth se excluye más abajo porque sus respuestas llevan tokens (BREACH).
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["application/problem+json"]);
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -113,6 +127,9 @@ var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api/v1/auth", StringComparison.OrdinalIgnoreCase),
+    branch => branch.UseResponseCompression());
 app.UseExceptionHandler();
 app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
 {

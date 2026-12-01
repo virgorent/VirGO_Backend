@@ -423,3 +423,77 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 
 - **Costo:** $0. CloudFront tiene 1 TB y 10 millones de peticiones al mes gratis; el sitio pesa unos 1.2 MB.
 - **Pendiente:** automatizar la publicación con un workflow y OIDC (un rol con permiso solo de `s3:PutObject`/`DeleteObject` en el bucket y `cloudfront:CreateInvalidation`); registrar la URL en Google Search Console.
+
+### 2026-11-27 · Amenities opcionales en venues
+
+- **Autor:** OpenCode (`dev-dotnet`, `qa`, `arquitecto`)
+- **Módulo / tareas:** `101-amenities-opcionales` (T101–T105)
+- **Problema:** `MongoVenueRepository.Map` accedía a `amenities` sin protección, aunque el catálogo ejecutable de MongoDB declara ese campo como opcional. Un venue válido sin el campo podía provocar una excepción durante las lecturas HTTP.
+- **Corrección:** el mapper devuelve `[]` cuando `amenities` está ausente o no es `BsonArray`; conserva el mapeo actual cuando es un array válido. No cambia catálogo, esquema generado, OpenAPI, DTOs ni contrato.
+- **Archivos afectados:**
+  - `VirGo-API/specs/101-amenities-opcionales/spec.md`
+  - `VirGo-API/specs/101-amenities-opcionales/plan.md`
+  - `VirGo-API/specs/101-amenities-opcionales/task.md`
+  - `VirGo-API/specs/101-amenities-opcionales/check.md`
+  - `VirGo-API/src/VirGo.Infrastructure/MarketplaceRepositories.cs`
+  - `VirGo-API/tests/VirGo.UnitTests/MongoVenueMappingTests.cs`
+  - `VirGo-API/memoria.md`
+- **Evidencia:**
+  - Prueba dirigida `MongoVenueMappingTests`: 3/3 en verde.
+  - Suite completa `VirGo-API/VirGo.slnx`: 238/238 en verde (96 Database, 45 Unit, 3 Performance, 12 Contract, 25 Security, 57 Integration).
+  - `git diff --check`: sin hallazgos.
+- **Resultado:** listo para staging selectivo; no se hizo staging, commit, push ni PR.
+- **Pendiente:** PR, revisión humana, checks requeridos, despliegue y humo HTTPS.
+- **Limitaciones:** el test unitario invoca el mapper privado por reflexión para evitar `InternalsVisibleTo`; las factories de integración usan persistencia en memoria y no reproducen el documento Mongo sin `amenities`. No se ejecutó init de MongoDB, ni se conectó a Atlas/AWS/SSM/producción.
+- **Costo:** $0.
+
+### 2026-11-29 · Redis con Upstash e invalidación del catálogo
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `098-cache-redis` (T9805, T9806; P-01).
+- **Decisión:** Karasu eligió **Upstash gratis** como proveedor de Redis (excepción externa del Art. VII), frente a ElastiCache, que exige VPC y NAT (~US$32/mes).
+- **Qué se hizo:**
+  - ADR-37: versión del catálogo en la llave de cada lista. Editar o publicar un salón borra `cache:venues:version`, así que las listas con cualquier filtro se vuelven a leer. Antes solo se borraba la lista sin filtros.
+  - `RedisCacheTests` (3 pruebas) contra un Redis real por TLS; se activan con `VIRGO_TEST_REDIS` y se omiten sin ella.
+  - Se corrigió el nombre del parámetro: `/virgo/prod/Redis/ConnectionString` (el plan decía `/virgo/prod/redis-url`, que la API no lee). No hace falta cambiar `template.yaml`.
+- **Evidencia:** Unit 49/49, Integration 88/88 (+3 omitidas), Security 38/38, Contract 24/24; compilación sin advertencias.
+- **Costo:** $0.
+- **Pendiente:** crear la base en Upstash, guardar la conexión en SSM, correr CA-04 y desplegar (Esau).
+
+### 2026-11-29 · Upstash conectado a producción (SSM)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `098-cache-redis` (T9803, T9804, CA-04).
+- **Qué se hizo:** Karasu creó la base gratuita `virgo-cache` en Upstash (AWS `us-east-1`, TLS). `RedisCacheTests` pasó 3/3 contra ella. Como la contraseña llegó a mostrarse en el chat, se **rotaron las credenciales**: se comprobó que la anterior es rechazada y la nueva responde `PING`. Con autorización de Karasu se creó `/virgo/prod/Redis/ConnectionString` (SecureString, `alias/aws/ssm`, versión 1) desde un archivo local fuera del repositorio; el valor no se mostró ni quedó en el historial.
+- **Lección:** la contraseña de Redis en Upstash está en **Connect → TCP**; el token de **REST** es otra credencial y da `WRONGPASS`. Copiar con el ojo cerrado y nunca compartir capturas con la contraseña visible.
+- **Costo:** $0.
+- **Pendiente:** la Lambda toma el parámetro en su siguiente arranque en frío o despliegue; luego medir comandos en Upstash (T9807).
+
+### 2026-11-29 · Corrección: credencial de solo lectura en SSM
+
+- **Autor:** Karasu (líder) + Claude.
+- **Problema:** tras rotar las credenciales de Upstash, la URL copiada era la de **solo lectura** (`default_ro`, casilla «Read-Only Token» marcada) y así se guardó en `/virgo/prod/Redis/ConnectionString` (versión 1). La API seguía funcionando (fallo abierto), pero la caché no podía escribir.
+- **Cómo se detectó:** `RedisCacheTests` pasó 1/3 (solo la prueba que no depende de escribir), aunque el `PING` respondía.
+- **Corrección:** con la credencial completa, `RedisCacheTests` 3/3; el parámetro se reemplazó (versión 2) y se verificó que ya no usa `default_ro`. El script local de conexión ahora rechaza credenciales `*_ro`.
+- **Lección:** un `PING` no prueba escritura; validar siempre con `RedisCacheTests` antes de guardar en SSM.
+
+### 2026-11-29 · Compresión de respuestas (spec 102)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `102-compresion-respuestas` (T10201–T10204). **Aprobado por Karasu** («Apruebo 102 y 103», 2026-11-29).
+- **Origen:** la auditoría con los prompts de evaluación v2 del profesor marcó *payload compression* como faltante.
+- **Qué se hizo:** `ResponseCompression` con Brotli (preferido) y Gzip, nivel `Fastest`, para `application/json` y `application/problem+json`. Se excluye `/api/v1/auth` porque sus respuestas llevan tokens (BREACH). La prueba de humo verifica el catálogo comprimido en producción.
+- **Evidencia:** 7 pruebas nuevas en `CompressionTests`; todas las suites en verde (306 pruebas); el adaptador de Lambda registra `gzip`, `deflate` y `br`.
+- **Costo:** $0.
+- **Pendiente:** revisión del PR, despliegue y humo (CA-06).
+
+### 2026-11-29 · Paginación de listados (spec 103)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `103-paginacion-listados` (T10301–T10306). **Aprobado por Karasu** («Apruebo 102 y 103», 2026-11-29). Depende de `098` (PR #61).
+- **Origen:** los listados cortaban en 100 sin forma de pedir más; la auditoría con los prompts v2 del profesor marcó la paginación como faltante.
+- **Qué se hizo:** `page` (1–500) y `pageSize` (1–100, por defecto 100) en `GET /venues`, `/quotes`, `/bookings` y `/events`; respuesta `data` + `page: { number, size, hasMore }`; `Skip` + `Limit(pageSize + 1)` con orden estable (`_id` como desempate); la página entra en la llave de caché del catálogo. Se quitó el `PageRequest` sin uso de `Result.cs` (andamiaje de `000`).
+- **Compatibilidad:** sin parámetros la app recibe lo mismo que hoy; la app ignora campos desconocidos.
+- **Evidencia:** 24 pruebas nuevas; todas las suites en verde.
+- **Costo:** $0.
+- **Pendiente:** revisión del PR (después de #61), avisar a Móvil y desplegar.
