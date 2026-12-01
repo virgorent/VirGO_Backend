@@ -11,6 +11,15 @@ node_modules/
 *.jks
 *.keystore
 opencode.local.json
+
+# Credenciales de nube y de Firebase: nunca al repositorio (viven en SSM o en secretos de GitHub).
+google-services.json
+GoogleService-Info.plist
+firebase-sa*.json
+*-sa.json
+*service-account*.json
+*serviceAccount*.json
+credentials.json
 .DS_Store
 Thumbs.db
 desktop.ini
