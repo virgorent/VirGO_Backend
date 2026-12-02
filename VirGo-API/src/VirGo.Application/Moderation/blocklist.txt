@@ -1,0 +1,70 @@
+# Lista de bloqueo de VirGo (spec 104).
+# - Una palabra por línea, en minúsculas y sin acentos (la ñ se conserva).
+# - Terminada en * es una raíz: bloquea toda palabra que empiece así.
+# - Se compara por palabra completa, nunca como pedazo de otra palabra.
+# - Antes de agregar una palabra, revisar que no tenga un uso inocente común en eventos (ADR-104-6).
+
+# Español: insultos y vulgaridades
+alv
+cabron*
+cagad*
+chingad*
+chingar*
+chingas
+chingo
+chingue*
+chinga
+chingatumadre
+cogid*
+coger
+cojer
+culer*
+culo
+culos
+coño
+estupid*
+gilipoll*
+hdp
+hijueput*
+idiota
+imbecil*
+joder
+jodid*
+malparid*
+mamon*
+mamona
+mierd*
+ojete
+pendej*
+pinchemadre
+puta
+putas
+puto
+putos
+putamadre
+putisim*
+puñetero
+verga
+vergas
+vergazo*
+
+# Español: expresiones de odio
+maricon*
+marica
+joto
+jotos
+sudaca*
+
+# Inglés
+asshole*
+bitch*
+bullshit
+cunt*
+fuck*
+motherfuck*
+nigga*
+nigger*
+shit
+shitty
+slut*
+whore*

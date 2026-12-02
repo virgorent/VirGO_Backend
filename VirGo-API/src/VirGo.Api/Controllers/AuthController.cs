@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirGo.Application.Auth;
+using VirGo.Application.Moderation;
 using VirGo.Application.Email;
 using VirGo.Api.Dto;
 using VirGo.Domain.Auth;
@@ -25,6 +26,7 @@ public sealed class AuthController(
         {
             errors["name"] = ["El nombre es obligatorio y no puede superar 100 caracteres."];
         }
+        TextModeration.Check(errors, "name", request.Name);
         if (string.IsNullOrWhiteSpace(request.Email)
             || request.Email.Trim().Length > 150
             || !new EmailAddressAttribute().IsValid(request.Email.Trim()))

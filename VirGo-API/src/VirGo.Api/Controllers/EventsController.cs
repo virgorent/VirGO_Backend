@@ -6,6 +6,7 @@ using VirGo.Api.Paging;
 using VirGo.Application.Common;
 using VirGo.Application.Events;
 using VirGo.Application.Marketplace;
+using VirGo.Application.Moderation;
 using VirGo.Domain.Events;
 
 namespace VirGo.Api.Controllers;
@@ -215,6 +216,7 @@ public sealed class EventsController(IEventRepository events, IVenueRepository v
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         if (request is null) { errors["body"] = ["El cuerpo es obligatorio."]; return errors; }
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 100) errors["name"] = ["name es obligatorio y debe tener máximo 100 caracteres."];
+        TextModeration.Check(errors, "name", request.Name);
         if (request.EventType is null || !EventTypes.Contains(request.EventType, StringComparer.Ordinal)) errors["eventType"] = ["eventType no es válido."];
         if (!DateOnly.TryParseExact(request.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) errors["date"] = ["date debe tener formato yyyy-MM-dd."];
         if (request.Guests is null or < 1) errors["guests"] = ["guests debe ser mayor que cero."];
@@ -233,6 +235,8 @@ public sealed class EventsController(IEventRepository events, IVenueRepository v
         if (request.Companions is null or < 0) errors["companions"] = ["companions debe ser mayor o igual que cero."];
         if (request.Status is null || !GuestStatuses.Contains(request.Status, StringComparer.Ordinal)) errors["status"] = ["status no es válido."];
         if (request.Table?.Trim().Length > 20) errors["table"] = ["table debe tener máximo 20 caracteres."];
+        TextModeration.Check(errors, "name", request.Name);
+        TextModeration.Check(errors, "table", request.Table);
         return errors;
     }
 
@@ -243,6 +247,7 @@ public sealed class EventsController(IEventRepository events, IVenueRepository v
         if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 150) errors["title"] = ["title es obligatorio y debe tener máximo 150 caracteres."];
         if (!DateOnly.TryParseExact(request.DueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) errors["dueDate"] = ["dueDate debe tener formato yyyy-MM-dd."];
         if (request.Done is null) errors["done"] = ["done es obligatorio."];
+        TextModeration.Check(errors, "title", request.Title);
         return errors;
     }
 

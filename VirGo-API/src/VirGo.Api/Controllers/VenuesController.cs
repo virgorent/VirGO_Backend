@@ -6,6 +6,7 @@ using VirGo.Api.Dto;
 using VirGo.Api.Paging;
 using VirGo.Application.Common;
 using VirGo.Application.Marketplace;
+using VirGo.Application.Moderation;
 using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
@@ -322,6 +323,11 @@ public sealed class VenuesController(
         // Un id que no es GUID no puede existir: 404, igual que en DELETE y en el resto de rutas del salón.
         if (string.IsNullOrWhiteSpace(userId) || !Guid.TryParse(id, out var parsedId)) return NotFound();
         if (request is null || !DateOnly.TryParseExact(request.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) || request.Reason is not ("maintenance" or "own_event" or "other") || request.Note?.Length > 200) return Problem(statusCode: StatusCodes.Status400BadRequest, title: "El bloqueo es inválido.");
+        if (TextModeration.IsOffensive(request.Note))
+        {
+            return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["note"] = [TextModeration.ErrorMessage] });
+        }
+
         var owned = (await venues.ListOwnedAsync(userId, cancellationToken)).Any(venue => venue.Id == parsedId.ToString("D"));
         if (!owned) return NotFound();
         var created = await availability.AddBlockAsync(parsedId.ToString("D"), new VenueBlockRequest(date, request.Reason, request.Note), cancellationToken);
@@ -472,6 +478,7 @@ public sealed class VenuesController(
             {
                 errors[$"services[{index}].name"] = ["El nombre del servicio es obligatorio y no puede superar 100 caracteres."];
             }
+            TextModeration.Check(errors, $"services[{index}].name", service.Name);
             if (service.Included is null)
             {
                 errors[$"services[{index}].included"] = ["Debe indicar si el servicio está incluido."];
@@ -510,6 +517,8 @@ public sealed class VenuesController(
         {
             errors[field] = [$"El campo debe tener entre {minimum} y {maximum} caracteres."];
         }
+
+        TextModeration.Check(errors, field, value);
     }
 
     private static void ValidateEnumArray(Dictionary<string, string[]> errors, string field, string[]? values, string[] allowed)
