@@ -35,6 +35,20 @@ public sealed class BookingWithQuoteTests(ApiFactory factory) : IClassFixture<Ap
     }
 
     [Fact]
+    public async Task BookingRejectsAnAnsweredQuotePastItsValidity()
+    {
+        using var client = await ClientWithQuoteAsync("2027-06-20");
+        var quoteId = await AnswerLatestQuoteAsync(48000m, 10000m, expired: true);
+
+        using var booking = await BookAsync(client, quoteId, "2027-06-20");
+
+        Assert.Equal(HttpStatusCode.BadRequest, booking.StatusCode);
+        using var quote = await client.GetAsync($"/api/v1/quotes/{quoteId}");
+        using var quoteJson = JsonDocument.Parse(await quote.Content.ReadAsStringAsync());
+        Assert.Equal("answered", quoteJson.RootElement.GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task ConcurrentBookingsWithTheSameQuoteCreateOnlyOne()
     {
         using var client = await ClientWithQuoteAsync("2027-08-14");
@@ -94,7 +108,7 @@ public sealed class BookingWithQuoteTests(ApiFactory factory) : IClassFixture<Ap
     private Task<string> LatestQuoteIdAsync() => Task.FromResult(lastQuoteId);
 
     /** Simula la respuesta del propietario directamente en el repositorio. */
-    private async Task<string> AnswerLatestQuoteAsync(decimal total, decimal? deposit)
+    private async Task<string> AnswerLatestQuoteAsync(decimal total, decimal? deposit, bool expired = false)
     {
         using var scope = factory.Services.CreateScope();
         var quotes = scope.ServiceProvider.GetRequiredService<IQuoteRepository>();
@@ -113,7 +127,12 @@ public sealed class BookingWithQuoteTests(ApiFactory factory) : IClassFixture<Ap
             Guests = quote.Guests,
             RequestedServices = quote.RequestedServices,
             Message = quote.Message,
-            Response = new QuoteResponse { Total = total, Deposit = deposit },
+            Response = new QuoteResponse
+            {
+                Total = total,
+                Deposit = deposit,
+                ValidUntil = expired ? DateTime.UtcNow.AddDays(-1) : DateTime.UtcNow.AddDays(15)
+            },
             Status = "answered",
             CreatedAt = quote.CreatedAt,
             UpdatedAt = quote.UpdatedAt

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `063-post-quotes-id-accept` |
-| Estado del spec | Borrador |
+| Estado del spec | Borrador; implementación lista para revisión |
 | Revisó | — |
 
 ## 1. Especificación
@@ -18,13 +18,16 @@
 | CA-01 | `QuoteDecisionTests.ClientDecidesAnAnsweredQuote(accept)` | ✅ |
 | CA-02 | `QuoteDecisionTests.DecisionsRequireAToken(accept)` | ✅ |
 | CA-03 | `AnotherClientGetsNotFoundAndTheQuoteDoesNotChange`, `TheVenueOwnerCannotDecideForTheClient` (403), `UnknownOrInvalidQuoteIsNotFound` | ✅ |
+| CA-04 | `AcceptanceIsIdempotentForTheSameKeyAndRejectsDifferentKeys` | ✅ |
+| CA-05 | `AcceptanceExpiresAfterFifteenDays` | ✅ |
+| CA-06 | `AcceptanceRequiresAnIdempotencyKey` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
-| Unitarias | Totales: — | ⏳ |
-| Integración | `QuoteDecisionTests`: decisión, 409 sin respuesta y decisión final (`AQuoteWithoutAnAnswerCannotBeDecided`, `ADecisionIsFinal`), estado `accepted` persistido | ✅ |
+| Unitarias | `JobTests.QuotesExpireOpenQuotesWithPastEventsOrOlderThanFifteenDays` | ✅ |
+| Integración | `QuoteDecisionTests`: decisión, replay idempotente, clave diferente, falta de clave y vencimiento | ✅ |
 | Seguridad | 401 sin token, 403 al propietario, 404 a otro cliente y con id inyectado (`' OR 1=1 --`) | ✅ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
@@ -32,7 +35,7 @@
 
 ## 4. PR y despliegue
 
-- [ ] PR: enlace —
+- [ ] PR: pendiente de crear
 - [ ] Una revisión aprobada.
 - [ ] URL y JSON probado entregados a Móvil.
 
@@ -44,6 +47,6 @@
 
 | Requerimiento | Estado | Nota |
 |---|---|---|
-| RF-04 `Idempotency-Key` al aceptar | ❌ No implementado | `/accept` no lee la cabecera; un doble toque responde 409 en el segundo intento, sin repetir el 200 |
-| RF-05 Vigencia de 15 días | ❌ No implementado en `/accept` | Una respuesta de más de 15 días se puede aceptar; solo el worker vence cotizaciones |
+| RF-04 `Idempotency-Key` al aceptar | ✅ Implementado | `/accept` requiere clave; repetición de misma clave retorna 200 y una distinta retorna 409 |
+| RF-05 Vigencia de 15 días | ✅ Implementado | `/accept` respeta `response.validUntil` (15 días desde la respuesta); `quotes.expire` las vence en el worker |
 | Contrato con Móvil | ✅ Probado | Reservar con `quoteId` ya acepta; si antes se llamó a `/accept`, `POST /bookings` responde 400 (`AnAcceptedQuoteCannotBeBookedAgain`) |

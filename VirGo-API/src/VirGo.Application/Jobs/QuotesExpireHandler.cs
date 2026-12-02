@@ -3,7 +3,7 @@ using VirGo.Application.Abstractions;
 
 namespace VirGo.Application.Jobs;
 
-/// <summary>Expires quotes whose event date already passed in Mexico City (UTC−6, no daylight saving time since 2022).</summary>
+/// <summary>Expires open quotes whose event date passed in Mexico City or whose response validity elapsed.</summary>
 public sealed partial class QuotesExpireHandler(IQuoteExpiry quotes, IClock clock, ILogger<QuotesExpireHandler> logger) : IJobHandler
 {
     private static readonly TimeSpan MexicoCityOffset = TimeSpan.FromHours(-6);

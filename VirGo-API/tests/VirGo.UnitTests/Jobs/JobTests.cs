@@ -173,14 +173,15 @@ public sealed class JobTests
             QuotesExpireHandler.MexicoCityToday(DateTime.Parse(utc, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal)));
 
     [Fact]
-    public async Task QuotesExpireOnlyTouchesOpenQuotesWithAPastEventDate()
+    public async Task QuotesExpireOpenQuotesWithPastEventsOrOlderThanFifteenDays()
     {
         var quotes = new InMemoryQuoteRepository();
         await quotes.AddAsync(Quote("past-sent", "sent", "2026-11-10"));
         await quotes.AddAsync(Quote("past-answered", "answered", "2026-11-01"));
         await quotes.AddAsync(Quote("past-accepted", "accepted", "2026-11-10"));
         await quotes.AddAsync(Quote("today-sent", "sent", "2026-11-11"));
-        await quotes.AddAsync(Quote("future-sent", "sent", "2027-01-01"));
+        await quotes.AddAsync(Quote("future-sent", "sent", "2027-01-01", 1));
+        await quotes.AddAsync(Quote("stale-future-answered", "answered", "2027-01-01", 16));
         var handler = new QuotesExpireHandler(quotes, new FixedClock(Now), NullLogger<QuotesExpireHandler>.Instance);
 
         await handler.HandleAsync(new JobMessage(JobTypes.QuotesExpire));
@@ -191,6 +192,7 @@ public sealed class JobTests
         Assert.Equal("accepted", status["past-accepted"]);
         Assert.Equal("sent", status["today-sent"]);
         Assert.Equal("sent", status["future-sent"]);
+        Assert.Equal("expired", status["stale-future-answered"]);
         Assert.Equal(0, await quotes.ExpireBeforeAsync(QuotesExpireHandler.MexicoCityToday(Now), Now));
     }
 
@@ -258,7 +260,7 @@ public sealed class JobTests
         },
         "corr-2");
 
-    private static Quote Quote(string id, string status, string eventDate) => new()
+    private static Quote Quote(string id, string status, string eventDate, int createdDaysAgo = 1) => new()
     {
         Id = id,
         ClientId = "client-1",
@@ -270,9 +272,14 @@ public sealed class JobTests
         EventDate = eventDate,
         Guests = 100,
         RequestedServices = [],
+        Response = status == "answered" ? new QuoteResponse
+        {
+            Total = 1000m,
+            ValidUntil = Now.AddDays(-createdDaysAgo).AddDays(15)
+        } : null,
         Status = status,
-        CreatedAt = Now.AddDays(-30),
-        UpdatedAt = Now.AddDays(-30)
+        CreatedAt = Now.AddDays(-createdDaysAgo),
+        UpdatedAt = Now.AddDays(-createdDaysAgo)
     };
 
     private static ServiceProvider WorkerServices(IEmailSender sender)
