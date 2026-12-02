@@ -497,3 +497,15 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** 24 pruebas nuevas; todas las suites en verde.
 - **Costo:** $0.
 - **Pendiente:** revisión del PR (después de #61), avisar a Móvil y desplegar.
+
+### 2026-11-29 · Pruebas de aceptar, rechazar y vencer cotizaciones
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulos:** `063`, `064`, `065`. Origen: la auditoría con los prompts v2 del profesor encontró 6 endpoints sin ninguna prueba; los 3 de disponibilidad y bloqueos (`031`–`033`) ya los cubre el PR #55 de Cesar.
+- **Qué se hizo:** `QuoteDecisionTests` (22 casos): aceptar y rechazar una cotización respondida; 409 si no hay respuesta o si ya se decidió; 404 a otro cliente y con id inválido o inyectado; 403 al propietario; 401 sin token; ningún rol de la app puede vencer; y el contrato con Móvil (reservar después de `/accept` responde 400).
+- **Hallazgos:**
+  - `063` RF-04 (`Idempotency-Key` al aceptar) y RF-05 (vigencia de 15 días) **no están implementados**.
+  - `065`: `/expire` exige el rol `admin`, que **no existe**; nadie puede llamarlo. Las cotizaciones vencen con el worker.
+- **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
+- **Costo:** $0.
+- **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.

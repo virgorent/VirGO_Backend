@@ -15,17 +15,17 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
+| CA-01 | `QuoteDecisionTests.ClientDecidesAnAnsweredQuote(reject)` | ✅ |
+| CA-02 | `QuoteDecisionTests.DecisionsRequireAToken(reject)` | ✅ |
+| CA-03 | `AnotherClientGetsNotFoundAndTheQuoteDoesNotChange`, `TheVenueOwnerCannotDecideForTheClient` (403), `UnknownOrInvalidQuoteIsNotFound` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
 | Unitarias | Totales: — | ⏳ |
-| Integración | Totales: — | ⏳ |
-| Seguridad | Totales: — | ⏳ |
+| Integración | `QuoteDecisionTests`: decisión, 409 sin respuesta y decisión final (`AQuoteWithoutAnAnswerCannotBeDecided`, `ADecisionIsFinal`), estado `rejected` persistido | ✅ |
+| Seguridad | 401 sin token, 403 al propietario, 404 a otro cliente y con id inyectado (`' OR 1=1 --`) | ✅ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
 | Validación de longitudes | ➖ Sin cuerpo | ➖ |
