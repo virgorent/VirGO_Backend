@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirGo.Application.Auth;
 using VirGo.Application.Moderation;
+using VirGo.Application.Email;
 using VirGo.Api.Dto;
 using VirGo.Domain.Auth;
 
@@ -13,7 +14,8 @@ namespace VirGo.Api.Controllers;
 public sealed class AuthController(
     LoginHandler loginHandler,
     RegisterHandler registerHandler,
-    LogoutHandler logoutHandler) : ControllerBase
+    LogoutHandler logoutHandler,
+    PasswordRecoveryHandler recoveryHandler) : ControllerBase
 {
     [HttpPost("register")]
     [AllowAnonymous]
@@ -65,6 +67,7 @@ public sealed class AuthController(
         }
 
         var user = outcome.User!;
+        await recoveryHandler.RequestAsync(user.Email, EmailTemplates.EmailVerification, cancellationToken);
         return Created($"/api/v1/users/{user.Id}", new
         {
             id = user.Id,
@@ -131,6 +134,46 @@ public sealed class AuthController(
 
         var deleted = await logoutHandler.HandleAsync(userId, sessionId, cancellationToken);
         return deleted ? NoContent() : InvalidCredentials();
+    }
+
+    [HttpPost("password/forgot")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword(PasswordForgotRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Trim().Length > 150 || !new EmailAddressAttribute().IsValid(request.Email.Trim()))
+        {
+            return ValidationProblem(new Dictionary<string, string[]> { ["email"] = ["El correo debe tener un formato válido."] });
+        }
+
+        await recoveryHandler.RequestAsync(request.Email, EmailTemplates.PasswordReset, cancellationToken);
+        return Accepted(new { message = "Si el correo existe, recibirás instrucciones para continuar." });
+    }
+
+    [HttpPost("password/reset")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword(PasswordResetRequest request, CancellationToken cancellationToken)
+    {
+        if (!ValidCodeRequest(request.Email, request.Code, request.Password, out var errors)) return ValidationProblem(errors);
+        var reset = await recoveryHandler.ResetPasswordAsync(request.Email!, request.Code!, request.Password!, cancellationToken);
+        return reset ? NoContent() : Problem(statusCode: StatusCodes.Status400BadRequest, title: "El código no es válido o ya expiró.");
+    }
+
+    [HttpPost("email/verify")]
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyEmail(EmailVerifyRequest request, CancellationToken cancellationToken)
+    {
+        if (!ValidCodeRequest(request.Email, request.Code, null, out var errors)) return ValidationProblem(errors);
+        var verified = await recoveryHandler.VerifyEmailAsync(request.Email!, request.Code!, cancellationToken);
+        return verified ? NoContent() : Problem(statusCode: StatusCodes.Status400BadRequest, title: "El código no es válido o ya expiró.");
+    }
+
+    private static bool ValidCodeRequest(string? email, string? code, string? password, out Dictionary<string, string[]> errors)
+    {
+        errors = new(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(email) || !new EmailAddressAttribute().IsValid(email.Trim())) errors["email"] = ["El correo debe tener un formato válido."];
+        if (string.IsNullOrWhiteSpace(code) || code.Length != 6 || !code.All(char.IsDigit)) errors["code"] = ["El código debe tener 6 dígitos."];
+        if (password is not null && (password.Length < 8 || password.Length > 128)) errors["password"] = ["La contraseña debe tener entre 8 y 128 caracteres."];
+        return errors.Count == 0;
     }
 
     private static Dictionary<string, string[]> Validate(LoginRequest request)

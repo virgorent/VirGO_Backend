@@ -147,6 +147,21 @@ public sealed class MongoUserRepository(IMongoDatabase database, IMongoClient cl
         return users.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
     }
 
+    public Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default) =>
+        users.UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("_id", userId),
+            Builders<BsonDocument>.Update.Set("passwordHash", passwordHash).Set("updatedAt", new BsonDateTime(now)),
+            cancellationToken: cancellationToken);
+
+    public async Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var result = await users.UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("_id", userId),
+            Builders<BsonDocument>.Update.Set("isVerified", true).Set("updatedAt", new BsonDateTime(now)),
+            cancellationToken: cancellationToken);
+        return result.MatchedCount == 1;
+    }
+
     private static User Map(BsonDocument document)
     {
         return new User
@@ -173,6 +188,55 @@ public sealed class MongoUserRepository(IMongoDatabase database, IMongoClient cl
         "provider" => UserRole.Provider,
         _ => throw new InvalidOperationException("The user role is invalid.")
     };
+}
+
+public sealed class MongoPasswordResetRepository(IMongoDatabase database) : IPasswordResetRepository
+{
+    private readonly IMongoCollection<BsonDocument> resets = database.GetCollection<BsonDocument>("passwordResets");
+
+    public async Task ReplaceAsync(PasswordReset reset, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<BsonDocument>.Filter.Eq("userId", reset.UserId);
+        await resets.DeleteManyAsync(filter, cancellationToken);
+        await resets.InsertOneAsync(new BsonDocument
+        {
+            ["_id"] = reset.Id,
+            ["userId"] = reset.UserId,
+            ["purpose"] = reset.Purpose,
+            ["expiresAt"] = new BsonDateTime(reset.ExpiresAt),
+            ["codeHash"] = reset.CodeHash,
+            ["attempts"] = reset.Attempts
+        }, cancellationToken: cancellationToken);
+    }
+
+    public async Task<PasswordReset?> FindAsync(string userId, string purpose, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("userId", userId),
+            Builders<BsonDocument>.Filter.Eq("purpose", purpose));
+        var document = await resets.Find(filter).FirstOrDefaultAsync(cancellationToken);
+        return document is null ? null : Map(document);
+    }
+
+    public async Task<bool> IncrementAttemptsAsync(string id, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("_id", id),
+            Builders<BsonDocument>.Filter.Lt("attempts", 5));
+        var result = await resets.UpdateOneAsync(filter, Builders<BsonDocument>.Update.Inc("attempts", 1), cancellationToken: cancellationToken);
+        return result.ModifiedCount == 1;
+    }
+
+    public Task DeleteAsync(string id, CancellationToken cancellationToken = default) =>
+        resets.DeleteOneAsync(Builders<BsonDocument>.Filter.Eq("_id", id), cancellationToken);
+
+    private static PasswordReset Map(BsonDocument document) => new(
+        document["_id"].AsString,
+        document["userId"].AsString,
+        document.GetValue("purpose", "password-reset").AsString,
+        document["codeHash"].AsString,
+        document["attempts"].AsInt32,
+        document["expiresAt"].ToUniversalTime());
 }
 
 public sealed class MongoSessionRepository(IMongoDatabase database) : ISessionRepository
