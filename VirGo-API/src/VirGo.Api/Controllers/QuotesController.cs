@@ -9,6 +9,7 @@ using VirGo.Application.Moderation;
 using VirGo.Api.Dto;
 using VirGo.Api.Paging;
 using VirGo.Application.Common;
+using VirGo.Application.Jobs;
 using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
@@ -97,32 +98,66 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         var ownedVenues = await venues.ListOwnedAsync(userId, cancellationToken);
         var quote = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, ownedVenues.Select(venue => venue.Id).ToArray(), cancellationToken);
         if (quote is null || !ownedVenues.Any(venue => venue.Id == quote.TargetId)) return NotFound();
-        if (quote.Status != "sent") return Conflict();
-        var updated = await quotes.UpdateAsync(Transition(quote, "answered", new QuoteResponse { Total = request.Total.Value, Deposit = request.Deposit, Message = request.Message }), "sent", cancellationToken);
+        if (IsExpired(quote) || quote.Status != "sent") return Conflict();
+        var answeredAt = clock.UtcNow;
+        var updated = await quotes.UpdateAsync(Transition(quote, "answered", new QuoteResponse
+        {
+            Total = request.Total.Value,
+            Deposit = request.Deposit,
+            Message = request.Message,
+            ValidUntil = answeredAt.AddDays(15)
+        }), "sent", cancellationToken);
         return updated is null ? Conflict() : Ok(QuoteView.From(updated));
     }
 
     [HttpPost("{id}/accept")]
     [Authorize(Roles = "client")]
-    public Task<IActionResult> Accept(string id, CancellationToken cancellationToken) => Decide(id, "accepted", cancellationToken);
+    public async Task<IActionResult> Accept(string id, CancellationToken cancellationToken)
+    {
+        if (!Request.Headers.TryGetValue("Idempotency-Key", out var header)
+            || string.IsNullOrWhiteSpace(header.ToString())
+            || header.ToString().Length > 128)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Idempotency-Key es obligatorio y debe tener máximo 128 caracteres.");
+        }
+
+        var key = header.ToString().Trim();
+        var userId = User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(userId) || !Guid.TryParse(id, out var parsedId)) return NotFound();
+
+        var quote = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, [], cancellationToken);
+        if (quote is null || quote.ClientId != userId) return NotFound();
+
+        if (quote.Status == "accepted")
+        {
+            return string.Equals(quote.AcceptanceIdempotencyKey, key, StringComparison.Ordinal)
+                ? Ok(QuoteView.From(quote))
+                : Conflict();
+        }
+
+        if (quote.Status != "answered" || IsExpired(quote)) return Conflict();
+
+        var accepted = await quotes.AcceptAsync(Transition(quote, "accepted"), "answered", key, cancellationToken);
+        if (accepted is not null) return Ok(QuoteView.From(accepted));
+
+        // Un reintento concurrente con la misma clave recibe la misma respuesta de éxito.
+        var current = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, [], cancellationToken);
+        return current?.Status == "accepted" && string.Equals(current.AcceptanceIdempotencyKey, key, StringComparison.Ordinal)
+            ? Ok(QuoteView.From(current))
+            : Conflict();
+    }
 
     [HttpPost("{id}/reject")]
     [Authorize(Roles = "client")]
     public Task<IActionResult> Reject(string id, CancellationToken cancellationToken) => Decide(id, "rejected", cancellationToken);
 
-    [HttpPost("{id}/expire")]
-    [Authorize(Roles = "admin")]
-    public Task<IActionResult> Expire(string id, CancellationToken cancellationToken) => Decide(id, "expired", cancellationToken, "sent", "answered");
-
     private async Task<IActionResult> Decide(string id, string status, CancellationToken cancellationToken, params string[] allowedStatuses)
     {
         var userId = User.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(userId) || !Guid.TryParse(id, out var parsedId)) return NotFound();
-        var quote = status == "expired"
-            ? await quotes.FindByIdAsync(parsedId.ToString("D"), cancellationToken)
-            : await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, [], cancellationToken);
-        if (quote is null || status != "expired" && quote.ClientId != userId) return NotFound();
-        if (status == "expired" && quote.CreatedAt.AddDays(15) > DateTime.UtcNow) return Conflict();
+        var quote = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, [], cancellationToken);
+        if (quote is null || quote.ClientId != userId) return NotFound();
+        if (IsExpired(quote)) return Conflict();
         var expectedStatus = allowedStatuses.Length == 0 ? "answered" : allowedStatuses.FirstOrDefault(value => value == quote.Status);
         if (expectedStatus is null) return Conflict();
         var updated = await quotes.UpdateAsync(Transition(quote, status), expectedStatus, cancellationToken);
@@ -145,9 +180,22 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         Message = quote.Message,
         Response = response ?? quote.Response,
         Status = status,
+        AcceptanceIdempotencyKey = quote.AcceptanceIdempotencyKey,
         CreatedAt = quote.CreatedAt,
         UpdatedAt = DateTime.UtcNow
     };
+
+    private bool IsExpired(Quote quote)
+    {
+        if (DateOnly.TryParseExact(quote.EventDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var eventDate)
+            && eventDate < QuotesExpireHandler.MexicoCityToday(clock.UtcNow))
+        {
+            return true;
+        }
+
+        return quote.Status == "answered"
+            && clock.UtcNow >= (quote.Response?.ValidUntil ?? quote.UpdatedAt.AddDays(15));
+    }
 
     private Dictionary<string, string[]> ValidateCreate(CreateQuoteRequest request, out DateOnly eventDate)
     {

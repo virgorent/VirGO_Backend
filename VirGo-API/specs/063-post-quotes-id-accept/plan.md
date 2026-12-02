@@ -25,7 +25,7 @@ El cuerpo exacto se toma de `API-HANDOFF.md` §9.8. Los errores siguen el Art. I
 - Solo el destino responde y solo el cliente acepta o rechaza.
 - Un estado incompatible responde 409.
 - La aceptación usa `Idempotency-Key`.
-- Vigencia de 15 días (C7).
+- Vigencia de la respuesta hasta `response.validUntil` (15 días desde la respuesta del propietario, C7).
 
 ## 3. Datos
 

@@ -73,6 +73,6 @@ public interface INoticeRepository
 
 public interface IQuoteExpiry
 {
-    /// <summary>Marks as expired the sent or answered quotes whose event date is before <paramref name="today"/>.</summary>
+    /// <summary>Expires sent or answered quotes after their event date passes or 15 days after creation.</summary>
     Task<long> ExpireBeforeAsync(DateOnly today, DateTime now, CancellationToken cancellationToken = default);
 }
