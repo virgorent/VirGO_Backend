@@ -76,7 +76,7 @@ El `notice` interno sigue siendo la fuente histórica. El push es una entrega ad
 ## 6. Seguridad y privacidad
 
 - El token FCM se considera dato identificador del dispositivo y solo se devuelve al dueño autenticado.
-- La cuenta de servicio se guarda en SSM bajo `/virgo/{env}/Firebase/service-account-json` o parámetros equivalentes aprobados por infraestructura.
+- La cuenta de servicio se guarda como `SecureString` en SSM bajo `/virgo/prod/Firebase/ServiceAccountJson` (y el mismo nombre con el ambiente correspondiente); no se guardan claves en el repositorio.
 - La identidad de ejecución solo recibe el rol `Firebase Cloud Messaging API Admin`; no se conceden permisos generales de Firebase ni acceso de escritura al repositorio.
 - No se guardan archivos JSON de Firebase, `google-services.json`, tokens ni claves privadas en GitHub, el APK ni los logs.
 - El móvil pide permiso de notificaciones en Android 13+ y puede funcionar sin concederlo.
