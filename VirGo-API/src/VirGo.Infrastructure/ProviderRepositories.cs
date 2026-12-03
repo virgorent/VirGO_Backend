@@ -33,16 +33,14 @@ public sealed class InMemoryProviderRepository : IProviderRepository
         }
     ];
 
-    public Task<IReadOnlyList<Provider>> ListPublishedAsync(string? category, string? zone, PageRequest? page = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Provider>> ListPublishedAsync(ProviderFilter filter, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         page ??= PageRequest.First;
         lock (providers)
         {
             return Task.FromResult<IReadOnlyList<Provider>>(providers
-                .Where(provider => provider.Status == "published"
-                    && (category is null || provider.Category == category)
-                    && (zone is null || provider.Zones.Contains(zone, StringComparer.Ordinal)))
+                .Where(provider => provider.Status == "published" && filter.Matches(provider))
                 .OrderBy(provider => provider.Category, StringComparer.Ordinal).ThenBy(provider => provider.BusinessName, StringComparer.Ordinal).ThenBy(provider => provider.Id, StringComparer.Ordinal)
                 .Skip(page.Skip).Take(page.Fetch).ToArray());
         }
@@ -149,12 +147,28 @@ public sealed class MongoProviderRepository(IMongoDatabase database) : IProvider
 {
     private readonly IMongoCollection<BsonDocument> providers = database.GetCollection<BsonDocument>("providers");
 
-    public async Task<IReadOnlyList<Provider>> ListPublishedAsync(string? category, string? zone, PageRequest? page = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Provider>> ListPublishedAsync(ProviderFilter filter, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         page ??= PageRequest.First;
-        var filters = new List<FilterDefinition<BsonDocument>> { Builders<BsonDocument>.Filter.Eq("status", "published") };
-        if (category is not null) filters.Add(Builders<BsonDocument>.Filter.Eq("category", category));
-        if (zone is not null) filters.Add(Builders<BsonDocument>.Filter.AnyEq("zones", zone));
+        var builder = Builders<BsonDocument>.Filter;
+        var filters = new List<FilterDefinition<BsonDocument>> { builder.Eq("status", "published") };
+        if (filter.Category is not null) filters.Add(builder.Eq("category", filter.Category));
+        if (filter.Zone is not null) filters.Add(builder.AnyEq("zones", filter.Zone));
+        if (filter.MinPrice is not null || filter.MaxPrice is not null)
+        {
+            var price = new BsonDocument();
+            if (filter.MinPrice is { } min) price["$gte"] = new BsonDecimal128(min);
+            if (filter.MaxPrice is { } max) price["$lte"] = new BsonDecimal128(max);
+            filters.Add(new BsonDocument("packages", new BsonDocument("$elemMatch", new BsonDocument("price", price))));
+        }
+
+        if (filter.MinRating is { } rating) filters.Add(builder.Gte("rating.average", rating));
+        if (filter.Query is { } query)
+        {
+            // El texto se escapa: nunca se interpreta como expresión regular del usuario.
+            var pattern = new BsonRegularExpression(System.Text.RegularExpressions.Regex.Escape(query), "i");
+            filters.Add(builder.Or(builder.Regex("businessName", pattern), builder.Regex("description", pattern)));
+        }
         var documents = await providers.Find(Builders<BsonDocument>.Filter.And(filters))
             .Sort(Builders<BsonDocument>.Sort.Ascending("category").Ascending("businessName").Ascending("_id"))
             .Skip(page.Skip)

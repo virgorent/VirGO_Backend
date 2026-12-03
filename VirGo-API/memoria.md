@@ -530,3 +530,10 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** `ProvidersTests` (23 casos) y las demás suites en verde.
 - **Costo:** $0.
 - **Pendiente:** `users.providerId` (RF-04 de 037) no se actualiza; la relación vive en `providers.userId` (índice único). Filtros `minPrice`, `maxPrice`, `rating` y `q` de 034 no se implementaron.
+
+### 2026-12-03 · Hallazgos de la revisión de Rafa en proveedores (#79)
+
+- **Filtros de 034 (RF-02):** se agregan `minPrice`, `maxPrice` (sobre los paquetes), `rating` (promedio mínimo) y `q` (nombre o descripción; el texto se escapa antes de usarlo como expresión regular). `cursor`/`limit` se cubren con `page`/`pageSize` del spec 103.
+- **`users.providerId` (RF-04 de 037):** crear el perfil liga al usuario con su proveedor.
+- **Empalme nocturno:** el aviso de empalme revisa el día anterior y el siguiente; un servicio de 22:00 a 03:00 se empalma con otro de 01:00 del día siguiente.
+- **Evidencia:** 15 pruebas nuevas en `ProvidersTests`; Integration 241/241 (+3 omitidas sin Redis).

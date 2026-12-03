@@ -146,6 +146,14 @@ public sealed class InMemoryUserRepository : IUserRepository
         return Task.CompletedTask;
     }
 
+    public Task SetProviderIdAsync(string userId, string providerId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var current = users.Values.FirstOrDefault(user => user.Id == userId);
+        if (current is not null) current.ProviderId = providerId;
+        return Task.CompletedTask;
+    }
+
     public Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

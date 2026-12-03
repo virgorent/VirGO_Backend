@@ -147,6 +147,12 @@ public sealed class MongoUserRepository(IMongoDatabase database, IMongoClient cl
         return users.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
     }
 
+    public Task SetProviderIdAsync(string userId, string providerId, CancellationToken cancellationToken = default) =>
+        users.UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("_id", userId),
+            Builders<BsonDocument>.Update.Set("providerId", providerId).Set("updatedAt", new BsonDateTime(DateTime.UtcNow)),
+            cancellationToken: cancellationToken);
+
     public Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default) =>
         users.UpdateOneAsync(
             Builders<BsonDocument>.Filter.Eq("_id", userId),

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirGo.Api.Paging;
 using VirGo.Application.Abstractions;
+using VirGo.Application.Auth;
 using VirGo.Application.Common;
 using VirGo.Application.Moderation;
 using VirGo.Application.Providers;
@@ -15,21 +16,37 @@ namespace VirGo.Api.Controllers;
 // Un perfil ajeno, en borrador o con id inválido responde 404 para no revelar que existe.
 [ApiController]
 [Route("api/v1/providers")]
-public sealed class ProvidersController(IProviderRepository providers, IGigRepository gigs, IReviewReader reviews, IClock clock) : ControllerBase
+public sealed class ProvidersController(IProviderRepository providers, IGigRepository gigs, IReviewReader reviews, IUserRepository users, IClock clock) : ControllerBase
 {
     private const int MaxItems = 20;
     private const decimal MaxAmount = 100_000_000m;
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> List([FromQuery] string? category, [FromQuery] string? zone, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] string? category,
+        [FromQuery] string? zone,
+        [FromQuery] decimal? minPrice,
+        [FromQuery] decimal? maxPrice,
+        [FromQuery] double? rating,
+        [FromQuery] string? q,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken)
     {
         var errors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
         if (category is not null && !ProviderCatalog.Categories.Contains(category, StringComparer.Ordinal)) errors["category"] = ["category no es válida."];
         if (zone is { Length: > 50 }) errors["zone"] = ["zone admite como máximo 50 caracteres."];
+        if (minPrice is < 0 or > MaxAmount) errors["minPrice"] = ["minPrice debe estar entre 0 y 100,000,000."];
+        if (maxPrice is < 0 or > MaxAmount) errors["maxPrice"] = ["maxPrice debe estar entre 0 y 100,000,000."];
+        if (minPrice is not null && maxPrice is not null && minPrice > maxPrice) errors["maxPrice"] = ["maxPrice debe ser mayor o igual que minPrice."];
+        if (rating is < 0 or > 5 || rating is { } r && double.IsNaN(r)) errors["rating"] = ["rating debe estar entre 0 y 5."];
+        var query = q?.Trim();
+        if (query is { Length: > 100 }) errors["q"] = ["q admite como máximo 100 caracteres."];
         if (errors.Count > 0) return ValidationProblem(errors);
 
-        var paged = PagedList.From(await providers.ListPublishedAsync(category, zone, pageRequest, cancellationToken), pageRequest);
+        var filter = new ProviderFilter(category, zone, minPrice, maxPrice, rating, string.IsNullOrEmpty(query) ? null : query);
+        var paged = PagedList.From(await providers.ListPublishedAsync(filter, pageRequest, cancellationToken), pageRequest);
         return Ok(new { data = paged.Items.Select(ToResponse), page = PageQuery.Meta(paged) });
     }
 
@@ -108,6 +125,8 @@ public sealed class ProvidersController(IProviderRepository providers, IGigRepos
             UpdatedAt = now
         };
         if (!await providers.CreateAsync(provider, cancellationToken)) return AlreadyExists();
+        // RF-04 de 037: el usuario apunta a su perfil de proveedor.
+        await users.SetProviderIdAsync(provider.UserId, provider.Id, cancellationToken);
         return Created("/api/v1/providers/me", ToResponse(provider));
     }
 
@@ -223,24 +242,31 @@ public sealed class ProvidersController(IProviderRepository providers, IGigRepos
     // RF-03 de 040 y 041: avisa si el servicio se empalma con otro del mismo día (no lo impide).
     private async Task<string[]> OverlapsAsync(Gig gig, CancellationToken cancellationToken)
     {
-        var sameDay = await gigs.ListBetweenAsync(gig.ProviderId, gig.Date, gig.Date, cancellationToken);
-        var (start, end) = Range(gig);
-        return sameDay.Where(other => other.Id != gig.Id)
+        // Se revisan el día anterior y el siguiente: un servicio nocturno puede empalmarse con otro de la madrugada.
+        var day = DateOnly.ParseExact(gig.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var nearby = await gigs.ListBetweenAsync(
+            gig.ProviderId,
+            day.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            day.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            cancellationToken);
+        var (start, end) = Range(gig, day);
+        return nearby.Where(other => other.Id != gig.Id)
             .Where(other =>
             {
-                var (otherStart, otherEnd) = Range(other);
+                var (otherStart, otherEnd) = Range(other, day);
                 return start < otherEnd && otherStart < end;
             })
             .Select(other => other.Id)
             .ToArray();
     }
 
-    // Un servicio que termina antes de empezar cruza la medianoche.
-    private static (int Start, int End) Range(Gig gig)
+    // Minutos contados desde la medianoche de <paramref name="reference"/>. Un servicio que termina antes de empezar cruza la medianoche.
+    internal static (int Start, int End) Range(Gig gig, DateOnly reference)
     {
+        var offset = (DateOnly.ParseExact(gig.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber - reference.DayNumber) * 24 * 60;
         var start = Minutes(gig.Start);
         var end = Minutes(gig.End);
-        return (start, end <= start ? end + (24 * 60) : end);
+        return (offset + start, offset + (end <= start ? end + (24 * 60) : end));
     }
 
     private static int Minutes(string time)

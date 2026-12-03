@@ -38,6 +38,9 @@ public interface IUserRepository
 
     Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default);
 
+    /// <summary>Liga al usuario con su perfil de proveedor (RF-04 de 037).</summary>
+    Task SetProviderIdAsync(string userId, string providerId, CancellationToken cancellationToken = default);
+
     Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default);
 }
 

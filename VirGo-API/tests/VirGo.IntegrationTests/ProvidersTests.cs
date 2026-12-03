@@ -252,6 +252,84 @@ public sealed class ProvidersTests(ApiFactory factory) : IClassFixture<ApiFactor
         await AssertFieldErrorsAsync(response, "eventName", "clientName", "date", "start", "end", "amount", "quoteId");
     }
 
+    [Theory]
+    [InlineData("minPrice=400&maxPrice=500", true)]
+    [InlineData("minPrice=500", false)]
+    [InlineData("maxPrice=400", false)]
+    [InlineData("rating=4.5", true)]
+    [InlineData("rating=4.9", false)]
+    [InlineData("q=banquetes", true)]
+    [InlineData("q=QUER%C3%89TARO", true)]
+    [InlineData("q=.*", false)]
+    [InlineData("q=fotograf%C3%ADa", false)]
+    public async Task CatalogFiltersByPriceRatingAndText(string query, bool includesDemo)
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"/api/v1/providers?{query}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(includesDemo, (await IdsAsync(response)).Contains(DemoProviderId, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("minPrice=-1", "minPrice")]
+    [InlineData("minPrice=500&maxPrice=100", "maxPrice")]
+    [InlineData("rating=6", "rating")]
+    public async Task CatalogRejectsInvalidPriceAndRatingFilters(string query, string field)
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"/api/v1/providers?{query}");
+        await AssertFieldErrorsAsync(response, field);
+    }
+
+    [Fact]
+    public async Task CatalogRejectsTooLongText()
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"/api/v1/providers?q={new string('a', 101)}");
+        await AssertFieldErrorsAsync(response, "q");
+    }
+
+    [Fact]
+    public async Task CreatingTheProfileLinksTheUser()
+    {
+        var (client, userId) = await NewClientWithIdAsync(UserRole.Provider);
+        using (client)
+        {
+            using var created = await client.PostAsJsonAsync("/api/v1/providers", ValidProfile());
+            using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+
+            using var scope = factory.Services.CreateScope();
+            var user = await scope.ServiceProvider.GetRequiredService<IUserRepository>().FindByIdAsync(userId);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            Assert.Equal(body.RootElement.GetProperty("id").GetString(), user!.ProviderId);
+        }
+    }
+
+    [Fact]
+    public async Task NightGigOverlapsWithNextMorning()
+    {
+        using var client = await NewClientAsync(UserRole.Provider);
+        using var profile = await client.PostAsJsonAsync("/api/v1/providers", ValidProfile());
+
+        using var night = await client.PostAsJsonAsync("/api/v1/providers/me/gigs", ValidGig("22:00", "03:00"));
+        using var nightBody = JsonDocument.Parse(await night.Content.ReadAsStringAsync());
+        using var morning = await client.PostAsJsonAsync("/api/v1/providers/me/gigs", new
+        {
+            eventName = "Desayuno", clientName = "Luis", place = "Jardín Real", date = "2027-06-13", start = "01:00", end = "04:00", amount = 3000m
+        });
+        using var morningBody = JsonDocument.Parse(await morning.Content.ReadAsStringAsync());
+        using var later = await client.PostAsJsonAsync("/api/v1/providers/me/gigs", new
+        {
+            eventName = "Comida", clientName = "Eva", place = "Jardín Real", date = "2027-06-13", start = "12:00", end = "15:00", amount = 3000m
+        });
+        using var laterBody = JsonDocument.Parse(await later.Content.ReadAsStringAsync());
+
+        Assert.Equal(nightBody.RootElement.GetProperty("id").GetString(), morningBody.RootElement.GetProperty("overlaps")[0].GetString());
+        Assert.Equal(0, laterBody.RootElement.GetProperty("overlaps").GetArrayLength());
+    }
+
     private static object ValidProfile() => new
     {
         businessName = "Sonido Fiesta",
@@ -292,8 +370,11 @@ public sealed class ProvidersTests(ApiFactory factory) : IClassFixture<ApiFactor
         }
     }
 
-    private async Task<HttpClient> NewClientAsync(UserRole role)
+    private async Task<HttpClient> NewClientAsync(UserRole role) => (await NewClientWithIdAsync(role)).Client;
+
+    private async Task<(HttpClient Client, string UserId)> NewClientWithIdAsync(UserRole role)
     {
+        string userId;
         var email = $"providers-{role.ToString().ToLowerInvariant()}-{Guid.NewGuid():N}@virgo.mx";
         using (var scope = factory.Services.CreateScope())
         {
@@ -305,12 +386,13 @@ public sealed class ProvidersTests(ApiFactory factory) : IClassFixture<ApiFactor
             };
             user.PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Hash(user, "Strong-password-123");
             await scope.ServiceProvider.GetRequiredService<IUserRepository>().AddAsync(user);
+            userId = user.Id;
         }
 
         var client = factory.CreateClient();
         using var response = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = "Strong-password-123" });
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", json.RootElement.GetProperty("accessToken").GetString());
-        return client;
+        return (client, userId);
     }
 }
