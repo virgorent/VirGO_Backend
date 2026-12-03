@@ -17,6 +17,7 @@ using VirGo.Application.Email;
 using VirGo.Application.Jobs;
 using VirGo.Infrastructure.Email;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Application.Messaging;
 
 namespace VirGo.Infrastructure;
 
@@ -100,6 +101,7 @@ public static class DependencyInjection
             services.AddSingleton<IMongoRepositoryFactory, MongoRepositoryFactory>();
         }
 
+        AddConversations(services, configuration);
         AddCaching(services, configuration);
         AddJobs(services, configuration);
 
@@ -150,6 +152,24 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, EmailSendHandler>();
         services.AddScoped<IJobHandler, QuotesExpireHandler>();
         services.AddScoped<JobDispatcher>();
+    }
+
+    /// <summary>Chat entre cliente y salón o proveedor (specs 084–089).</summary>
+    private static void AddConversations(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IConversationRepository, MongoConversationRepository>();
+            services.AddSingleton<IConversationTargetResolver>(serviceProvider => new ConversationTargetResolver(
+                serviceProvider.GetRequiredService<IVenueRepository>(),
+                serviceProvider.GetRequiredService<IMongoDatabase>()));
+        }
+        else
+        {
+            services.AddSingleton<IConversationRepository, InMemoryConversationRepository>();
+            services.AddSingleton<IConversationTargetResolver>(serviceProvider => new ConversationTargetResolver(
+                serviceProvider.GetRequiredService<IVenueRepository>()));
+        }
     }
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `084-get-conversations` |
-| Estado del spec | Borrador |
+| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,15 +15,15 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
+| CA-01 | `ConversationsTests.ClientAndOwnerExchangeMessages` | ✅ |
+| CA-02 | `ConversationsTests.OnlyClientsStartConversationsAndAnonymousGets401` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
 | Unitarias | Totales: — | ⏳ |
-| Integración | Totales: — | ⏳ |
+| Integración | `ConversationsTests`: 11/11 | ✅ |
 | Seguridad | Totales: — | ⏳ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |

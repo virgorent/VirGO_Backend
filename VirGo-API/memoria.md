@@ -520,3 +520,13 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
 - **Costo:** $0.
 - **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.
+
+### 2026-12-03 · Chat entre cliente, salón y proveedor (specs 084–089)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulos:** `084`–`089`, en implementación a pedido de Karasu (2026-12-03) para que los tres perfiles conversen en la evaluación. Los specs siguen sin aprobación formal.
+- **Qué se hizo:** `GET/POST /conversations`, `GET /conversations/{id}`, `GET/POST /conversations/{id}/messages` y `PATCH /conversations/{id}/read`. Solo el cliente abre conversaciones (con un salón o proveedor publicado); una por cliente y destino (si ya existe se devuelve con 200). Solo los dos participantes la ven; los demás reciben 404. Mensajes de 1 a 1000 caracteres con moderación de texto. Cada mensaje crea un aviso `message` para la otra persona. Formato según `ConversationDtos.kt` de Móvil (`target`, `clientName`, `lastMessage`, `lastAt`, `unread`; mensajes con `mine`).
+- **Proveedores:** el destino `provider` se resuelve leyendo la colección `providers` en MongoDB; funcionará cuando exista el PR de proveedores.
+- **Evidencia:** `ConversationsTests` 11/11; demás suites en verde.
+- **Costo:** $0.
+- **Pendiente:** aprobación de los specs, humo en producción.

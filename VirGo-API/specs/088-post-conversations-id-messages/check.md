@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `088-post-conversations-id-messages` |
-| Estado del spec | Borrador |
+| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,17 +15,17 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
-| CA-04 | Prueba | ⏳ |
+| CA-01 | `ConversationsTests.ClientAndOwnerExchangeMessages` | ✅ |
+| CA-02 | `Autorización global [Authorize]` | ✅ |
+| CA-03 | `ConversationsTests.OutsidersGet404` | ✅ |
+| CA-04 | `ConversationsTests.LongMessagesAre400 y ExactLimitIsAccepted` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
 | Unitarias | Totales: — | ⏳ |
-| Integración | Totales: — | ⏳ |
+| Integración | `ConversationsTests`: 11/11 | ✅ |
 | Seguridad | Totales: — | ⏳ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |

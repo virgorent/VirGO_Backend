@@ -5,7 +5,7 @@
 | Módulo | `087-get-conversations-id-messages` |
 | Endpoint | `GET /api/v1/conversations/:id/messages` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | En implementación (pedida por Karasu, 2026-12-03) |
 | Fecha | 2026-11-05 |
 | Grupo | Mensajes |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.13 |
