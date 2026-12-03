@@ -46,6 +46,24 @@ public sealed class AiTests
     [InlineData("""{"otra":"cosa"}""")]
     public void ParseIdeasRejectsUnexpectedShapes(string json) => Assert.Null(AiIdeasHandler.ParseIdeas(json));
 
+    [Theory]
+    [InlineData("""{"ideas":[{"title":123,"cost":10},{"title":"Válida","cost":1e40}]}""", 1, 0)]
+    [InlineData("""{"ideas":[{"title":"Sin costo","cost":"caro"},"texto suelto",{"title":null}]}""", 1, 0)]
+    [InlineData("""[1,2,3]""", -1, 0)]
+    public void ParseIdeasNeverThrowsOnMalformedModelOutput(string json, int expectedCount, decimal firstCost)
+    {
+        var ideas = AiIdeasHandler.ParseIdeas(json);
+
+        if (expectedCount < 0)
+        {
+            Assert.Null(ideas);
+            return;
+        }
+
+        Assert.Equal(expectedCount, ideas!.Count);
+        Assert.Equal(firstCost, ideas[0].Cost);
+    }
+
     [Fact]
     public async Task GeminiSendsKeyInHeaderAndMapsAssistantRoleToModel()
     {
