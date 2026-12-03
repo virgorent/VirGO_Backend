@@ -589,3 +589,10 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **PR:** <https://github.com/virgorent/VirGO_Backend/pull/75>, base `develop`.
 - **CI remoto (2026-12-03):** checks de build/test, esquema, IaC, CodeQL, Semgrep, SonarCloud, ZAP, Gitleaks, dependency review y quality gate en verde.
 - **Pendiente:** completar verificación Testcontainers cuando haya Docker, obtener revisión aprobada, enviar JSON probado a Móvil y ejecutar el humo tras despliegue autorizado. No se despliega desde esta sesión.
+
+### 2026-12-03 · Hallazgos de la revisión de Rafa en proveedores (#79)
+
+- **Filtros de 034 (RF-02):** se agregan `minPrice`, `maxPrice` (sobre los paquetes), `rating` (promedio mínimo) y `q` (nombre o descripción; el texto se escapa antes de usarlo como expresión regular). `cursor`/`limit` se cubren con `page`/`pageSize` del spec 103.
+- **`users.providerId` (RF-04 de 037):** crear el perfil liga al usuario con su proveedor.
+- **Empalme nocturno:** el aviso de empalme revisa el día anterior y el siguiente; un servicio de 22:00 a 03:00 se empalma con otro de 01:00 del día siguiente.
+- **Evidencia:** 15 pruebas nuevas en `ProvidersTests`; Integration 241/241 (+3 omitidas sin Redis).

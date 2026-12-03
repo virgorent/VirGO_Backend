@@ -3,9 +3,20 @@ using VirGo.Domain.Providers;
 
 namespace VirGo.Application.Providers;
 
+/// <summary>Filtros del catálogo (RF-02 de 034). El precio se compara con los paquetes; <c>Query</c> busca en nombre y descripción.</summary>
+public sealed record ProviderFilter(string? Category = null, string? Zone = null, decimal? MinPrice = null, decimal? MaxPrice = null, double? MinRating = null, string? Query = null)
+{
+    public bool Matches(Provider provider) =>
+        (Category is null || provider.Category == Category)
+        && (Zone is null || provider.Zones.Contains(Zone, StringComparer.Ordinal))
+        && (MinPrice is null && MaxPrice is null || provider.Packages.Any(package => (MinPrice is null || package.Price >= MinPrice) && (MaxPrice is null || package.Price <= MaxPrice)))
+        && (MinRating is null || provider.RatingAverage >= MinRating)
+        && (Query is null || provider.BusinessName.Contains(Query, StringComparison.OrdinalIgnoreCase) || provider.Description.Contains(Query, StringComparison.OrdinalIgnoreCase));
+}
+
 public interface IProviderRepository
 {
-    Task<IReadOnlyList<Provider>> ListPublishedAsync(string? category, string? zone, PageRequest? page = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Provider>> ListPublishedAsync(ProviderFilter filter, PageRequest? page = null, CancellationToken cancellationToken = default);
 
     Task<Provider?> FindPublishedAsync(string id, CancellationToken cancellationToken = default);
 
