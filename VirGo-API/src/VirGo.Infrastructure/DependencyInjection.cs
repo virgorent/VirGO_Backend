@@ -20,6 +20,7 @@ using VirGo.Infrastructure.Jobs;
 using VirGo.Application.Ai;
 using VirGo.Infrastructure.Ai;
 using VirGo.Application.Messaging;
+using VirGo.Application.Providers;
 
 namespace VirGo.Infrastructure;
 
@@ -118,6 +119,7 @@ public static class DependencyInjection
         AddCaching(services, configuration);
         AddJobs(services, configuration);
         AddAssistant(services, configuration);
+        AddProviders(services, configuration);
 
         return services;
     }
@@ -213,6 +215,20 @@ public static class DependencyInjection
             services.AddSingleton<IConversationRepository, InMemoryConversationRepository>();
             services.AddSingleton<IConversationTargetResolver>(serviceProvider => new ConversationTargetResolver(
                 serviceProvider.GetRequiredService<IVenueRepository>()));
+    /// <summary>Proveedores, agenda y lectura de reseñas (specs 034–041).</summary>
+    private static void AddProviders(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IProviderRepository, MongoProviderRepository>();
+            services.AddSingleton<IGigRepository, MongoGigRepository>();
+            services.AddSingleton<IReviewReader, MongoReviewReader>();
+        }
+        else
+        {
+            services.AddSingleton<IProviderRepository, InMemoryProviderRepository>();
+            services.AddSingleton<IGigRepository, InMemoryGigRepository>();
+            services.AddSingleton<IReviewReader, InMemoryReviewReader>();
         }
     }
 

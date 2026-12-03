@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `036-get-providers-me` |
-| Estado del spec | Borrador |
+| Estado del spec | Aprobado por Karasu (2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,8 +15,8 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
+| CA-01 | `ProvidersTests.ProviderCreatesDraftProfileOnlyOnce`, `ProviderRoutesRequireTokenAndProviderRole` | ✅ |
+| CA-02 | `ProvidersTests.ProviderCreatesDraftProfileOnlyOnce`, `ProviderRoutesRequireTokenAndProviderRole` | ✅ |
 
 ## 3. Pruebas
 
