@@ -5,7 +5,7 @@
 | Módulo | `092-post-notices-read-all` |
 | Endpoint | `POST /api/v1/notices/read-all` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Notificaciones |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.14 |
@@ -20,7 +20,8 @@ Avisar a cada persona lo que requiere su atención. Este spec cubre solo `POST /
 
 | ID | Requerimiento |
 |---|---|
-| RF-01 | Notificaciones: marcar todos como leídos. |
+| RF-01 | Una persona autenticada con rol `client`, `owner` o `provider` puede marcar como leídos todos sus avisos no leídos; otros usuarios no se afectan. |
+| RF-02 | La operación fija `readAt` en UTC para avisos que aún no lo tienen y conserva las marcas previas. |
 
 ## 3. Requerimientos no funcionales
 
@@ -30,8 +31,9 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | ID | Criterio |
 |---|---|
-| CA-01 | **Dado** una persona autenticada con permiso, **cuando** llama a `POST /api/v1/notices/read-all` con datos válidos, **entonces** recibe 200. |
+| CA-01 | **Dado** una persona autenticada, **cuando** llama a `POST /api/v1/notices/read-all`, **entonces** recibe 200 con `{ "updatedCount": n }` y solo se actualizan sus avisos no leídos. |
 | CA-02 | **Dado** una solicitud sin token o con uno inválido, **cuando** llega, **entonces** recibe 401 en Problem Details. |
+| CA-03 | **Dado** que repite la operación, **cuando** ya no hay avisos propios no leídos, **entonces** recibe 200 con `updatedCount: 0` y no modifica avisos de otras personas. |
 
 ## 5. Fuera de alcance
 
