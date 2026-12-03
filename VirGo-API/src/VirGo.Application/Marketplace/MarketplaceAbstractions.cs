@@ -3,6 +3,26 @@ using VirGo.Domain.Marketplace;
 
 namespace VirGo.Application.Marketplace;
 
+/// <summary>Búsqueda por cercanía (spec 111): punto del usuario y radio en kilómetros.</summary>
+public sealed record GeoQuery(double Latitude, double Longitude, double RadiusKm)
+{
+    public const double DefaultRadiusKm = 10;
+    public const double MinRadiusKm = 0.5;
+    public const double MaxRadiusKm = 50;
+    private const double EarthRadiusKm = 6371.0088;
+
+    /// <summary>Distancia de Haversine en kilómetros entre el punto consultado y otro <c>[lng, lat]</c>.</summary>
+    public double DistanceKmTo(double[] coordinates)
+    {
+        static double Radians(double degrees) => degrees * Math.PI / 180;
+        var deltaLatitude = Radians(coordinates[1] - Latitude);
+        var deltaLongitude = Radians(coordinates[0] - Longitude);
+        var a = Math.Pow(Math.Sin(deltaLatitude / 2), 2)
+            + Math.Cos(Radians(Latitude)) * Math.Cos(Radians(coordinates[1])) * Math.Pow(Math.Sin(deltaLongitude / 2), 2);
+        return 2 * EarthRadiusKm * Math.Asin(Math.Min(1, Math.Sqrt(a)));
+    }
+}
+
 public sealed class DuplicateBookingIdempotencyException : Exception
 {
     public DuplicateBookingIdempotencyException() : base("The booking idempotency key already exists.")
@@ -13,6 +33,7 @@ public sealed class DuplicateBookingIdempotencyException : Exception
 public interface IVenueRepository
 {
     Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Venue>> ListOwnedAsync(string ownerId, CancellationToken cancellationToken = default);
     Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default);
     Task<Venue> CreateAsync(CreateVenueCommand command, CancellationToken cancellationToken = default);
