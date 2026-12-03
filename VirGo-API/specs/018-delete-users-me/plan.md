@@ -5,8 +5,8 @@
 | Módulo | `018-delete-users-me` |
 | Endpoint | `DELETE /api/v1/users/me` |
 | Versión | 1.1.0 |
-| Estado | Propuesto: borrado definitivo. Implementación pedida por Karasu (2026-12-02); falta aprobar las reglas de la sección 2 |
-| Fecha | 2026-12-02 |
+| Estado | Aprobado por Karasu (2026-12-03): borrado definitivo |
+| Fecha | 2026-12-03 |
 | Grupo | Perfil de usuario |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.3 |
 | Consumido por Móvil | `021-favoritos-perfil` |

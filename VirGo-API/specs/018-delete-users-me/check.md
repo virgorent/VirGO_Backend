@@ -3,13 +3,13 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `018-delete-users-me` |
-| Estado del spec | Propuesto v1.1.0 (borrado definitivo) |
+| Estado del spec | Aprobado v1.1.0 (borrado definitivo) |
 | Revisó | Rafael Hernández |
 
 ## 1. Especificación
 
 - [x] v1.0.0 aprobada: anonimizar y desactivar.
-- [ ] v1.1.0: reglas de borrado definitivo aprobadas (P-01).
+- [x] v1.1.0: reglas de borrado definitivo aprobadas por Karasu (2026-12-03).
 - [x] Preguntas abiertas respondidas.
 
 ## 2. Criterios de aceptación

@@ -5,8 +5,8 @@
 | Módulo | `018-delete-users-me` |
 | Endpoint | `DELETE /api/v1/users/me` |
 | Versión | 1.1.0 |
-| Estado | Propuesto: borrado definitivo. Implementación pedida por Karasu (2026-12-02); falta aprobar las reglas de la sección 2 |
-| Fecha | 2026-12-02 |
+| Estado | Aprobado por Karasu (2026-12-03): borrado definitivo |
+| Fecha | 2026-12-03 |
 | Grupo | Perfil de usuario |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.3 |
 | Consumido por Móvil | `021-favoritos-perfil` |
@@ -56,5 +56,5 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| P-01 | ¿Se aprueban las reglas RF-01 a RF-06, en especial el 409 con reservas activas y que los chats se borren para ambas partes? | Karasu |
+| P-01 | ✅ Reglas RF-01 a RF-06 aprobadas por Karasu («sí, apruebo las reglas del 018», 2026-12-03), incluidos el 409 y el borrado de chats para ambas partes. | Karasu |
 | P-02 | Móvil debe mostrar el mensaje del 409 en lugar de cerrar la sesión. | Cesar |
