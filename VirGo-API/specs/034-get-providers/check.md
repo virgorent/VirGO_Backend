@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `034-get-providers` |
-| Estado del spec | Borrador |
+| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,7 +15,7 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
+| CA-01 | `ProvidersTests.CatalogListsPublishedProvidersAndFiltersByCategory`, `CatalogRejectsInvalidFilters` | ✅ |
 
 ## 3. Pruebas
 

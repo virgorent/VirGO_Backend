@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `039-get-providers-me-gigs` |
-| Estado del spec | Borrador |
+| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,8 +15,8 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
+| CA-01 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigsWithoutProfileListEmptyAndCannotBeCreated` | ✅ |
+| CA-02 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigsWithoutProfileListEmptyAndCannotBeCreated` | ✅ |
 
 ## 3. Pruebas
 

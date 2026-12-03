@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `037-post-providers` |
-| Estado del spec | Borrador |
+| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,9 +15,9 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
+| CA-01 | `ProvidersTests.ProviderCreatesDraftProfileOnlyOnce`, `CreateRejectsInvalidDataByField`, `ProviderRoutesRequireTokenAndProviderRole` | ✅ |
+| CA-02 | `ProvidersTests.ProviderCreatesDraftProfileOnlyOnce`, `CreateRejectsInvalidDataByField`, `ProviderRoutesRequireTokenAndProviderRole` | ✅ |
+| CA-03 | `ProvidersTests.ProviderCreatesDraftProfileOnlyOnce`, `CreateRejectsInvalidDataByField`, `ProviderRoutesRequireTokenAndProviderRole` | ✅ |
 
 ## 3. Pruebas
 

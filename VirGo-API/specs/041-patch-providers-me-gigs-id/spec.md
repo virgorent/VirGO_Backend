@@ -5,8 +5,8 @@
 | Módulo | `041-patch-providers-me-gigs-id` |
 | Endpoint | `PATCH /api/v1/providers/me/gigs/:id` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
-| Fecha | 2026-11-05 |
+| Estado | En implementación (pedida por Karasu, 2026-12-03) |
+| Fecha | 2026-12-03 |
 | Grupo | Agenda del proveedor |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.6 |
 | Consumido por Móvil | `027-proveedor-inicio-agenda` |

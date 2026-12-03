@@ -5,8 +5,8 @@
 | Módulo | `037-post-providers` |
 | Endpoint | `POST /api/v1/providers` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
-| Fecha | 2026-11-05 |
+| Estado | En implementación (pedida por Karasu, 2026-12-03) |
+| Fecha | 2026-12-03 |
 | Grupo | Perfil del proveedor |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.6 |
 | Consumido por Móvil | `026-proveedor-perfil` |

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `041-patch-providers-me-gigs-id` |
-| Estado del spec | Borrador |
+| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,10 +15,10 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
-| CA-04 | Prueba | ⏳ |
+| CA-01 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigsOfOtherProvidersAre404` | ✅ |
+| CA-02 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigsOfOtherProvidersAre404` | ✅ |
+| CA-03 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigsOfOtherProvidersAre404` | ✅ |
+| CA-04 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigsOfOtherProvidersAre404` | ✅ |
 
 ## 3. Pruebas
 
