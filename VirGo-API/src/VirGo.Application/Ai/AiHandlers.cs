@@ -85,21 +85,39 @@ public sealed class AiIdeasHandler(IAiTextGenerator generator, IAiUsageLimiter l
         try
         {
             using var document = JsonDocument.Parse(json);
-            if (!document.RootElement.TryGetProperty("ideas", out var items) || items.ValueKind != JsonValueKind.Array) return null;
-            return items.EnumerateArray()
-                .Where(item => item.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
-                .Take(MaxIdeas)
-                .Select(item => new DecorIdea(
-                    Clip(item.GetProperty("title").GetString()!, 120),
-                    item.TryGetProperty("description", out var description) && description.ValueKind == JsonValueKind.String ? Clip(description.GetString()!, 400) : null,
-                    item.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number ? Math.Max(0, Math.Round(cost.GetDecimal(), 0)) : 0))
-                .ToArray();
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("ideas", out var items)
+                || items.ValueKind != JsonValueKind.Array) return null;
+
+            // El modelo puede devolver tipos inesperados: se ignora lo que no sea texto o número válido, nunca se lanza (spec 906).
+            var ideas = new List<DecorIdea>();
+            foreach (var item in items.EnumerateArray())
+            {
+                if (ideas.Count == MaxIdeas) break;
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                var title = Text(item, "title");
+                if (string.IsNullOrWhiteSpace(title)) continue;
+                var description = Text(item, "description");
+                ideas.Add(new DecorIdea(Clip(title, 120), description is null ? null : Clip(description, 400), Cost(item)));
+            }
+
+            return ideas;
         }
         catch (JsonException)
         {
             return null;
         }
     }
+
+    private static string? Text(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private const decimal MaxCost = 100_000_000m;
+
+    private static decimal Cost(JsonElement item) =>
+        item.TryGetProperty("cost", out var cost) && cost.ValueKind == JsonValueKind.Number && cost.TryGetDecimal(out var value)
+            ? Math.Clamp(Math.Round(value, 0), 0, MaxCost)
+            : 0;
 
     internal static string Clip(string text, int max) => text.Length <= max ? text.Trim() : text[..max].Trim();
 }
