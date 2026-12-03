@@ -110,6 +110,9 @@ public sealed class RedisCacheTests : IDisposable
     {
         public int ListCalls { get; private set; }
 
+        public Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<NearbyVenue>>([]);
+
         public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
         {
             ListCalls++;

@@ -520,3 +520,12 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
 - **Costo:** $0.
 - **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.
+
+### 2026-12-02 · Salones cercanos a la ubicación (spec 111)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Aprobación:** Karasu aprobó `111` («sí, apruebo los dos specs», 2026-12-02) junto con el cambio de `906` (IA con Gemini). Decidió el mapa MapLibre + OpenFreeMap para la app ($0, sin llave).
+- **Qué se hizo:** `Venue.Coordinates` (GeoJSON `[lng, lat]`), lectura de `venues.location`, `ListNearbyAsync` con `$geoNear` (MongoDB) y Haversine (memoria). `GET /venues` acepta `lat`, `lng` y `radiusKm` (0.5–50, 10 por defecto); la lista y el detalle devuelven `location` y, en búsquedas por cercanía, `distanceKm`.
+- **Privacidad:** las búsquedas por cercanía no usan la caché de Redis ni se registran.
+- **Evidencia:** 16 pruebas nuevas; todas las suites en verde. `$geoNear` se verifica con humo en producción.
+- **Costo:** $0. Sin cambios de esquema (el índice `location_2dsphere_status_1` ya existía).

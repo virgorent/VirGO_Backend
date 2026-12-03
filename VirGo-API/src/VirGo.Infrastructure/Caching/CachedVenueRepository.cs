@@ -35,6 +35,10 @@ public sealed class CachedVenueRepository(IVenueRepository inner, ICacheService 
         return venues;
     }
 
+    // Spec 111 (ADR-111-3): las búsquedas por cercanía no se guardan en caché para no almacenar ubicaciones.
+    public Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default) =>
+        inner.ListNearbyAsync(near, zone, category, page, cancellationToken);
+
     public async Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default)
     {
         var entry = await cache.GetOrCreateAsync(

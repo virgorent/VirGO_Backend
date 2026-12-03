@@ -30,7 +30,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Photos = [],
             Status = "published",
             RatingAverage = 5m,
-            RatingCount = 1
+            RatingCount = 1,
+            Coordinates = [-100.3899, 20.5888]
         }
     ];
 
@@ -47,6 +48,24 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             .Take(page.Fetch)
             .ToArray();
         return Task.FromResult<IReadOnlyList<Venue>>(result);
+    }
+
+    public Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        page ??= PageRequest.First;
+        var result = venues
+            .Where(venue => venue.Status == "published" && venue.Coordinates is { Length: 2 }
+                && (string.IsNullOrWhiteSpace(zone) || string.Equals(zone, venue.Zone, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrWhiteSpace(category) || venue.Categories.Contains(category, StringComparer.OrdinalIgnoreCase)))
+            .Select(venue => new NearbyVenue(venue, near.DistanceKmTo(venue.Coordinates!)))
+            .Where(nearby => nearby.DistanceKm <= near.RadiusKm)
+            .OrderBy(nearby => nearby.DistanceKm)
+            .ThenBy(nearby => nearby.Venue.Id, StringComparer.Ordinal)
+            .Skip(page.Skip)
+            .Take(page.Fetch)
+            .ToArray();
+        return Task.FromResult<IReadOnlyList<NearbyVenue>>(result);
     }
 
     public Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default)
@@ -94,7 +113,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Photos = command.Photos?.Select(photo => photo.Url).ToArray() ?? current.Photos,
             Status = current.Status,
             RatingAverage = current.RatingAverage,
-            RatingCount = current.RatingCount
+            RatingCount = current.RatingCount,
+            Coordinates = command.Coordinates ?? current.Coordinates
         };
         venues[index] = updated;
         return Task.FromResult<Venue?>(updated);
@@ -125,7 +145,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Photos = current.Photos,
             Status = "published",
             RatingAverage = current.RatingAverage,
-            RatingCount = current.RatingCount
+            RatingCount = current.RatingCount,
+            Coordinates = current.Coordinates
         };
         venues[index] = published;
         return Task.FromResult<Venue?>(published);
@@ -149,7 +170,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         Photos = command.Photos.Select(photo => photo.Url).ToArray(),
         Status = "draft",
         RatingAverage = 0m,
-        RatingCount = 0
+        RatingCount = 0,
+        Coordinates = command.Coordinates
     };
 }
 
@@ -353,6 +375,32 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
         return documents.Select(Map).ToArray();
     }
 
+    public async Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
+    {
+        page ??= PageRequest.First;
+        var query = new BsonDocument("status", "published");
+        if (!string.IsNullOrWhiteSpace(zone)) query["zone"] = zone;
+        if (!string.IsNullOrWhiteSpace(category)) query["categories"] = category;
+        var pipeline = new[]
+        {
+            new BsonDocument("$geoNear", new BsonDocument
+            {
+                ["near"] = new BsonDocument { ["type"] = "Point", ["coordinates"] = new BsonArray { near.Longitude, near.Latitude } },
+                ["distanceField"] = "distanceKm",
+                ["distanceMultiplier"] = 0.001,
+                ["maxDistance"] = near.RadiusKm * 1000,
+                ["spherical"] = true,
+                ["key"] = "location",
+                ["query"] = query
+            }),
+            new BsonDocument("$sort", new BsonDocument { ["distanceKm"] = 1, ["_id"] = 1 }),
+            new BsonDocument("$skip", page.Skip),
+            new BsonDocument("$limit", page.Fetch)
+        };
+        var documents = await venues.Aggregate<BsonDocument>(pipeline, cancellationToken: cancellationToken).ToListAsync(cancellationToken);
+        return documents.Select(document => new NearbyVenue(Map(document), document["distanceKm"].ToDouble())).ToArray();
+    }
+
     public async Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default)
     {
         var filter = Builders<BsonDocument>.Filter.And(
@@ -497,8 +545,18 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
         Photos = document["photos"].AsBsonArray.Select(value => value.AsBsonDocument["url"].AsString).ToArray(),
         Status = document.GetValue("status").AsString,
         RatingAverage = document["rating"].AsBsonDocument["average"].ToDecimal(),
-        RatingCount = document["rating"].AsBsonDocument["count"].ToInt32()
+        RatingCount = document["rating"].AsBsonDocument["count"].ToInt32(),
+        Coordinates = ReadCoordinates(document)
     };
+
+    private static double[]? ReadCoordinates(BsonDocument document) =>
+        document.TryGetValue("location", out var location)
+        && location.IsBsonDocument
+        && location.AsBsonDocument.TryGetValue("coordinates", out var coordinates)
+        && coordinates.IsBsonArray
+        && coordinates.AsBsonArray.Count == 2
+            ? coordinates.AsBsonArray.Select(value => value.ToDouble()).ToArray()
+            : null;
 }
 
 public sealed class MongoQuoteRepository(IMongoDatabase database) : IQuoteRepository
