@@ -110,7 +110,7 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task DeleteAccountAnonymizesUserAndRevokesAllSessions()
+    public async Task DeleteAccountRemovesUserAndRevokesAllSessions()
     {
         using var client = factory.CreateClient();
         var email = $"delete-{Guid.NewGuid():N}@virgo.test";

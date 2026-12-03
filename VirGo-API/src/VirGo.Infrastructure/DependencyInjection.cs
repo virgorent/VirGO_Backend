@@ -50,19 +50,29 @@ public static class DependencyInjection
 
         if (!string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddSingleton<IUserRepository, InMemoryUserRepository>();
+            services.AddSingleton<InMemoryUserRepository>();
+            services.AddSingleton<IUserRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryUserRepository>());
             services.AddSingleton<ISessionRepository, InMemorySessionRepository>();
-            services.AddSingleton<IPasswordResetRepository, InMemoryPasswordResetRepository>();
-            services.AddSingleton<IVenueRepository, InMemoryVenueRepository>();
-            services.AddSingleton<IVenueAvailabilityRepository, InMemoryVenueAvailabilityRepository>();
+            services.AddSingleton<InMemoryPasswordResetRepository>();
+            services.AddSingleton<IPasswordResetRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryPasswordResetRepository>());
+            services.AddSingleton<InMemoryVenueRepository>();
+            services.AddSingleton<IVenueRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryVenueRepository>());
+            services.AddSingleton<InMemoryVenueAvailabilityRepository>();
+            services.AddSingleton<IVenueAvailabilityRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryVenueAvailabilityRepository>());
             services.AddSingleton<InMemoryQuoteRepository>();
             services.AddSingleton<IQuoteRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryQuoteRepository>());
             services.AddSingleton<IQuoteExpiry>(serviceProvider => serviceProvider.GetRequiredService<InMemoryQuoteRepository>());
-            services.AddSingleton<INoticeRepository, InMemoryNoticeRepository>();
-            services.AddSingleton<IBookingRepository, InMemoryBookingRepository>();
-            services.AddSingleton<IEventRepository, InMemoryEventRepository>();
-            services.AddSingleton<IEventGuestRepository, InMemoryEventGuestRepository>();
-            services.AddSingleton<IEventTaskRepository, InMemoryEventTaskRepository>();
+            services.AddSingleton<InMemoryNoticeRepository>();
+            services.AddSingleton<INoticeRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryNoticeRepository>());
+            services.AddSingleton<InMemoryBookingRepository>();
+            services.AddSingleton<IBookingRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryBookingRepository>());
+            services.AddSingleton<InMemoryEventRepository>();
+            services.AddSingleton<IEventRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryEventRepository>());
+            services.AddSingleton<InMemoryEventGuestRepository>();
+            services.AddSingleton<IEventGuestRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryEventGuestRepository>());
+            services.AddSingleton<InMemoryEventTaskRepository>();
+            services.AddSingleton<IEventTaskRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryEventTaskRepository>());
+            services.AddSingleton<IAccountEraser, InMemoryAccountEraser>();
         }
         else
         {
@@ -78,6 +88,7 @@ public static class DependencyInjection
             services.AddSingleton<IEventRepository, MongoEventRepository>();
             services.AddSingleton<IEventGuestRepository, MongoEventGuestRepository>();
             services.AddSingleton<IEventTaskRepository, MongoEventTaskRepository>();
+            services.AddSingleton<IAccountEraser, MongoAccountEraser>();
         }
 
         if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))

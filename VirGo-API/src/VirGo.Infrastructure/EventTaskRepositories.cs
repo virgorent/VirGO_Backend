@@ -10,6 +10,11 @@ public sealed class InMemoryEventTaskRepository : IEventTaskRepository
     private readonly List<EventTask> tasks =
     [new EventTask { Id = "f2222222-2222-4222-8222-222222222222", EventId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", Title = "Confirmar proveedores", DueDate = "2027-02-01", Done = false, Suggested = true }];
 
+    internal void RemoveForEvents(IReadOnlyCollection<string> eventIds)
+    {
+        lock (tasks) tasks.RemoveAll(task => eventIds.Contains(task.EventId, StringComparer.Ordinal));
+    }
+
     public Task<IReadOnlyList<EventTask>> ListAsync(string eventId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -10,6 +10,13 @@ public sealed class InMemoryUserRepository : IUserRepository
 {
     private readonly ConcurrentDictionary<string, User> users = new(StringComparer.OrdinalIgnoreCase);
 
+    // Borrado definitivo (spec 018): lo usa InMemoryAccountEraser.
+    internal bool Remove(string userId)
+    {
+        var current = users.Values.FirstOrDefault(user => user.Id == userId);
+        return current is not null && users.TryRemove(current.Email, out _);
+    }
+
     public InMemoryUserRepository(
         IConfiguration configuration,
         IPasswordHasher passwordHasher,
@@ -66,39 +73,6 @@ public sealed class InMemoryUserRepository : IUserRepository
         cancellationToken.ThrowIfCancellationRequested();
         users[user.Email] = user;
         return Task.CompletedTask;
-    }
-
-    public Task<bool> AnonymizeAsync(
-        string userId,
-        string email,
-        string phone,
-        string passwordHash,
-        DateTime now,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var current = users.Values.FirstOrDefault(candidate => candidate.Id == userId);
-        if (current is null)
-        {
-            return Task.FromResult(false);
-        }
-
-        users.TryRemove(current.Email, out _);
-        users[email] = new User
-        {
-            Id = current.Id,
-            Name = "Cuenta eliminada",
-            Email = email,
-            Phone = phone,
-            PasswordHash = passwordHash,
-            Role = current.Role,
-            IsVerified = false,
-            FailedLoginCount = 0,
-            UnreadNotices = 0,
-            CreatedAt = current.CreatedAt,
-            UpdatedAt = now
-        };
-        return Task.FromResult(true);
     }
 
     public Task<User?> RecordFailedLoginAsync(
@@ -173,6 +147,14 @@ public sealed class InMemoryPasswordResetRepository : IPasswordResetRepository
 {
     private readonly object sync = new();
     private readonly Dictionary<string, PasswordReset> resets = new(StringComparer.Ordinal);
+
+    internal void RemoveForUser(string userId)
+    {
+        lock (sync)
+        {
+            foreach (var key in resets.Where(pair => pair.Value.UserId == userId).Select(pair => pair.Key).ToArray()) resets.Remove(key);
+        }
+    }
 
     public Task ReplaceAsync(PasswordReset reset, CancellationToken cancellationToken = default)
     {

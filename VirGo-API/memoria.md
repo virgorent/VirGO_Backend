@@ -520,3 +520,13 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
 - **Costo:** $0.
 - **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.
+
+### 2026-12-02 · Borrado definitivo de cuenta (spec 018 v1.1.0, propuesto)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `018-delete-users-me` (T1804–T1806). Implementación pedida por Karasu mientras el equipo revisa otros PRs; **las reglas siguen pendientes de su aprobación (P-01)**.
+- **Antes:** `DELETE /users/me` solo anonimizaba al usuario; sus eventos, salones y avisos seguían en la base y el correo no podía volver a usarse.
+- **Qué se hizo:** se borra el usuario y todo lo que solo le pertenece. Las cotizaciones y reservas que la otra parte necesita se conservan con «Cuenta eliminada» y un id aleatorio nuevo; las cotizaciones abiertas vencen. Con una reserva activa futura (como cliente o en sus salones) responde 409 y no borra nada. En MongoDB todo ocurre en una transacción; los salones salen del caché del catálogo.
+- **Evidencia:** `AccountDeletionTests` (8 casos) y `AuthTests` en verde.
+- **Costo:** $0.
+- **Pendiente:** aprobar P-01; que Móvil muestre el 409; humo en producción con una cuenta de prueba.
