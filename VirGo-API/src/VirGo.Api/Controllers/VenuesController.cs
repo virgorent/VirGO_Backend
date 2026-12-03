@@ -131,6 +131,7 @@ public sealed class VenuesController(
                 categories = venue.Categories,
                 amenities = venue.Amenities,
                 photos = venue.Photos,
+                location = Location(venue),
                 status = venue.Status,
                 rating = new { average = venue.RatingAverage, count = venue.RatingCount }
             })
@@ -186,6 +187,7 @@ public sealed class VenuesController(
             categories = venue.Categories,
             amenities = venue.Amenities,
             photos = venue.Photos,
+            location = Location(venue),
             status = venue.Status,
             rating = new { average = venue.RatingAverage, count = venue.RatingCount }
         });
@@ -266,6 +268,7 @@ public sealed class VenuesController(
             categories = venue.Categories,
             amenities = venue.Amenities,
             photos = venue.Photos,
+            location = Location(venue),
             status = venue.Status,
             rating = new { average = venue.RatingAverage, count = venue.RatingCount }
         });
