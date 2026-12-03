@@ -34,6 +34,7 @@
 ## 4. PR y despliegue
 
 - [x] PR: <https://github.com/virgorent/VirGO_Backend/pull/75> (base `develop`).
+- [x] CI remoto del PR #75: build, esquema, IaC, análisis y seguridad en verde (2026-12-03).
 - [ ] Una revisión aprobada.
 - [ ] URL y JSON probado entregados a Móvil.
 

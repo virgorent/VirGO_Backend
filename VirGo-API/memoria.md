@@ -533,4 +533,5 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** `dotnet build VirGo.slnx -c Release --no-restore -warnaserror` sin advertencias; `dotnet test VirGo.slnx -c Release --no-build`: Integration 207 aprobadas (+3 Redis omitidas), Unit 109, Database 101, Contract 24, Security 38 y Performance 3 (482 aprobadas en total). Cuatro pruebas nuevas en `FavoritesAndNoticesTests`; `git diff --check` sin errores.
 - **Limitación de verificación:** MongoDB remoto/Testcontainers y humo HTTPS no ejecutados; el proyecto no tiene suite de Testcontainers configurada. Los flujos HTTP se verificaron con repositorios en memoria.
 - **PR:** <https://github.com/virgorent/VirGO_Backend/pull/75>, base `develop`.
-- **Pendiente:** completar verificación Testcontainers cuando haya Docker, revisión y checks remotos, enviar JSON probado a Móvil y ejecutar el humo tras despliegue autorizado. No se despliega desde esta sesión.
+- **CI remoto (2026-12-03):** checks de build/test, esquema, IaC, CodeQL, Semgrep, SonarCloud, ZAP, Gitleaks, dependency review y quality gate en verde.
+- **Pendiente:** completar verificación Testcontainers cuando haya Docker, obtener revisión aprobada, enviar JSON probado a Móvil y ejecutar el humo tras despliegue autorizado. No se despliega desde esta sesión.

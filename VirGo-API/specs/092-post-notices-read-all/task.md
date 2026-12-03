@@ -18,4 +18,4 @@
 |---|---|---|---|---|---|
 | T9201 | Implementar `POST /api/v1/notices/read-all` | `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ✅ |
 | T9202 | Pruebas de repositorio, integración y seguridad | T9201 | `qa` + `seguridad` | CA en verde; falta Testcontainers Mongo (Docker no disponible) | 🔄 |
-| T9203 | PR, despliegue, humo y entrega del contrato a Móvil | T9202 | `devops-aws` + `arquitecto` | PR #75 a `develop`; humo HTTPS pendiente | 🔄 |
+| T9203 | PR, despliegue, humo y entrega del contrato a Móvil | T9202 | `devops-aws` + `arquitecto` | PR #75 a `develop`, CI verde; humo HTTPS y entrega a Móvil pendientes | 🔄 |
