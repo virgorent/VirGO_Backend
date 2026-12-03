@@ -60,7 +60,7 @@ public sealed class AiTests
         Assert.DoesNotContain("test-key", handler.LastRequest.RequestUri!.ToString(), StringComparison.Ordinal);
         Assert.EndsWith("/v1beta/models/gemini-test:generateContent", handler.LastRequest.RequestUri.AbsolutePath, StringComparison.Ordinal);
         using var body = JsonDocument.Parse(handler.LastBody!);
-        var roles = body.RootElement.GetProperty("contents").EnumerateArray().Select(turn => turn.GetProperty("role").GetString()).ToArray();
+        var roles = body.RootElement.GetProperty("contents").EnumerateArray().Select(turn => turn.GetProperty("role").GetString()!).ToArray();
         Assert.Equal(["user", "model", "user"], roles);
         Assert.Equal("application/json", body.RootElement.GetProperty("generationConfig").GetProperty("responseMimeType").GetString());
     }
