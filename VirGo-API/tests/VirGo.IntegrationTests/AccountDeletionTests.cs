@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -71,7 +72,7 @@ public sealed class AccountDeletionTests(ApiFactory factory) : IClassFixture<Api
     public async Task ClientWithUpcomingBookingGets409AndKeepsTheAccount(string status)
     {
         var (client, user) = await NewUserAsync(UserRole.Client);
-        await AddBookingAsync(user.Id, SeedVenueId, DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd"), status);
+        await AddBookingAsync(user.Id, SeedVenueId, DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), status);
 
         using var response = await client.DeleteAsync("/api/v1/users/me");
 
@@ -85,7 +86,7 @@ public sealed class AccountDeletionTests(ApiFactory factory) : IClassFixture<Api
     public async Task CancelledUpcomingBookingDoesNotBlockDeletion()
     {
         var (client, user) = await NewUserAsync(UserRole.Client);
-        await AddBookingAsync(user.Id, SeedVenueId, DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd"), "cancelled");
+        await AddBookingAsync(user.Id, SeedVenueId, DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "cancelled");
 
         using var response = await client.DeleteAsync("/api/v1/users/me");
 
@@ -97,7 +98,7 @@ public sealed class AccountDeletionTests(ApiFactory factory) : IClassFixture<Api
     {
         var (client, owner) = await NewUserAsync(UserRole.Owner);
         var venueId = await AddPublishedVenueAsync(owner.Id);
-        await AddBookingAsync(Guid.NewGuid().ToString("D"), venueId, DateTime.UtcNow.AddDays(10).ToString("yyyy-MM-dd"), "confirmed");
+        await AddBookingAsync(Guid.NewGuid().ToString("D"), venueId, DateTime.UtcNow.AddDays(10).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "confirmed");
 
         using var response = await client.DeleteAsync("/api/v1/users/me");
 
