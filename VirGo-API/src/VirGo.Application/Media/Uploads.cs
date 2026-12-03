@@ -11,12 +11,15 @@ public interface IMediaStorage
     bool IsConfigured { get; }
 
     /// <summary>URL prefirmada de <c>PUT</c> con el tipo de contenido fijo.</summary>
-    Task<string> CreateUploadUrlAsync(string key, string contentType, DateTime expiresAt, CancellationToken cancellationToken = default);
+    Task<string> CreateUploadUrlAsync(string key, string contentType, long size, DateTime expiresAt, CancellationToken cancellationToken = default);
 
     /// <summary>Tamaño y primeros bytes del archivo subido, o null si no existe.</summary>
     Task<StoredObject?> ReadHeadAsync(string key, int bytes, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string key, CancellationToken cancellationToken = default);
+
+    /// <summary>Mueve un archivo validado de <c>pending/</c> a su ruta pública.</summary>
+    Task PromoteAsync(string pendingKey, string finalKey, CancellationToken cancellationToken = default);
 
     /// <summary>URL pública por CloudFront (HTTPS).</summary>
     string PublicUrl(string key);
@@ -82,10 +85,11 @@ public sealed partial class UploadHandler(IMediaStorage storage, IClock clock)
         if (errors.Count > 0) return new(UploadOutcomeKind.Invalid, Errors: errors);
         if (!storage.IsConfigured) return new(UploadOutcomeKind.NotConfigured);
 
-        var key = $"uploads/{Folders[purpose!]}/{Owner(userId)}/{Guid.NewGuid():N}.{Extensions[contentType!]}";
+        // Se sube a pending/ (expira en 1 día si no se confirma) con el tamaño firmado; al confirmar pasa a uploads/.
+        var key = $"{PendingPrefix}{Folders[purpose!]}/{Owner(userId)}/{Guid.NewGuid():N}.{Extensions[contentType!]}";
         var expiresAt = clock.UtcNow.Add(Validity);
-        var uploadUrl = await storage.CreateUploadUrlAsync(key, contentType!, expiresAt, cancellationToken);
-        return new(UploadOutcomeKind.Ok, new UploadTicket(uploadUrl, storage.PublicUrl(key), key, expiresAt, contentType!));
+        var uploadUrl = await storage.CreateUploadUrlAsync(key, contentType!, size!.Value, expiresAt, cancellationToken);
+        return new(UploadOutcomeKind.Ok, new UploadTicket(uploadUrl, storage.PublicUrl(FinalKey(key)), key, expiresAt, contentType!));
     }
 
     public async Task<UploadOutcome<string>> ConfirmAsync(string userId, string? key, CancellationToken cancellationToken = default)
@@ -111,12 +115,20 @@ public sealed partial class UploadHandler(IMediaStorage storage, IClock clock)
             return new(UploadOutcomeKind.Invalid, Errors: new(StringComparer.Ordinal) { ["file"] = [problem] });
         }
 
-        return new(UploadOutcomeKind.Ok, storage.PublicUrl(key!));
+        var finalKey = FinalKey(key!);
+        await storage.PromoteAsync(key!, finalKey, cancellationToken);
+        return new(UploadOutcomeKind.Ok, storage.PublicUrl(finalKey));
     }
+
+    public const string PendingPrefix = "pending/";
+
+    public const string PublicPrefix = "uploads/";
+
+    public static string FinalKey(string pendingKey) => PublicPrefix + pendingKey[PendingPrefix.Length..];
 
     // El id interno no aparece en la URL pública: se usa un hash corto.
     public static string Owner(string userId) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(userId)))[..24];
 
-    [GeneratedRegex(@"^uploads/(?:venues|providers|floor-plans)/(?<owner>[0-9a-f]{24})/[0-9a-f]{32}\.(?<ext>jpg|png)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    [GeneratedRegex(@"^pending/(?:venues|providers|floor-plans)/(?<owner>[0-9a-f]{24})/[0-9a-f]{32}\.(?<ext>jpg|png)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex KeyPattern();
 }

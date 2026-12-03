@@ -11,6 +11,11 @@ public sealed class InMemoryFavoriteRepository : IFavoriteRepository
     private readonly List<Favorite> favorites = [];
     private readonly object gate = new();
 
+    internal void RemoveForUserOrTargets(string userId, IReadOnlyCollection<string> targetIds)
+    {
+        lock (gate) favorites.RemoveAll(favorite => favorite.UserId == userId || targetIds.Contains(favorite.TargetId, StringComparer.Ordinal));
+    }
+
     public Task<IReadOnlyList<Favorite>> ListAsync(string userId, PageRequest page, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

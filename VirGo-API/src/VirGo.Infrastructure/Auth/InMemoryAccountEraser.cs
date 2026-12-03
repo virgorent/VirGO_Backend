@@ -18,30 +18,47 @@ public sealed class InMemoryAccountEraser(
     InMemoryEventRepository events,
     InMemoryEventGuestRepository guests,
     InMemoryEventTaskRepository tasks,
+    InMemoryProviderRepository providers,
+    InMemoryGigRepository gigs,
+    InMemoryFavoriteRepository favorites,
+    InMemoryConversationRepository conversations,
     ICacheService cache,
     IClock clock) : IAccountEraser
 {
-    public Task<bool> HasActiveBookingsAsync(string userId, string today, CancellationToken cancellationToken = default)
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
+    public async Task<DeleteAccountResult> EraseAsync(string userId, string today, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(bookings.HasActive(userId, venues.OwnedIds(userId), today));
+        await Gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (await users.FindByIdAsync(userId, cancellationToken) is null) return DeleteAccountResult.NotFound;
+            if (bookings.HasActive(userId, venues.OwnedIds(userId), today)) return DeleteAccountResult.ActiveBookings;
+            return await EraseUnlockedAsync(userId, cancellationToken) ? DeleteAccountResult.Deleted : DeleteAccountResult.NotFound;
+        }
+        finally
+        {
+            Gate.Release();
+        }
     }
 
-    public async Task<bool> EraseAsync(string userId, CancellationToken cancellationToken = default)
+    private async Task<bool> EraseUnlockedAsync(string userId, CancellationToken cancellationToken)
     {
-        if (await users.FindByIdAsync(userId, cancellationToken) is null) return false;
-
         var tombstone = Guid.NewGuid().ToString("D");
         var now = clock.UtcNow;
         await sessions.DeleteAllAsync(userId, cancellationToken);
 
         var venueIds = venues.RemoveOwned(userId);
         dates.RemoveForVenues(venueIds);
-        quotes.EraseClient(userId, tombstone, venueIds, now);
+        var providerIds = providers.RemoveForUser(userId);
+        gigs.RemoveForProviders(providerIds);
+        quotes.EraseClient(userId, tombstone, [.. venueIds, .. providerIds], now);
         bookings.AnonymizeClient(userId, tombstone, now);
         var eventIds = events.RemoveOwned(userId);
         guests.RemoveForEvents(eventIds);
         tasks.RemoveForEvents(eventIds);
+        favorites.RemoveForUserOrTargets(userId, [.. venueIds, .. providerIds]);
+        conversations.RemoveForParticipant(userId);
         notices.RemoveForUser(userId);
         resets.RemoveForUser(userId);
         var removed = users.Remove(userId);

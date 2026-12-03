@@ -218,16 +218,14 @@ public static class DependencyInjection
         if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IConversationRepository, MongoConversationRepository>();
-            services.AddSingleton<IConversationTargetResolver>(serviceProvider => new ConversationTargetResolver(
-                serviceProvider.GetRequiredService<IVenueRepository>(),
-                serviceProvider.GetRequiredService<IMongoDatabase>()));
         }
         else
         {
-            services.AddSingleton<IConversationRepository, InMemoryConversationRepository>();
-            services.AddSingleton<IConversationTargetResolver>(serviceProvider => new ConversationTargetResolver(
-                serviceProvider.GetRequiredService<IVenueRepository>()));
+            services.AddSingleton<InMemoryConversationRepository>();
+            services.AddSingleton<IConversationRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryConversationRepository>());
         }
+
+        services.AddSingleton<IConversationTargetResolver, ConversationTargetResolver>();
     }
 
     /// <summary>Proveedores, agenda y lectura de reseñas (specs 034–041).</summary>
@@ -241,8 +239,10 @@ public static class DependencyInjection
         }
         else
         {
-            services.AddSingleton<IProviderRepository, InMemoryProviderRepository>();
-            services.AddSingleton<IGigRepository, InMemoryGigRepository>();
+            services.AddSingleton<InMemoryProviderRepository>();
+            services.AddSingleton<IProviderRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryProviderRepository>());
+            services.AddSingleton<InMemoryGigRepository>();
+            services.AddSingleton<IGigRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryGigRepository>());
             services.AddSingleton<IReviewReader, InMemoryReviewReader>();
         }
     }

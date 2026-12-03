@@ -13,6 +13,16 @@ public sealed class InMemoryConversationRepository : IConversationRepository
     private readonly List<ChatMessage> messages = [];
     private readonly Lock gate = new();
 
+    internal void RemoveForParticipant(string userId)
+    {
+        lock (gate)
+        {
+            var ids = conversations.Where(item => item.ClientId == userId || item.TargetUserId == userId).Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            conversations.RemoveAll(item => ids.Contains(item.Id));
+            messages.RemoveAll(message => ids.Contains(message.ConversationId));
+        }
+    }
+
     public Task<IReadOnlyList<Conversation>> ListForUserAsync(string userId, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -225,7 +235,8 @@ public sealed class MongoConversationRepository(IMongoDatabase database) : IConv
 /// <summary>
 /// Resuelve el destino de una conversación: salones publicados y, cuando exista la colección, proveedores publicados.
 /// </summary>
-public sealed class ConversationTargetResolver(IVenueRepository venues, IMongoDatabase? database = null) : IConversationTargetResolver
+// Resuelve salones y proveedores con sus repositorios, así funciona igual en MongoDB y en memoria.
+public sealed class ConversationTargetResolver(IVenueRepository venues, VirGo.Application.Providers.IProviderRepository providers) : IConversationTargetResolver
 {
     public async Task<ConversationTarget?> ResolveAsync(string type, string id, CancellationToken cancellationToken = default)
     {
@@ -235,14 +246,9 @@ public sealed class ConversationTargetResolver(IVenueRepository venues, IMongoDa
             return venue is null ? null : new ConversationTarget(type, venue.Id, Clip(venue.Name), venue.OwnerId);
         }
 
-        if (type != "provider" || database is null) return null;
-        var filter = Builders<BsonDocument>.Filter.And(
-            Builders<BsonDocument>.Filter.Eq("_id", id),
-            Builders<BsonDocument>.Filter.Eq("status", "published"));
-        var provider = await database.GetCollection<BsonDocument>("providers").Find(filter).FirstOrDefaultAsync(cancellationToken);
-        if (provider is null || !provider.TryGetValue("userId", out var userId) || !userId.IsString) return null;
-        var name = provider.TryGetValue("businessName", out var businessName) && businessName.IsString ? businessName.AsString : "Proveedor";
-        return new ConversationTarget(type, id, Clip(name), userId.AsString);
+        if (type != "provider") return null;
+        var provider = await providers.FindPublishedAsync(id, cancellationToken);
+        return provider is null ? null : new ConversationTarget(type, provider.Id, Clip(provider.BusinessName), provider.UserId);
     }
 
     private static string Clip(string value) => value.Length <= 100 ? value : value[..100];

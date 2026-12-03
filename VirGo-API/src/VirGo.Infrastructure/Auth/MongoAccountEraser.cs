@@ -19,32 +19,31 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
     private static readonly FilterDefinitionBuilder<BsonDocument> Filter = Builders<BsonDocument>.Filter;
     private static readonly UpdateDefinitionBuilder<BsonDocument> Update = Builders<BsonDocument>.Update;
 
-    public async Task<bool> HasActiveBookingsAsync(string userId, string today, CancellationToken cancellationToken = default)
+    public async Task<DeleteAccountResult> EraseAsync(string userId, string today, CancellationToken cancellationToken = default)
     {
-        var venueIds = await IdsAsync("venues", Filter.Eq("ownerId", userId), cancellationToken);
-        var party = venueIds.Count > 0
-            ? Filter.Or(Filter.Eq("clientId", userId), Filter.In("venue.venueId", venueIds))
-            : Filter.Eq("clientId", userId);
-        var filter = Filter.And(party, Filter.In("status", ActiveBookingStatuses), Filter.Gte("date", today));
-        return await Collection("bookings").Find(filter).Limit(1).AnyAsync(cancellationToken);
-    }
-
-    public async Task<bool> EraseAsync(string userId, CancellationToken cancellationToken = default)
-    {
-        var venueIds = await IdsAsync("venues", Filter.Eq("ownerId", userId), cancellationToken);
-        var providerIds = await IdsAsync("providers", Filter.Eq("userId", userId), cancellationToken);
-        var eventIds = await IdsAsync("events", Filter.Eq("ownerId", userId), cancellationToken);
-        var conversationIds = await IdsAsync("conversations", Filter.Or(Filter.Eq("clientId", userId), Filter.Eq("targetUserId", userId)), cancellationToken);
-        var quoteIds = await IdsAsync("quotes", Filter.Eq("clientId", userId), cancellationToken);
-        var targetIds = venueIds.Concat(providerIds).ToArray();
         // Id nuevo y aleatorio: conserva la unicidad de los índices sin poder ligarse a la persona.
         var tombstone = Guid.NewGuid().ToString("D");
         var now = new BsonDateTime(clock.UtcNow);
+        IReadOnlyList<string> venueIds = [];
 
         using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
-        var deleted = await session.WithTransactionAsync(
+        var result = await session.WithTransactionAsync(
             async (transaction, token) =>
             {
+                // Lecturas dentro de la transacción: la revisión de reservas y el borrado ven el mismo estado.
+                venueIds = await IdsAsync(transaction, "venues", Filter.Eq("ownerId", userId), token);
+                var party = venueIds.Count > 0
+                    ? Filter.Or(Filter.Eq("clientId", userId), Filter.In("venue.venueId", venueIds))
+                    : Filter.Eq("clientId", userId);
+                var active = Filter.And(party, Filter.In("status", ActiveBookingStatuses), Filter.Gte("date", today));
+                if (await Collection("bookings").Find(transaction, active).Limit(1).AnyAsync(token)) return DeleteAccountResult.ActiveBookings;
+
+                var providerIds = await IdsAsync(transaction, "providers", Filter.Eq("userId", userId), token);
+                var eventIds = await IdsAsync(transaction, "events", Filter.Eq("ownerId", userId), token);
+                var conversationIds = await IdsAsync(transaction, "conversations", Filter.Or(Filter.Eq("clientId", userId), Filter.Eq("targetUserId", userId)), token);
+                var quoteIds = await IdsAsync(transaction, "quotes", Filter.Eq("clientId", userId), token);
+                var targetIds = venueIds.Concat(providerIds).ToArray();
+
                 // 1. Cotizaciones abiertas que ya nadie va a atender.
                 var openQuotes = Filter.In("status", OpenQuoteStatuses);
                 await Collection("quotes").UpdateManyAsync(transaction, Filter.And(Filter.Eq("clientId", userId), openQuotes),
@@ -87,20 +86,20 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
                 }
 
                 var user = await Collection("users").DeleteOneAsync(transaction, Filter.Eq("_id", userId), cancellationToken: token);
-                return user.DeletedCount == 1;
+                return user.DeletedCount == 1 ? DeleteAccountResult.Deleted : DeleteAccountResult.NotFound;
             },
             cancellationToken: cancellationToken);
 
-        await CachedVenueRepository.InvalidateOwnerAsync(cache, userId, venueIds, cancellationToken);
-        return deleted;
+        if (result == DeleteAccountResult.Deleted) await CachedVenueRepository.InvalidateOwnerAsync(cache, userId, venueIds, cancellationToken);
+        return result;
     }
 
     private Task<DeleteResult> DeleteManyAsync(IClientSessionHandle transaction, string collection, FilterDefinition<BsonDocument> filter, CancellationToken cancellationToken) =>
         Collection(collection).DeleteManyAsync(transaction, filter, cancellationToken: cancellationToken);
 
-    private async Task<IReadOnlyList<string>> IdsAsync(string collection, FilterDefinition<BsonDocument> filter, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> IdsAsync(IClientSessionHandle transaction, string collection, FilterDefinition<BsonDocument> filter, CancellationToken cancellationToken)
     {
-        var documents = await Collection(collection).Find(filter).Project(Builders<BsonDocument>.Projection.Include("_id")).ToListAsync(cancellationToken);
+        var documents = await Collection(collection).Find(transaction, filter).Project(Builders<BsonDocument>.Projection.Include("_id")).ToListAsync(cancellationToken);
         return documents.Select(document => document["_id"].AsString).ToArray();
     }
 

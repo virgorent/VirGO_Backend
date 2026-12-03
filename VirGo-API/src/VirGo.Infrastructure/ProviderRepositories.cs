@@ -9,6 +9,17 @@ namespace VirGo.Infrastructure;
 // Proveedores, agenda y lectura de reseñas (specs 034–041). En memoria para desarrollo y pruebas; MongoDB en producción.
 public sealed class InMemoryProviderRepository : IProviderRepository
 {
+    // Borrado definitivo (spec 018).
+    internal string[] RemoveForUser(string userId)
+    {
+        lock (providers)
+        {
+            var ids = providers.Where(provider => provider.UserId == userId).Select(provider => provider.Id).ToArray();
+            providers.RemoveAll(provider => provider.UserId == userId);
+            return ids;
+        }
+    }
+
     public const string DemoProviderId = "33333333-3333-4333-8333-333333333333";
 
     private readonly List<Provider> providers =
@@ -85,6 +96,11 @@ public sealed class InMemoryProviderRepository : IProviderRepository
 public sealed class InMemoryGigRepository : IGigRepository
 {
     private readonly List<Gig> gigs = [];
+
+    internal void RemoveForProviders(IReadOnlyCollection<string> providerIds)
+    {
+        lock (gigs) gigs.RemoveAll(gig => providerIds.Contains(gig.ProviderId, StringComparer.Ordinal));
+    }
 
     public Task<IReadOnlyList<Gig>> ListAsync(string providerId, PageRequest? page = null, CancellationToken cancellationToken = default)
     {

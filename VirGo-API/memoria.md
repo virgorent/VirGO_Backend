@@ -596,3 +596,11 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **`users.providerId` (RF-04 de 037):** crear el perfil liga al usuario con su proveedor.
 - **Empalme nocturno:** el aviso de empalme revisa el día anterior y el siguiente; un servicio de 22:00 a 03:00 se empalma con otro de 01:00 del día siguiente.
 - **Evidencia:** 15 pruebas nuevas en `ProvidersTests`; Integration 241/241 (+3 omitidas sin Redis).
+
+### 2026-12-03 · Hallazgos de la revisión de Rafa en la integración (#80)
+
+- **Fotos (P1):** la subida va a `pending/` con `Content-Length` firmado (S3 rechaza otro tamaño); al confirmar, lo validado pasa a `uploads/` y lo no confirmado expira a 1 día por regla de ciclo de vida. La Lambda solo escribe en `uploads/` lo ya validado.
+- **Chat con proveedor (P1):** el resolvedor usa `IProviderRepository` en MongoDB y en memoria.
+- **Borrado en memoria (P2):** también borra perfil de proveedor, servicios, favoritos, conversaciones y mensajes; las cotizaciones hacia proveedores vencen.
+- **Carrera al borrar cuenta (P1):** la revisión de reservas activas y la lectura de ids ocurren dentro de la misma transacción que el borrado.
+- **Evidencia:** Unit 160, Integration 290 (+3 omitidas sin Redis), Security 38, Contract 24, Database 101.

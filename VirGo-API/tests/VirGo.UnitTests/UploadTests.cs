@@ -34,7 +34,7 @@ public sealed class UploadTests
         var outcome = await handler.CreateAsync("8f6b8b48-f5d0-4f65-8fb0-2a7f0f6ab4b1", "venue_photo", "image/png", 1000);
 
         Assert.Equal(UploadOutcomeKind.Ok, outcome.Kind);
-        Assert.StartsWith("uploads/venues/", outcome.Value!.Key, StringComparison.Ordinal);
+        Assert.StartsWith("pending/venues/", outcome.Value!.Key, StringComparison.Ordinal);
         Assert.EndsWith(".png", outcome.Value.Key, StringComparison.Ordinal);
         Assert.DoesNotContain("8f6b8b48", outcome.Value.Key, StringComparison.Ordinal);
         Assert.Equal(new DateTime(2026, 12, 3, 12, 5, 0, DateTimeKind.Utc), outcome.Value.ExpiresAt);
@@ -109,6 +109,20 @@ public sealed class UploadTests
         var ticket = (await handler.CreateAsync("u1", "floor_plan", "image/png", 10)).Value!;
 
         Assert.Equal(UploadOutcomeKind.NotFound, (await handler.ConfirmAsync("u1", ticket.Key)).Kind);
+    }
+
+    [Fact]
+    public async Task PresignedPutSignsTheDeclaredSize()
+    {
+        // Credenciales de ejemplo: la firma se calcula en local, no hay llamada a AWS.
+        using var s3 = new Amazon.S3.AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials("AKIAEXAMPLE", "example-secret"), Amazon.RegionEndpoint.USEast1);
+
+        var url = await s3.GetPreSignedURLAsync(VirGo.Infrastructure.Media.S3MediaStorage.PresignRequest(
+            "bucket", "pending/venues/abc/photo.jpg", "image/jpeg", 1234, DateTime.UtcNow.AddMinutes(5)));
+
+        var signedHeaders = Uri.UnescapeDataString(url.Split("X-Amz-SignedHeaders=")[1].Split('&')[0]);
+        Assert.Contains("content-length", signedHeaders, StringComparison.Ordinal);
+        Assert.Contains("content-type", signedHeaders, StringComparison.Ordinal);
     }
 
     private sealed class FixedClock : IClock

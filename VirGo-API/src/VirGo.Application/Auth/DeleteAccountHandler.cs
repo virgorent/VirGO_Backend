@@ -16,11 +16,12 @@ public enum DeleteAccountResult
 /// </summary>
 public interface IAccountEraser
 {
-    /// <summary>Reservas pendientes de pago o confirmadas desde <paramref name="today"/> (yyyy-MM-dd), como cliente o en sus salones.</summary>
-    Task<bool> HasActiveBookingsAsync(string userId, string today, CancellationToken cancellationToken = default);
-
-    /// <summary>Borra la cuenta y lo que depende de ella. Devuelve false si la cuenta ya no existía.</summary>
-    Task<bool> EraseAsync(string userId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Revisa reservas activas (pendientes de pago o confirmadas desde <paramref name="today"/>, yyyy-MM-dd, como cliente
+    /// o en sus salones) y, si no hay, borra la cuenta y lo que depende de ella. Ambas cosas ocurren en la misma
+    /// transacción para que una reserva creada en paralelo no se pierda.
+    /// </summary>
+    Task<DeleteAccountResult> EraseAsync(string userId, string today, CancellationToken cancellationToken = default);
 }
 
 public static class DeletedAccount
@@ -40,8 +41,6 @@ public sealed class DeleteAccountHandler(IUserRepository users, IAccountEraser e
         if (user is null) return DeleteAccountResult.NotFound;
 
         var today = clock.UtcNow.Add(MexicoOffset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        if (await eraser.HasActiveBookingsAsync(user.Id, today, cancellationToken)) return DeleteAccountResult.ActiveBookings;
-
-        return await eraser.EraseAsync(user.Id, cancellationToken) ? DeleteAccountResult.Deleted : DeleteAccountResult.NotFound;
+        return await eraser.EraseAsync(user.Id, today, cancellationToken);
     }
 }

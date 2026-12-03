@@ -11,8 +11,13 @@ public sealed class S3MediaStorage(IAmazonS3 s3, string bucket, string baseUrl) 
 {
     public bool IsConfigured => true;
 
-    public Task<string> CreateUploadUrlAsync(string key, string contentType, DateTime expiresAt, CancellationToken cancellationToken = default) =>
-        s3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+    public Task<string> CreateUploadUrlAsync(string key, string contentType, long size, DateTime expiresAt, CancellationToken cancellationToken = default) =>
+        s3.GetPreSignedURLAsync(PresignRequest(bucket, key, contentType, size, expiresAt));
+
+    // El tamaño va firmado: S3 rechaza un PUT con otro Content-Length.
+    public static GetPreSignedUrlRequest PresignRequest(string bucket, string key, string contentType, long size, DateTime expiresAt)
+    {
+        var request = new GetPreSignedUrlRequest
         {
             BucketName = bucket,
             Key = key,
@@ -20,7 +25,10 @@ public sealed class S3MediaStorage(IAmazonS3 s3, string bucket, string baseUrl) 
             Expires = expiresAt,
             ContentType = contentType,
             Protocol = Protocol.HTTPS
-        });
+        };
+        request.Headers["Content-Length"] = size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return request;
+    }
 
     public async Task<StoredObject?> ReadHeadAsync(string key, int bytes, CancellationToken cancellationToken = default)
     {
@@ -48,6 +56,12 @@ public sealed class S3MediaStorage(IAmazonS3 s3, string bucket, string baseUrl) 
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default) =>
         s3.DeleteObjectAsync(bucket, key, cancellationToken);
 
+    public async Task PromoteAsync(string pendingKey, string finalKey, CancellationToken cancellationToken = default)
+    {
+        await s3.CopyObjectAsync(bucket, pendingKey, bucket, finalKey, cancellationToken);
+        await s3.DeleteObjectAsync(bucket, pendingKey, cancellationToken);
+    }
+
     public string PublicUrl(string key) => $"{baseUrl.TrimEnd('/')}/{key}";
 }
 
@@ -56,13 +70,16 @@ public sealed class UnconfiguredMediaStorage : IMediaStorage
 {
     public bool IsConfigured => false;
 
-    public Task<string> CreateUploadUrlAsync(string key, string contentType, DateTime expiresAt, CancellationToken cancellationToken = default) =>
+    public Task<string> CreateUploadUrlAsync(string key, string contentType, long size, DateTime expiresAt, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("Media storage is not configured.");
 
     public Task<StoredObject?> ReadHeadAsync(string key, int bytes, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("Media storage is not configured.");
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException("Media storage is not configured.");
+
+    public Task PromoteAsync(string pendingKey, string finalKey, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("Media storage is not configured.");
 
     public string PublicUrl(string key) => throw new InvalidOperationException("Media storage is not configured.");
@@ -75,7 +92,7 @@ public sealed class InMemoryMediaStorage : IMediaStorage
 
     public bool IsConfigured => true;
 
-    public Task<string> CreateUploadUrlAsync(string key, string contentType, DateTime expiresAt, CancellationToken cancellationToken = default) =>
+    public Task<string> CreateUploadUrlAsync(string key, string contentType, long size, DateTime expiresAt, CancellationToken cancellationToken = default) =>
         Task.FromResult($"https://uploads.local.test/{key}?expires={expiresAt:yyyyMMddHHmmss}");
 
     public Task<StoredObject?> ReadHeadAsync(string key, int bytes, CancellationToken cancellationToken = default) =>
@@ -84,6 +101,12 @@ public sealed class InMemoryMediaStorage : IMediaStorage
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
         objects.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
+
+    public Task PromoteAsync(string pendingKey, string finalKey, CancellationToken cancellationToken = default)
+    {
+        if (objects.TryRemove(pendingKey, out var data)) objects[finalKey] = data;
         return Task.CompletedTask;
     }
 

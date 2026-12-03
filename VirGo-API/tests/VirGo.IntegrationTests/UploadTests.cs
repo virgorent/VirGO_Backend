@@ -28,7 +28,7 @@ public sealed class UploadTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.StartsWith("https://", root.GetProperty("uploadUrl").GetString(), StringComparison.Ordinal);
         Assert.StartsWith("https://", root.GetProperty("url").GetString(), StringComparison.Ordinal);
-        Assert.StartsWith("uploads/", root.GetProperty("key").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("pending/", root.GetProperty("key").GetString(), StringComparison.Ordinal);
         Assert.Equal("PUT", root.GetProperty("method").GetString());
         Assert.Equal("image/jpeg", root.GetProperty("headers").GetProperty("Content-Type").GetString());
         Assert.True(root.TryGetProperty("expiresAt", out _));
@@ -48,6 +48,11 @@ public sealed class UploadTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
         Assert.Equal(ticket.RootElement.GetProperty("url").GetString(), body.RootElement.GetProperty("url").GetString());
+        // Lo validado pasa de pending/ a uploads/; lo pendiente ya no existe.
+        var storage = factory.Services.GetRequiredService<InMemoryMediaStorage>();
+        Assert.False(storage.Contains(key));
+        Assert.True(storage.Contains("uploads/" + key["pending/".Length..]));
+        Assert.Contains("/uploads/", body.RootElement.GetProperty("url").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
