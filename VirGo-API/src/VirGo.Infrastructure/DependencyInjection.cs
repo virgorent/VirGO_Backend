@@ -17,6 +17,8 @@ using VirGo.Application.Email;
 using VirGo.Application.Jobs;
 using VirGo.Infrastructure.Email;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Application.Ai;
+using VirGo.Infrastructure.Ai;
 
 namespace VirGo.Infrastructure;
 
@@ -102,6 +104,7 @@ public static class DependencyInjection
 
         AddCaching(services, configuration);
         AddJobs(services, configuration);
+        AddAssistant(services, configuration);
 
         return services;
     }
@@ -150,6 +153,38 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, EmailSendHandler>();
         services.AddScoped<IJobHandler, QuotesExpireHandler>();
         services.AddScoped<JobDispatcher>();
+    }
+
+    /// <summary>Asistente con Gemini (spec 906). Sin clave usa un generador apagado; nunca registra la clave.</summary>
+    private static void AddAssistant(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<AssistantOptions>()
+            .Bind(configuration.GetSection("Assistant"))
+            .Validate(options => options.MaxOutputTokens is > 0 and <= 2048 && options.DailyLimitPerUser > 0 && options.GlobalDailyLimit > 0,
+                "Assistant limits must be positive.")
+            .ValidateOnStart();
+
+        var apiKey = configuration["Gemini:ApiKey"];
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            services.AddSingleton<IAiTextGenerator, DisabledAiTextGenerator>();
+        }
+        else
+        {
+            services.AddSingleton<IAiTextGenerator>(serviceProvider => new GeminiTextGenerator(
+                new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+                {
+                    BaseAddress = new Uri("https://generativelanguage.googleapis.com/"),
+                    Timeout = TimeSpan.FromSeconds(15)
+                },
+                apiKey.Trim(),
+                serviceProvider.GetRequiredService<IOptions<AssistantOptions>>().Value.ModelId,
+                serviceProvider.GetRequiredService<ILogger<GeminiTextGenerator>>()));
+        }
+
+        services.AddSingleton<IAiUsageLimiter, DistributedAiUsageLimiter>();
+        services.AddScoped<AiIdeasHandler>();
+        services.AddScoped<AssistantHandler>();
     }
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)

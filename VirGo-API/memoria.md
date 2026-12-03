@@ -529,3 +529,13 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Privacidad:** las búsquedas por cercanía no usan la caché de Redis ni se registran.
 - **Evidencia:** 16 pruebas nuevas; todas las suites en verde. `$geoNear` se verifica con humo en producción.
 - **Costo:** $0. Sin cambios de esquema (el índice `location_2dsphere_status_1` ya existía).
+### 2026-12-02 · IA con Gemini gratuito (spec 906)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `906-ia-bedrock` v0.2.0 (T90601–T90603). **Aprobado por Karasu** («sí, apruebo los dos specs, arranca con Gemini», 2026-12-02).
+- **Decisión:** Gemini en plan gratuito, sin facturación en el proyecto de Google; **Bedrock queda apagado**. Nunca se activa «Configurar la facturación». `gemini-2.5-flash-lite` no está disponible para cuentas nuevas; se usa `gemini-3.5-flash-lite`.
+- **Qué se hizo:** `POST /api/v1/ai/ideas` (200) y `POST /api/v1/assistant/messages` (201) con el contrato que ya consume Móvil; límite de 20 peticiones por persona al día (429) y tope global de 500 (503); apagado por defecto (503); filtro de correos, teléfonos y tarjetas; contexto del evento sin nombres; salida JSON con esquema; la API no guarda conversaciones.
+- **Secreto:** `/virgo/prod/Gemini/ApiKey` (SecureString). No se registra en logs ni en URL.
+- **Evidencia:** pruebas unitarias y de integración con proveedor falso; prueba real del formato de petición (200, JSON válido, 73–224 *tokens*).
+- **Costo:** $0.
+- **Pendiente:** tras desplegar, crear `/virgo/prod/Assistant/Enabled = true` con acuerdo de Karasu y hacer el humo (CA-03).
