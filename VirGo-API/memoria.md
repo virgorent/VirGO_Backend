@@ -524,7 +524,7 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 ### 2026-12-03 · Proveedores: catálogo, perfil y agenda (specs 034–041)
 
 - **Autor:** Karasu (líder) + Claude.
-- **Módulos:** `034`–`041`. Implementación pedida por Karasu (2026-12-03) para que el rol proveedor funcione en la evaluación. El estado de aprobación de los specs lo registra Karasu en el PR. `042` (borrar servicio) sigue pendiente de decisión y no se implementó.
+- **Módulos:** `034`–`041`. **Aprobados por Karasu** («sí apruebo los specs», 2026-12-03), para que el rol proveedor funcione en la evaluación. `042` (borrar servicio) sigue pendiente de decisión y no se implementó.
 - **Qué se hizo:** `GET /providers` (publicados, filtros `category` y `zone`, paginado), `GET /providers/{id}`, `GET /providers/{id}/reviews` (lectura de `reviews`), `GET/POST/PATCH /providers/me` (un perfil por usuario: 409 el segundo; se crea en `draft`; `PATCH` acepta `gallery` y `status`), `GET/POST /providers/me/gigs` y `PATCH /providers/me/gigs/{id}`. Los servicios que se empalman el mismo día se avisan en `overlaps` (no se impiden). La portada (`coverUrl`) es la foto con menor `order`.
 - **Seguridad:** rol `provider` (403 a otros roles), 404 a perfiles en borrador, ajenos o con id inválido; validación por campo con los límites del esquema y moderación de texto.
 - **Evidencia:** `ProvidersTests` (23 casos) y las demás suites en verde.

@@ -5,7 +5,7 @@
 | Módulo | `036-get-providers-me` |
 | Endpoint | `GET /api/v1/providers/me` |
 | Versión | 1.0.0 |
-| Estado | En implementación (pedida por Karasu, 2026-12-03) |
+| Estado | Aprobado por Karasu (2026-12-03) |
 | Fecha | 2026-12-03 |
 | Grupo | Perfil del proveedor |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.6 |
