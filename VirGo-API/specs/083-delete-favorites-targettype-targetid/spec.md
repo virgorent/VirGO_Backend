@@ -5,7 +5,7 @@
 | Módulo | `083-delete-favorites-targettype-targetid` |
 | Endpoint | `DELETE /api/v1/favorites/:targetType/:targetId` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Favoritos |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.12 |
@@ -20,7 +20,8 @@ Guardar salones y proveedores. Este spec cubre solo `DELETE /api/v1/favorites/:t
 
 | ID | Requerimiento |
 |---|---|
-| RF-01 | Favoritos: quitar por destino. |
+| RF-01 | Una persona autenticada con rol `client` puede borrar solo su propio favorito por `targetType` y `targetId`. |
+| RF-02 | `targetType` solo acepta `venue` o `provider`; un favorito de otra persona se trata como inexistente. |
 
 ## 3. Requerimientos no funcionales
 
@@ -30,9 +31,9 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | ID | Criterio |
 |---|---|
-| CA-01 | **Dado** una persona autenticada con permiso, **cuando** llama a `DELETE /api/v1/favorites/:targetType/:targetId` con datos válidos, **entonces** recibe 204. |
-| CA-02 | **Dado** una solicitud sin token o con uno inválido, **cuando** llega, **entonces** recibe 401 en Problem Details. |
-| CA-03 | **Dado** un recurso de otra persona o inexistente, **cuando** se solicita, **entonces** recibe 403 o 404, sin revelar datos. |
+| CA-01 | **Dado** un `client` autenticado y su favorito, **cuando** llama a `DELETE /api/v1/favorites/{targetType}/{targetId}`, **entonces** recibe 204 sin cuerpo. |
+| CA-02 | **Dado** una solicitud sin token, con token inválido o rol distinto de `client`, **cuando** llega, **entonces** recibe 401 o 403 en Problem Details. |
+| CA-03 | **Dado** un destino con tipo inválido, inexistente o favorito de otra persona, **cuando** se solicita, **entonces** recibe 404 sin revelar información ajena. |
 
 ## 5. Fuera de alcance
 
@@ -43,4 +44,4 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| P-01 | `API-HANDOFF.md` propone dos formas de borrar; aquí se elige por destino. | Equipo |
+| — | Sin preguntas abiertas; la ruta por destino `{targetType}/{targetId}` coincide con `FavoritesApi` móvil. | — |

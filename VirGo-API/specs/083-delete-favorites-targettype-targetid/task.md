@@ -5,7 +5,7 @@
 | Módulo | `083-delete-favorites-targettype-targetid` |
 | Endpoint | `DELETE /api/v1/favorites/:targetType/:targetId` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Favoritos |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.12 |
@@ -16,6 +16,6 @@
 
 | ID | Tarea | Depende de | Responsable | Verificación | Estado |
 |---|---|---|---|---|---|
-| T8301 | Implementar `DELETE /api/v1/favorites/:targetType/:targetId` | `000`, `010` | `dev-dotnet` | Prueba de integración: 204 (CA-01) | ⏳ |
-| T8302 | Pruebas de repositorio, integración y seguridad | T8301 | `qa` + `seguridad` | Todos los CA en verde | ⏳ |
-| T8303 | PR, despliegue, humo y entrega del contrato a Móvil | T8302 | `devops-aws` + `arquitecto` | Humo por HTTPS; `check.md` completo | ⏳ |
+| T8301 | Implementar `DELETE /api/v1/favorites/:targetType/:targetId` | `000`, `010` | `dev-dotnet` | Prueba de integración: 204 (CA-01) | ✅ |
+| T8302 | Pruebas de repositorio, integración y seguridad | T8301 | `qa` + `seguridad` | CA en verde; falta Testcontainers Mongo (Docker no disponible) | 🔄 |
+| T8303 | PR, despliegue, humo y entrega del contrato a Móvil | T8302 | `devops-aws` + `arquitecto` | PR #75 a `develop`, CI verde; humo HTTPS y entrega a Móvil pendientes | 🔄 |

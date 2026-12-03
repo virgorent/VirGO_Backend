@@ -575,3 +575,17 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** `UploadTests` (unitarias e integración) y suites en verde.
 - **Costo:** $0 (CloudFront siempre gratis hasta 1 TB; S3 con créditos).
 - **Pendiente:** despliegue del stack (Esau) y subida real desde el teléfono (CA-07).
+### 2026-12-02 · Aprobación de Favoritos y Avisos
+
+- **Autor:** Karasu (aprobación) + OpenCode (`dev-dotnet`, `qa`).
+- **Módulos:** `081`–`083` (Favoritos), `090`–`092` (Avisos). **Aprobados por Karasu (2026-12-02).**
+- **Decisión de ramas:** los PR de trabajo se abren contra `develop`; `main` solo recibe PRs desde `release`. `feat/081-083-favorites` parte del commit `1e0cf74`, que coincide con `origin/develop`; no requiere recrearse ni rebasarse.
+- **Contrato aprobado:** Favoritos es para `client`, acepta `targetType=venue|provider`, filtra por `sub`, y el duplicado responde 409 por el índice único `userId_1_targetType_1_targetId_1_unique`. GET Favoritos y GET Avisos usan `page`/`pageSize` y `page: { number, size, hasMore }` del spec 103. Avisos aplica a `client`, `owner` y `provider`, limita todas las operaciones al claim `sub` y expone `kind` como `type` y `readAt` para coincidir con `NoticesResponseDto`.
+- **Evidencia de contrato móvil:** `FavoritesResponseDto` contiene `data: List<FavoriteDto>` con `targetType`, `targetId`, `name`, `photoUrl`, `rating`; `NoticesResponseDto` contiene `data: List<NoticeDto>` con `id`, `type`, `title`, `body`, `readAt`, `createdAt`. La app ignora el campo adicional `page`.
+- **Evidencia de datos:** `db/schema/favorites.json` define el índice único mencionado; `db/schema/notices.json` define TTL sobre `purgeAt` a 90 días.
+- **Qué se implementó:** `GET/POST/DELETE /favorites` y `GET/PATCH /notices`, `POST /notices/read-all`; aislamiento por cuenta, duplicados de favoritos como 409, paginación 103, conversión de `kind` a `type`, y `readAt` persistido/idempotente.
+- **Evidencia:** `dotnet build VirGo.slnx -c Release --no-restore -warnaserror` sin advertencias; `dotnet test VirGo.slnx -c Release --no-build`: Integration 207 aprobadas (+3 Redis omitidas), Unit 109, Database 101, Contract 24, Security 38 y Performance 3 (482 aprobadas en total). Cuatro pruebas nuevas en `FavoritesAndNoticesTests`; `git diff --check` sin errores.
+- **Limitación de verificación:** MongoDB remoto/Testcontainers y humo HTTPS no ejecutados; el proyecto no tiene suite de Testcontainers configurada. Los flujos HTTP se verificaron con repositorios en memoria.
+- **PR:** <https://github.com/virgorent/VirGO_Backend/pull/75>, base `develop`.
+- **CI remoto (2026-12-03):** checks de build/test, esquema, IaC, CodeQL, Semgrep, SonarCloud, ZAP, Gitleaks, dependency review y quality gate en verde.
+- **Pendiente:** completar verificación Testcontainers cuando haya Docker, obtener revisión aprobada, enviar JSON probado a Móvil y ejecutar el humo tras despliegue autorizado. No se despliega desde esta sesión.
