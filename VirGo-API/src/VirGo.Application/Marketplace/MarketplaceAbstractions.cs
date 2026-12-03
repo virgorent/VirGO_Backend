@@ -20,6 +20,19 @@ public interface IVenueRepository
     Task<Venue?> PublishAsync(string venueId, string ownerId, CancellationToken cancellationToken = default);
 }
 
+public interface IFavoriteRepository
+{
+    Task<IReadOnlyList<Favorite>> ListAsync(string userId, PageRequest page, CancellationToken cancellationToken = default);
+    Task<Favorite?> AddAsync(Favorite favorite, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(string userId, string targetType, string targetId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Read-only lookup needed to snapshot a published provider when a client favorites it.</summary>
+public interface IFavoriteProviderLookup
+{
+    Task<FavoriteTarget?> FindPublishedAsync(string providerId, CancellationToken cancellationToken = default);
+}
+
 public interface IQuoteRepository
 {
     Task AddAsync(Quote quote, CancellationToken cancellationToken = default);

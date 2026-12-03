@@ -3,29 +3,30 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `083-delete-favorites-targettype-targetid` |
-| Estado del spec | Borrador |
-| Revisó | — |
+| Estado del spec | Aprobado por Karasu (2026-12-02) |
+| Revisó | Karasu (2026-12-02) |
 
 ## 1. Especificación
 
-- [ ] Otra persona revisó el spec.
-- [ ] Preguntas abiertas respondidas.
+- [x] Karasu aprobó el spec y contrato (2026-12-02).
+- [x] Preguntas abiertas respondidas.
 
 ## 2. Criterios de aceptación
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
+| CA-01 | `FavoritesAndNoticesTests.FavoritesUseMobileShapePaginationAndUniqueIndexConflict` (propio → 204) | ✅ |
+| CA-02 | `FavoritesAndNoticesTests.FavoritesAndNoticesRequireAuthenticationAndRejectInvalidPages` (anónimo → 401; owner → 403) | ✅ |
+| CA-03 | `FavoritesAndNoticesTests.FavoritesUseMobileShapePaginationAndUniqueIndexConflict` (ajeno → 404) | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
-| Unitarias | Totales: — | ⏳ |
-| Integración | Totales: — | ⏳ |
-| Seguridad | Totales: — | ⏳ |
+| Repositorio | In-memory cubierto por HTTP; Mongo/Testcontainers pendiente (Docker no disponible) | ⏳ |
+| Unitarias | ➖ Reglas verificadas mediante integración | ➖ |
+| Integración | 4 pruebas nuevas en `FavoritesAndNoticesTests`; suite completa: 207 aprobadas (+3 omitidas) | ✅ |
+| Seguridad | Autenticación, rol y ocultamiento de recursos ajenos cubiertos | ✅ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
 | Validación de longitudes | ➖ Sin cuerpo | ➖ |
@@ -38,4 +39,4 @@
 
 ## 5. Memoria
 
-- [ ] Entrada en `memoria.md`.
+- [x] Aprobación y decisiones registradas en `memoria.md`.

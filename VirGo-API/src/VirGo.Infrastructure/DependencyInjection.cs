@@ -59,6 +59,10 @@ public static class DependencyInjection
             services.AddSingleton<IQuoteRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryQuoteRepository>());
             services.AddSingleton<IQuoteExpiry>(serviceProvider => serviceProvider.GetRequiredService<InMemoryQuoteRepository>());
             services.AddSingleton<INoticeRepository, InMemoryNoticeRepository>();
+            services.AddSingleton<InMemoryFavoriteRepository>();
+            services.AddSingleton<IFavoriteRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryFavoriteRepository>());
+            services.AddSingleton<InMemoryFavoriteProviderLookup>();
+            services.AddSingleton<IFavoriteProviderLookup>(serviceProvider => serviceProvider.GetRequiredService<InMemoryFavoriteProviderLookup>());
             services.AddSingleton<IBookingRepository, InMemoryBookingRepository>();
             services.AddSingleton<IEventRepository, InMemoryEventRepository>();
             services.AddSingleton<IEventGuestRepository, InMemoryEventGuestRepository>();
@@ -74,6 +78,8 @@ public static class DependencyInjection
             services.AddSingleton<IQuoteRepository, MongoQuoteRepository>();
             services.AddSingleton<IQuoteExpiry, MongoQuoteExpiry>();
             services.AddSingleton<INoticeRepository, MongoNoticeRepository>();
+            services.AddSingleton<IFavoriteRepository, MongoFavoriteRepository>();
+            services.AddSingleton<IFavoriteProviderLookup, MongoFavoriteProviderLookup>();
             services.AddSingleton<IBookingRepository, MongoBookingRepository>();
             services.AddSingleton<IEventRepository, MongoEventRepository>();
             services.AddSingleton<IEventGuestRepository, MongoEventGuestRepository>();
