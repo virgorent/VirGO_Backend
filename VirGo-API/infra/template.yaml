@@ -55,11 +55,20 @@ Resources:
         Variables:
           Jobs__QueueUrl: !Ref JobsQueue
           Media__BaseUrl: !Sub https://${MediaDistribution.DomainName}
+          Media__Bucket: !Ref MediaBucket
       Policies:
         - SSMParameterReadPolicy:
             ParameterName: virgo/prod/*
         - SQSSendMessagePolicy:
             QueueName: !GetAtt JobsQueue.QueueName
+        # 904 · Solo el prefijo uploads/: firmar subidas, revisar los bytes y borrar archivos inválidos.
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:DeleteObject
+              Resource: !Sub ${MediaBucket.Arn}/uploads/*
       Events:
         Api:
           Type: HttpApi

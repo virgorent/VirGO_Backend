@@ -21,6 +21,9 @@ using VirGo.Application.Ai;
 using VirGo.Infrastructure.Ai;
 using VirGo.Application.Messaging;
 using VirGo.Application.Providers;
+using Amazon.S3;
+using VirGo.Application.Media;
+using VirGo.Infrastructure.Media;
 
 namespace VirGo.Infrastructure;
 
@@ -120,6 +123,7 @@ public static class DependencyInjection
         AddJobs(services, configuration);
         AddAssistant(services, configuration);
         AddProviders(services, configuration);
+        AddMedia(services, configuration);
 
         return services;
     }
@@ -230,6 +234,27 @@ public static class DependencyInjection
             services.AddSingleton<IGigRepository, InMemoryGigRepository>();
             services.AddSingleton<IReviewReader, InMemoryReviewReader>();
         }
+    /// <summary>Fotos en S3 (spec 904). Sin bucket: en memoria para desarrollo local; en producción con MongoDB, apagado (503).</summary>
+    private static void AddMedia(IServiceCollection services, IConfiguration configuration)
+    {
+        var bucket = configuration["Media:Bucket"];
+        var baseUrl = configuration["Media:BaseUrl"];
+        if (!string.IsNullOrWhiteSpace(bucket) && !string.IsNullOrWhiteSpace(baseUrl))
+        {
+            services.AddSingleton<IAmazonS3, AmazonS3Client>();
+            services.AddSingleton<IMediaStorage>(serviceProvider => new S3MediaStorage(serviceProvider.GetRequiredService<IAmazonS3>(), bucket, baseUrl));
+        }
+        else if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IMediaStorage, UnconfiguredMediaStorage>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryMediaStorage>();
+            services.AddSingleton<IMediaStorage>(serviceProvider => serviceProvider.GetRequiredService<InMemoryMediaStorage>());
+        }
+
+        services.AddScoped<UploadHandler>();
     }
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)
