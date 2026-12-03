@@ -18,6 +18,11 @@ public sealed class InMemoryVenueAvailabilityRepository : IVenueAvailabilityRepo
             null))
     ];
 
+    internal void RemoveForVenues(IReadOnlyCollection<string> venueIds)
+    {
+        lock (dates) dates.RemoveAll(date => venueIds.Contains(date.Record.VenueId, StringComparer.Ordinal));
+    }
+
     public Task<IReadOnlyList<VenueDateRecord>> ListAsync(
         string venueId,
         DateOnly from,

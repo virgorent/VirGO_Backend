@@ -539,3 +539,12 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** pruebas unitarias y de integración con proveedor falso; prueba real del formato de petición (200, JSON válido, 73–224 *tokens*).
 - **Costo:** $0.
 - **Pendiente:** tras desplegar, crear `/virgo/prod/Assistant/Enabled = true` con acuerdo de Karasu y hacer el humo (CA-03).
+### 2026-12-02 · Borrado definitivo de cuenta (spec 018 v1.1.0)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `018-delete-users-me` (T1804–T1806). Implementación pedida por Karasu mientras el equipo revisa otros PRs. **Reglas aprobadas por Karasu** («sí, apruebo las reglas del 018», 2026-12-03).
+- **Antes:** `DELETE /users/me` solo anonimizaba al usuario; sus eventos, salones y avisos seguían en la base y el correo no podía volver a usarse.
+- **Qué se hizo:** se borra el usuario y todo lo que solo le pertenece. Las cotizaciones y reservas que la otra parte necesita se conservan con «Cuenta eliminada» y un id aleatorio nuevo; las cotizaciones abiertas vencen. Con una reserva activa futura (como cliente o en sus salones) responde 409 y no borra nada. En MongoDB todo ocurre en una transacción; los salones salen del caché del catálogo.
+- **Evidencia:** `AccountDeletionTests` (8 casos) y `AuthTests` en verde.
+- **Costo:** $0.
+- **Pendiente:** que Móvil muestre el 409; humo en producción con una cuenta de prueba.

@@ -35,6 +35,21 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         }
     ];
 
+    internal string[] OwnedIds(string ownerId)
+    {
+        lock (venues) return venues.Where(venue => venue.OwnerId == ownerId).Select(venue => venue.Id).ToArray();
+    }
+
+    internal string[] RemoveOwned(string ownerId)
+    {
+        lock (venues)
+        {
+            var ids = venues.Where(venue => venue.OwnerId == ownerId).Select(venue => venue.Id).ToArray();
+            venues.RemoveAll(venue => venue.OwnerId == ownerId);
+            return ids;
+        }
+    }
+
     public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -180,6 +195,40 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
     private readonly List<Quote> quotes = [];
     private readonly Lock gate = new();
 
+    // Las cotizaciones del cliente se conservan para el dueño, sin datos personales; las abiertas vencen.
+    internal void EraseClient(string clientId, string tombstone, IReadOnlyCollection<string> targetIds, DateTime now)
+    {
+        lock (gate)
+        {
+            for (var index = 0; index < quotes.Count; index++)
+            {
+                var quote = quotes[index];
+                var mine = quote.ClientId == clientId;
+                var open = quote.Status is "sent" or "answered";
+                if (!mine && !(open && targetIds.Contains(quote.TargetId, StringComparer.Ordinal))) continue;
+                quotes[index] = new Quote
+                {
+                    Id = quote.Id,
+                    ClientId = mine ? tombstone : quote.ClientId,
+                    ClientName = mine ? VirGo.Application.Auth.DeletedAccount.DisplayName : quote.ClientName,
+                    TargetType = quote.TargetType,
+                    TargetId = quote.TargetId,
+                    TargetName = quote.TargetName,
+                    EventId = quote.EventId,
+                    EventType = quote.EventType,
+                    EventDate = quote.EventDate,
+                    Guests = quote.Guests,
+                    RequestedServices = quote.RequestedServices,
+                    Message = mine ? null : quote.Message,
+                    Response = quote.Response,
+                    Status = open ? "expired" : quote.Status,
+                    CreatedAt = quote.CreatedAt,
+                    UpdatedAt = now
+                };
+            }
+        }
+    }
+
     public Task AddAsync(Quote quote, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -282,6 +331,50 @@ public sealed class InMemoryBookingRepository : IBookingRepository
     private readonly Dictionary<int, int> folios = [];
     private readonly Dictionary<string, Booking> idempotentBookings = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
+
+    internal bool HasActive(string clientId, IReadOnlyCollection<string> venueIds, string today)
+    {
+        lock (gate)
+        {
+            return bookings.Any(booking =>
+                (booking.ClientId == clientId || venueIds.Contains(booking.VenueId, StringComparer.Ordinal))
+                && booking.Status is "pending_payment" or "confirmed"
+                && string.CompareOrdinal(booking.Date, today) >= 0);
+        }
+    }
+
+    // Las reservas se conservan para el dueño del salón, sin datos de quien borró su cuenta.
+    internal void AnonymizeClient(string clientId, string tombstone, DateTime now)
+    {
+        lock (gate)
+        {
+            foreach (var key in idempotentBookings.Where(pair => pair.Value.ClientId == clientId).Select(pair => pair.Key).ToArray()) idempotentBookings.Remove(key);
+            for (var index = 0; index < bookings.Count; index++)
+            {
+                var booking = bookings[index];
+                if (booking.ClientId != clientId) continue;
+                bookings[index] = new Booking
+                {
+                    Id = booking.Id,
+                    ClientId = tombstone,
+                    IdempotencyKey = string.Empty,
+                    ClientName = VirGo.Application.Auth.DeletedAccount.DisplayName,
+                    QuoteId = booking.QuoteId,
+                    EventId = booking.EventId,
+                    VenueId = booking.VenueId,
+                    VenueName = booking.VenueName,
+                    Date = booking.Date,
+                    Hours = booking.Hours,
+                    Total = booking.Total,
+                    Deposit = booking.Deposit,
+                    Folio = booking.Folio,
+                    Status = booking.Status,
+                    CreatedAt = booking.CreatedAt,
+                    UpdatedAt = now
+                };
+            }
+        }
+    }
 
     public Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {

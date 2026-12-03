@@ -92,6 +92,15 @@ public sealed class CachedVenueRepository(IVenueRepository inner, ICacheService 
         return venue;
     }
 
+    /// <summary>Quita del caché los salones de un dueño que ya no existen (borrado de cuenta, spec 018).</summary>
+    public static async Task InvalidateOwnerAsync(ICacheService cache, string ownerId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken)
+    {
+        if (venueIds.Count == 0) return;
+        await cache.RemoveAsync(OwnedKey(ownerId), cancellationToken);
+        foreach (var venueId in venueIds) await cache.RemoveAsync(DetailKey(venueId), cancellationToken);
+        await cache.RemoveAsync(CatalogVersionKey, cancellationToken);
+    }
+
     public static string ListKey(string? zone, string? category, string version = "", string page = "") =>
         $"cache:venues:{Hash($"{version}\u001f{zone}\u001f{category}\u001f{page}")}";
 

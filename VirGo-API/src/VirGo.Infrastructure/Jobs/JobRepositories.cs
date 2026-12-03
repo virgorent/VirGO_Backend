@@ -11,6 +11,11 @@ public sealed class InMemoryNoticeRepository : INoticeRepository
 {
     private readonly ConcurrentDictionary<string, Notice> notices = new(StringComparer.Ordinal);
 
+    internal void RemoveForUser(string userId)
+    {
+        foreach (var notice in notices.Values.Where(notice => notice.UserId == userId).ToArray()) notices.TryRemove(notice.Id, out _);
+    }
+
     public IReadOnlyCollection<Notice> Notices => notices.Values.ToArray();
 
     public Task<bool> AddIfAbsentAsync(Notice notice, CancellationToken cancellationToken = default)
