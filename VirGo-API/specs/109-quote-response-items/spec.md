@@ -9,6 +9,8 @@
 ## Contrato HTTP
 JWT roles owner/provider, y la cuenta debe poseer el target quote. Ruta id UUID, sin query, `application/json`. Sustituir DTO escalar actual por `QuoteResponseRequest` estructurado:
 
+**Compatibilidad Móvil:** PR #54 captura únicamente `total`, `deposit?` y `message?` y no permite editar partidas ni `validUntil`. Este request es incompatible con la UI/API móvil vigente. No desplegar 109 hasta que Producto apruebe y Móvil entregue la migración correspondiente; no transformar el total en una partida sintética ni inventar expiración.
+
 ```json
 {"items":[{"concept":"Banquete","qty":150,"unitPrice":850.00}],"note":"Servicio incluido","deposit":30000.00,"validUntil":"2027-05-01T23:59:59Z"}
 ```

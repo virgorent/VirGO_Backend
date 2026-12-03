@@ -18,7 +18,7 @@
 |---|---|---|---|---|
 | `POST` | `/api/v1/quotes/:id/response` | Sí | 200 | 400, 401, 404, 409 |
 
-Contrato vigente de PR #54 (`QuotesApi`/`QuoteAnswerRequestDto`): `{ "total": number, "deposit": number?, "message": string? }`. El esquema de datos y el spec 109 requieren partidas (`items`, subtotales e impuestos); es un cambio incompatible y queda bloqueado hasta acordar migración/coexistencia con Móvil. No aceptar el total del cliente como autoridad: definir su cálculo en la revisión de 109. Los errores siguen el Art. IV.3 (Problem Details).
+Contrato y formulario vigentes de PR #54 (`AnswerSection`/`QuoteAnswerRequestDto`): `{ "total": number, "deposit": number?, "message": string? }`; no capturan partidas ni `validUntil`. El esquema y 109 requieren `items` y `validUntil`, por lo que 109 no es compatible en request ni UI. Recomendada migración coordinada de pantalla/DTO; alternativamente conservar 062 scalar y bloquear 109. No aceptar el total del cliente como autoridad, ni sintetizar partidas/expiración sin decisión de Producto. Los errores siguen el Art. IV.3 (Problem Details).
 
 ## 2. Reglas
 

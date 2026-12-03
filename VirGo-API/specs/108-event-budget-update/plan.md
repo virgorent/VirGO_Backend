@@ -5,7 +5,7 @@ Reutiliza PATCH existente, no endpoint por pantalla; alinea request/response con
 
 ## Diseño y secuencia
 1. Inspeccionar `EventsController`, `EventFinanceRequestDto`, `EventDto`, handler/repository y schema de `events`.
-2. Verificar JSON emitido por `NetworkClientFactory` para DTO con nulls y acordar no-op/rechazo; omitted no cambia, mapa/lista vacíos limpian explícitamente.
+2. `encodeDefaults=false` omite propiedades default null; verificar con test de wire. API trata campo ausente/null como no-op y mapa/lista vacíos limpian explícitamente.
 3. Autorizar role client dueño del evento; default deny collaborators sin permiso aprobado.
 4. Persistir solo `budgetPlan`, `externalPayments` y `updatedAt`; asegurar serialización Decimal128 y response GET/PATCH.
 5. Validar 12 categorías/40 chars/≥0; pago concept 150/amount>0/status enum; determinar límite de lista según schema.

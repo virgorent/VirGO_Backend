@@ -29,7 +29,7 @@
 
 ### 2.1 Quote response (`POST /api/v1/quotes/{id}/response`)
 
-El contrato del almacenamiento exige line items. El PR #54 todavía envía `total`, `deposit?` y `message?`; por tanto, el siguiente request es una propuesta incompatible que solo puede desplegarse tras resolver P-01 de `specs/062-post-quotes-id-response` y coordinar el DTO móvil. No tratarlo como contrato ya integrado. El total enviado por cliente no es autoritativo:
+El contrato del almacenamiento exige line items. La UI de PR #54 solo captura `total`, `deposit?` y `message?`; no puede producir `items` ni `validUntil`. Por tanto, el siguiente request es incompatible tanto con UI como DTO, y solo puede desplegarse tras resolver P-01 de `specs/062-post-quotes-id-response` y coordinar la migración móvil. No sintetizar una partida ni expiración automáticamente. No tratarlo como contrato ya integrado. El total enviado por cliente no es autoritativo:
 
 ```json
 {"items":[{"concept":"Banquete","qty":150,"unitPrice":850.00}],"note":"Incluye servicio","taxRate":0.16,"deposit":12000.00,"validUntil":"2027-04-15T23:59:59Z"}
@@ -62,7 +62,7 @@ Aplicar `page` (>=1) y `pageSize` (1..100; default 20) a listados de producto; d
 
 ### 2.5 Evento y planeación
 
-El PR #54 usa `EventFinanceRequestDto` con `budgetPlan: Map<String, Double>?` y `externalPayments: List<ExternalPaymentDto>?`; cada pago externo contiene `id`, `concept`, `amount`, `status` y `paidAt?`. PATCH manda solo los campos financieros presentes y GET devuelve ambos campos. `budgetPlan` permite hasta 12 categorías (key hasta 40 caracteres, amount ≥ 0); `externalPayments` es la lista completa, id UUID generado por la app, concept ≤ 150, amount > 0 y status `completed|pending|failed|refunded`. `108` define validación y PATCH parcial sin crear ruta ni colección. No confundir estos apuntes de gasto externo del evento con `POST /bookings/{id}/payments`, que es ledger de una reservación y no aparece en `BookingsApi` de #54. El contrato base de eventos también se verifica contra los DTO de PR #54; no extender el schema desde API.
+El PR #54 usa `EventFinanceRequestDto` con `budgetPlan: Map<String, Double>?` y `externalPayments: List<ExternalPaymentDto>?`; cada pago externo contiene `id`, `concept`, `amount`, `status` y `paidAt?`. `Json { ignoreUnknownKeys = true }` conserva `encodeDefaults=false`; propiedades con default null se omiten. El API trata campo ausente/null como no-op; mapa/lista vacíos sí se serializan y limpian el campo. GET devuelve ambos. `budgetPlan` permite hasta 12 categorías (key hasta 40 caracteres, amount ≥ 0); `externalPayments` es la lista completa, id UUID generado por la app, concept ≤ 150, amount > 0 y status `completed|pending|failed|refunded`. `108` define validación y PATCH parcial sin crear ruta ni colección. No confundir estos apuntes de gasto externo del evento con `POST /bookings/{id}/payments`, que es ledger de una reservación y no aparece en `BookingsApi` de #54. El contrato base de eventos también se verifica contra los DTO de PR #54; no extender el schema desde API.
 
 ## 3. Operaciones nuevas o condicionadas
 

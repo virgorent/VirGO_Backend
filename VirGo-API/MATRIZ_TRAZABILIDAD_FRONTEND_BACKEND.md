@@ -52,7 +52,7 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 | 38 | Precios/paquetes venue | PATCH venue existe, cálculo pricing no alineado (weekend/season) | venues | `027`; reglas de cálculo requieren definición si dynamic; 105 es push, no pricing |
 | 39 | Montajes/planos | setups en venue, archivos dependen media | venues | 027,904 |
 | 40 | Solicitudes propietario | GET quotes filtra target; autorización/filters/pagination mejorar | quotes,venues | 060–061 |
-| 41 | Detalle/responder solicitud | GET + POST response existen, response items ausentes | quotes | 062 modificar con line items pendientes de impuestos/validUntil |
+| 41 | Detalle/responder solicitud | MAIN: GET + POST response; UI/DTO #54 solo escalares, sin partidas/validUntil | quotes | 062 scalar vigente; 109 incompatible hasta migración móvil/producto |
 | 42 | Pagos recibidos owner | Booking read visible para venue owner; list/summary incompleto | bookings,monthlyStats | 066/080; acceso sin exponer datos privados |
 | 43 | Estadísticas propietario | PORTAR: GET venue stats/overview no están en `main`; fuente y tests insuficientes | monthlyStats,bookings,quotes | 078/080 modificar; métrica source/period resolvibles; visitas pendiente |
 | 44 | Reseñas propietario | PORTAR / no producción: GET + POST reply no están en `main` | reviews,venues | 072/075; ownership y test |

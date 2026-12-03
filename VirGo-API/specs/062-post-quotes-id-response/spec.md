@@ -47,4 +47,4 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| P-01 | El esquema de datos exige partidas y totales calculados, pero `QuoteAnswerRequestDto` de PR #54 envía `total`, `deposit` y `message`. ¿Se coordina una actualización móvil al contrato de 109 o se mantiene compatibilidad transitoria? No desplegar un request incompatible antes de resolverlo. | Equipo API + Móvil |
+| P-01 | **Incompatibilidad confirmada:** la pantalla y `QuoteAnswerRequestDto` de PR #54 solo capturan `total`, `deposit?` y `message?`; 109 requiere `items` y `validUntil`. ¿Se aprueba migrar UI/DTO móvil a partidas y definir `validUntil`, o se mantiene el contrato scalar y 109 queda bloqueado? No sintetizar una partida única ni inventar expiración sin aprobación. | API + Móvil + Producto |
