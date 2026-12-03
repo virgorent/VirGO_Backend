@@ -6,6 +6,7 @@
 > 2. La app de referencia es `origin/feat/mvp-tres-roles` de `VirGO_Movil` (PR #54): 15 archivos de API Retrofit, 16 declaraciones de interfaz y 62 métodos HTTP declarados. La interfaz visual no se cuenta como llamada API.
 > 3. Specs nuevos 106–110: 100–104 están en `main`; 105 está reservado por PR #66 (push, aún no en `main` al corte). Se retiró la propuesta de paginación 105 por duplicar 103.
 > 4. Referencias 100–105 corregidas para apuntar al módulo funcional real; 008, 009, 062, 069 y 070 incluyen ahora los cambios de contrato requeridos.
+> 5. Estado operativo informado 2026-12-03: 59 endpoints consumidos por la app, 55 en producción; faltan 3 de reseñas y contacto (#92, pendiente de revisión). Esto es distinto de las 59 superficies visuales de la matriz.
 
 Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuentan destinos visuales, no endpoints. En el estado de ruta, **MAIN** = verificada en `origin/main`; **PORTAR** = presente en el snapshot local auditado pero ausente de `main`; **CAMBIO** = ruta en `main` con contrato/reglas incompletos; **NUEVA** = operación necesaria sin ruta ni implementación local; **DECISIÓN** = comportamiento no inferible. No se califican pantallas demo como llamadas backend.
 
@@ -18,7 +19,7 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 | 5 | Explorar catálogo | GET `/venues` modificar: page/pageSize y filtros | venues | 007; filtros criterio en código móvil y límites DB |
 | 6 | Favoritos | GET/POST/DELETE suficientes en forma base; contrato idempotente/target validation modificar | favorites, venues/providers | 081–083; requerido interacción real |
 | 7 | Detalle salón | GET `/venues/{id}` suficiente como lectura pública | venues | 024; campos media/galería depend 904 |
-| 8 | IA Studio | No hay capacidad de generación de diseño | events, assistantMessages | Decisión de producto/modelo de salida/costo; 906 no define IA Studio |
+| 8 | IA Studio | No hay capacidad de generación de diseño ni Machine Learning | events, assistantMessages | Decisión de producto/modelo de salida/costo; 906 no define IA Studio |
 | 9 | Mi evento | MAIN: GET/POST/PATCH `/events`; PORTAR: CRUD `/events/{id}/collaborators`; DTO detalle/ownership por completar | events | 043–047; `108` para finance |
 | 10 | Lista proveedores | GET `/providers` modificar paginación/filtros contrato | providers | 034 |
 | 11 | Detalle proveedor | GET `/providers/{id}` suficiente base; media depend 904 | providers, gigs | 035 |
@@ -41,12 +42,12 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 | 28 | Compartir evento | Colaboradores existen, faltan mecanismo de invitación/aceptación | events,users | `057–059`; invitación/aceptación sigue siendo decisión de producto |
 | 29 | Invitación digital | Event invitation admite template/message, falta render/export/distribución | events | Decisión de formato/canal; no inventar servicio |
 | 30 | Recomendados | No hay contrato ni algoritmo aprobado | venues/providers | Decisión de producto, datos y ranking |
-| 31 | Opiniones de salón | PORTAR: GET `/venues/{id}/reviews` ausente en `main` (el GET de provider sí existe) | reviews | 072; test integración por añadir dentro del spec existente |
-| 32 | Escribir reseña | PORTAR: POST `/reviews`; elegibilidad y relación booking incompletas | reviews,bookings | 074 modificar; regla de una reseña/booking |
+| 31 | Opiniones de salón | PORTAR / no producción: GET `/venues/{id}/reviews` ausente en `main` (el GET de provider sí existe) | reviews | 072; test integración por añadir dentro del spec existente |
+| 32 | Escribir reseña | PORTAR / no producción: POST `/reviews`; elegibilidad y relación booking incompletas | reviews,bookings | 074 modificar; regla de una reseña/booking |
 | 33 | Asistente IA | MAIN: POST `/assistant/messages`; PORTAR: GET/DELETE del snapshot local; Bedrock puede estar apagado | assistantMessages | 093–095, decisión budget/provider 906 |
 | 34 | Inicio propietario | GET venues mine + quotes/stats no dashboard atómico | venues,quotes,monthlyStats | Agregación cliente con listados; decisión dashboard si rendimiento exige |
 | 35 | Mis salones | GET `/venues/mine` existe | venues | 025; paging y estados |
-| 36 | Registrar/editar salón | POST/PATCH `/venues` existen, media/upload y publish stages parciales | venues | 026–029; 904 medios; validar DTO/schema |
+| 36 | Registrar/editar salón | POST/PATCH `/venues` existen; carga valida tipo/tamaño, no revisa contenido de fotos | venues | 026–029; 904 medios; validar DTO/schema |
 | 37 | Calendario/bloqueos | availability, POST/DELETE blocks existentes | venueDates,bookings | 031–033; concurrencia/validation/ownership |
 | 38 | Precios/paquetes venue | PATCH venue existe, cálculo pricing no alineado (weekend/season) | venues | `027`; reglas de cálculo requieren definición si dynamic; 105 es push, no pricing |
 | 39 | Montajes/planos | setups en venue, archivos dependen media | venues | 027,904 |
@@ -54,7 +55,7 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 | 41 | Detalle/responder solicitud | GET + POST response existen, response items ausentes | quotes | 062 modificar con line items pendientes de impuestos/validUntil |
 | 42 | Pagos recibidos owner | Booking read visible para venue owner; list/summary incompleto | bookings,monthlyStats | 066/080; acceso sin exponer datos privados |
 | 43 | Estadísticas propietario | PORTAR: GET venue stats/overview no están en `main`; fuente y tests insuficientes | monthlyStats,bookings,quotes | 078/080 modificar; métrica source/period resolvibles; visitas pendiente |
-| 44 | Reseñas propietario | PORTAR: GET + POST reply no están en `main` | reviews,venues | 072/075; ownership y test |
+| 44 | Reseñas propietario | PORTAR / no producción: GET + POST reply no están en `main` | reviews,venues | 072/075; ownership y test |
 | 45 | Proveedores aliados | Schema `venues.allies`, no CRUD | venues,providers | Decisión producto sobre asociación; no operación inventada |
 | 46 | Inicio proveedor | MAIN: profile/quotes/gigs; PORTAR: stats; falta dashboard agregado | providers,quotes,gigs,monthlyStats | 036/060/079; no endpoint por pantalla |
 | 47 | Perfil servicio proveedor | GET/POST/PATCH me existen | providers | 036–038 modificar paging/media validation |
@@ -69,7 +70,7 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 | 56 | Mensajes bandeja | GET conversations existe | conversations | 084; pagination unread semantics |
 | 57 | Conversación | GET/POST messages, mark-read existen | conversations/messages | 085–089; participantes y concurrencia |
 | 58 | Notificaciones | GET/read/read-all existen; son notices in-app, no push | notices/users | 090–092; móvil actual solo declara GET |
-| 59 | Ayuda | POST contact existe, form backend incompleto anti-abuse | contactMessages | 096; decisión de respuesta/SLA fuera de API |
+| 59 | Ayuda | PORTAR / no producción: POST `/contact`; PR #92 pendiente de revisión | contactMessages | 096; decisión de respuesta/SLA fuera de API |
 
 ## Cobertura del destino
 
@@ -78,7 +79,8 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 - **Modificación de existentes:** 39 grupos de capacidad listados arriba con etiquetas `modificar`; un grupo puede tocar más de un endpoint.
 - **Nuevas:** no se propone una ruta nueva obligatoria para el MVP demostrable en el árbol salvo endpoints de entrada de pago real/medios/acciones condicionadas a decisión; esas capacidades no deben iniciar antes de resolución. La gestión de finance se extiende al PATCH de evento existente.
 - **Pendientes:** IA Studio/presupuesto IA, pagos evento, pago gateway, política cancelación/reprogramación, invitación/compartir, recordatorios delivery, recomendaciones, aliados, visita estadísticas y límites medios.
+- **Disponibilidad reportada:** 55 de los 59 endpoints invocados por la app están en producción; las cuatro brechas son las tres operaciones de reseñas de salón y `POST /contact` (PR #92). No equivale a 55 de 59 destinos visuales ni al total de 69 endpoints de producto.
 
 ## Diferencia PR#54 vs checkout visual
 
-La auditoría visual de la app usa 59 superficies del `origin/main` indicado en su propio encabezado; `docs/backend/ARQUITECTURA-FUNCIONAL-MOVIL.md` describe PR #54 con 55 destinos beta y 62 HTTP calls. La matriz usa los 59 requeridos por este encargo, usando el inventario de destino de auditoría visual y las dependencias/calls de PR#54. Las 5 APIs Retrofit actualmente presentes no convierten el resto de UI demo en endpoints consumidos.
+La auditoría visual usa 59 superficies; el snapshot de PR #54 contiene 62 métodos HTTP declarados; el estado operativo posterior reporta 59 endpoints consumidos y 55 en producción. Son medidas distintas (destinos, métodos declarados, endpoints invocados y disponibilidad). Las pantallas demo no se cuentan como llamadas reales.

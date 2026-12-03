@@ -17,13 +17,39 @@ La app identifica 59 destinos visuales; la auditoría visual los califica 4 comp
 
 **Decisión de alcance:** no se crean operaciones separadas para pantallas ni se inventan capacidades sin fundamento. La tabla de rutas distingue lo verificado en `main`, lo observado solo en el checkout auditado (portar/revalidar) y las capacidades nuevas condicionadas por app/modelo de datos. Las decisiones no deducibles quedan explícitamente bloqueadas solo en la operación afectada.
 
+### Estado consolidado informado — 2026-12-03
+
+Este resumen de avance y producción fue proporcionado por el equipo para la auditoría; no se ejecutó una comprobación nueva contra la cuenta AWS, Play Console o cada dispositivo durante esta actualización.
+
+| Parte | Avance reportado | Estado y trabajo pendiente |
+|---|---:|---|
+| Proyecto | ~85 % | Backend casi completo; el principal trabajo pendiente está en Móvil y su integración/release. |
+| API en producción | ~93 % | La app consume 59 endpoints: 55 en producción; faltan tres operaciones de reseñas de salón y contacto. `POST /contact` está en el PR #92, pendiente de revisión. El inventario de producto cuenta 69 endpoints; las rutas de health/readiness/OpenAPI se contabilizan aparte. |
+| Base de datos | Lista | 22 colecciones e índices. Los validadores de colecciones nuevas están en modo aviso; cinco colecciones antiguas no tienen validador. Pendiente de Esau. |
+| Servicios backend | En producción | IA, mapa, fotos, chat, proveedores y borrado de cuenta probados con una cuenta temporal. |
+| App | ~75 % | Pendiente fusionar #54 → #61 → #63 → #64 → #65, resolver #66 (CodeQL), generar APK 0.3.0 e instalarlo. |
+| Play | Pendiente | Aviso de privacidad en #67; falta declararlo en Play Console. Chat sin denunciar/bloquear usuarios. |
+| Pruebas en dispositivo | ~80 % | Suite en #64; falta fusionarla y probar con una cuenta de producción. |
+
+Los porcentajes de app (~75 % del avance de integración/release y ~70 % de preparación de auditoría de la sección 2) tienen distinto alcance y no deben promediarse.
+
+### Hallazgos de auditoría
+
+**Sección 1 — backend, ~90 % listo.** Hay evidencia reportada de infraestructura AWS con SAM y HTTPS; CI con Gitleaks, CodeQL, Semgrep, SonarCloud, ZAP, Checkov y revisión de dependencias; CD mediante OIDC; specs por endpoint, agentes, skills y memoria; pruebas unitarias, seguridad, integración, contrato, base de datos, rendimiento y mutación; Redis/Upstash y caché; logout; MongoDB e índices; CloudFront; CloudWatch; rate limiting, paginación, compresión y versionado `/api/v1`.
+
+Puntos que se esperan débiles: no hay WAF por costo; no hay balanceador propio (API Gateway cumple esa función); sesiones en MongoDB y no Redis; el sistema no es fintech; `docs/PRUEBAS.md` está desactualizado; algunos endpoints recientes aún no tienen evidencia de los tres tipos de pruebas.
+
+**Sección 2 — app, ~70 % lista para auditoría.** Se espera buen resultado en borrado de cuenta, IA generativa, logout con endpoint, sesión persistente, permisos mínimos y filtro de texto. Puntos débiles: no hay notificaciones push ni Machine Learning; fotos solo validan tipo/tamaño, sin revisión de contenido; chat sin denunciar/bloquear.
+
+**Sección 3 — pruebas en dispositivo, ~80 %.** La suite está en el PR #64. Faltan su fusión y una cuenta de prueba en producción.
+
 ## 2. Arquitectura y tecnología verificada
 
 - .NET 10 / ASP.NET Core Web API, controladores; `Api → Application → Domain`, Infrastructure implementa abstractions de Application. DI nativa.
 - Kestrel/AWS Lambda, SAM/API Gateway; JWT bearer, configuración SSM y health/readiness. MongoDB.Driver con catálogo en `VirGo-Database`; repositorios en memoria también presentes.
 - OpenAPI nativo de ASP.NET Core: `Microsoft.AspNetCore.OpenApi` y `MapOpenApi`; no se halló Swashbuckle ni NSwag. Documento accesible como `/openapi/v1.json`. No reemplazar ni producir `openapi.yaml` aún: no es el formato contractual publicado y la auditoría detecta contratos en conflicto.
 - La constitución prohíbe DDL al iniciar API; `VirGo-Database/src/catalog/` es autoridad para schema/índices y `VirGo-API/db/schema` es exportación generada.
-- Según README de Database: 22 colecciones, 38 índices secundarios (12 únicos, 2 parciales, 4 TTL; documentación de handoff registra además índice geoespacial), 82 pruebas unitarias y 29 integración. Validación Mongo strict/error.
+- Según README de Database: 22 colecciones, 38 índices secundarios (12 únicos, 2 parciales, 4 TTL; documentación de handoff registra además índice geoespacial), 82 pruebas unitarias y 29 integración. Estado de validadores actualizado por el equipo: los de colecciones nuevas están en modo aviso y cinco colecciones antiguas aún no tienen validador.
 
 ## 3. Inventario de operaciones del snapshot local auditado
 
@@ -123,7 +149,7 @@ Catálogo público publicado y detalle (solo campos expuestos), favoritos CRUD, 
 | Tema | Evidencia en conflicto | Resolución para especificación |
 |---|---|---|
 | Estado/despliegue | Árbol contiene muchos cambios locales y controladores untracked; specs dicen “implementación local”; handoff Database 2026-11-09 describe API futura. | Tomar código del checkout como evidencia local únicamente; no atribuirlo a `main` ni producción. Actualizar estado y evidencia por ejecución de spec. |
-| Alcance Android | Auditoría visual refiere 59 destinos; PR #54 contiene 15 archivos Retrofit, 16 interfaces y 62 métodos HTTP. | 59 superficies visuales son unidad de trazabilidad, no llamadas; contratos se cotejan con `origin/feat/mvp-tres-roles` y su documentación funcional. |
+| Alcance Android | PR #54 contiene 15 archivos Retrofit, 16 interfaces y 62 métodos declarados; el avance operativo posterior reporta 59 endpoints consumidos por la app y 55 activos en producción. | Son cortes/medidas diferentes: las superficies visuales, métodos Retrofit declarados, endpoints invocados y disponibilidad en producción se reportan por separado. |
 | Backend “no existe” | `VirGo-Database/docs/API-HANDOFF.md` fechado 2026-11-09 dice que no hay API; API-HANDOFF dentro de VirGo-API describe snapshot 4.4. | Documentos tienen distinto tiempo y propósito. Contrastar source actual; no sobreescribir Database handoff. |
 | Quotes | API handoff solo venue, aplicación acepta provider; comentario en `QuotesController` dice solo venue; DB acepta target venue/provider. | Mantener ambos destinos según modelo y tests, corregir comment y cerrar contrato line-items antes de considerar completo. |
 | Bookings | API handoff says pending booking no reservation and future confirmation; code supports cancellation/payments and reserve upon payment. | Documentar estados reales y reconocer que pago actual no es gateway ni transacción; no asumir confirmación segura hasta spec. |
@@ -140,6 +166,6 @@ Pruebas integración: `AuthTests`, `VerticalSliceTests`, `BookingWithQuoteTests`
 
 Se dejan documentados en `PLAN_SDD_BACKEND_VIRGO.md` los endpoints existentes (92), operaciones a modificar y operaciones nuevas. Especificaciones nuevas se añaden a IDs libres `106+`, sin duplicar 003–097. Los cambios a contratos existentes se registran en secciones “cambio requerido” de sus specs existentes, conservando sus cuatro archivos. Las decisiones externas —pasarela, política de cancelación/reembolso, aprobación/verificación, reprogramación y capacidades IA/medios— no bloquean módulos independientes.
 
-Clasificación del snapshot local: 35 operaciones suficientes para su caso base, 48 con modificaciones y 9 con decisión pendiente; no es un conteo de `main`. Contra `origin/main` (`9d92fd8`) hay 69 rutas de controller y 3 transversales; las rutas locales ausentes en main se identifican como “portar/revalidar” en el inventario, no como nuevas. Esta auditoría no propone nuevas rutas obligatorias. La verificación de email ya existe en main. Se prepararon los specs 106–110 (paginación usa 103) y se actualizaron 008, 009, 062, 069 y 070.
+Clasificación del snapshot local: 35 operaciones suficientes para su caso base, 48 con modificaciones y 9 con decisión pendiente; no es un conteo de `main`. Contra `origin/main` (`9d92fd8`) hay 69 rutas de controller y 3 transversales; las rutas locales ausentes en main se identifican como “portar/revalidar” en el inventario, no como nuevas. Esta auditoría no propone nuevas rutas obligatorias. La verificación de email ya existe en main. Se prepararon los specs 106–110 (paginación usa 103) y se actualizaron 008, 009, 062, 069 y 070. El estado consolidado de API/Móvil/Play/pruebas se consigna en la tabla superior como información reportada.
 
 **No se genera `openapi.yaml`**: OpenAPI nativo ya publica documento; aún existen decisiones que alteran esquemas, el archivo YAML podría contradecir el runtime y una propuesta no se debe anunciar como endpoint desplegado.
