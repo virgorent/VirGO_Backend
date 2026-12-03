@@ -520,3 +520,13 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
 - **Costo:** $0.
 - **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.
+
+### 2026-12-03 · Subida de fotos con URL prefirmada (spec 904 v0.2.0)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `904-medios-s3-cloudfront` (T90405–T90406). **Aprobado por Karasu** («sí a todo», 2026-12-03).
+- **Decisión:** la foto no pasa por la API: Lambda acepta hasta 6 MB por petición y una foto de 5 MB en base64 pesa ~6.7 MB. La API entrega una URL prefirmada de `PUT` (5 min, tipo fijo) y luego confirma revisando tamaño y bytes reales (JPG `FF D8 FF`, PNG `89 50 4E 47…`); si no cumple, borra el archivo.
+- **Qué se hizo:** `POST /api/v1/uploads` (201) y `POST /api/v1/uploads/confirm` (200), roles `owner` y `provider`; llave `uploads/{carpeta}/{hash}/{uuid}.{ext}` sin el id interno; `Media__Bucket` y permiso solo sobre `uploads/*`; 503 sin bucket.
+- **Evidencia:** `UploadTests` (unitarias e integración) y suites en verde.
+- **Costo:** $0 (CloudFront siempre gratis hasta 1 TB; S3 con créditos).
+- **Pendiente:** despliegue del stack (Esau) y subida real desde el teléfono (CA-07).

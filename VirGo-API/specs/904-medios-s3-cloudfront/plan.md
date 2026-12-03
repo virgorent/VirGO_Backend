@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `904-medios-s3-cloudfront` |
-| Versión | 0.1.0 |
-| Estado | Borrador |
-| Fecha | 2026-11-11 |
+| Versión | 0.2.0 |
+| Estado | Aprobado por Karasu (2026-12-03) |
+| Fecha | 2026-12-03 |
 | Spec | [spec.md](spec.md) · Tareas: [task.md](task.md) · Verificación: [check.md](check.md) |
 | Constitución | v1.3.0 (propuesta) |
 
