@@ -167,6 +167,20 @@ public sealed class AuthController(
         return verified ? NoContent() : Problem(statusCode: StatusCodes.Status400BadRequest, title: "El código no es válido o ya expiró.");
     }
 
+    /// <summary>Spec 112: reenvía el código de verificación. Siempre 204, exista o no la cuenta.</summary>
+    [HttpPost("email/verify/request")]
+    [AllowAnonymous]
+    public async Task<IActionResult> RequestEmailVerification(EmailVerifyCodeRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Trim().Length > 150 || !new EmailAddressAttribute().IsValid(request.Email.Trim()))
+        {
+            return ValidationProblem(new Dictionary<string, string[]> { ["email"] = ["El correo debe tener un formato válido."] });
+        }
+
+        await recoveryHandler.ResendVerificationAsync(request.Email, cancellationToken);
+        return NoContent();
+    }
+
     private static bool ValidCodeRequest(string? email, string? code, string? password, out Dictionary<string, string[]> errors)
     {
         errors = new(StringComparer.Ordinal);
