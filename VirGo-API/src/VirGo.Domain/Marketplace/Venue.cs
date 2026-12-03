@@ -19,4 +19,10 @@ public sealed class Venue
     public required string Status { get; init; }
     public required decimal RatingAverage { get; init; }
     public required int RatingCount { get; init; }
+
+    /// <summary>Punto del salón en orden GeoJSON: <c>[lng, lat]</c>. Nulo si el dueño no lo capturó.</summary>
+    public double[]? Coordinates { get; init; }
 }
+
+/// <summary>Salón encontrado por cercanía, con su distancia al punto consultado (spec 111).</summary>
+public sealed record NearbyVenue(Venue Venue, double DistanceKm);

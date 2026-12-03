@@ -5,7 +5,7 @@
 | Módulo | `082-post-favorites` |
 | Endpoint | `POST /api/v1/favorites` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Favoritos |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.12 |
@@ -16,14 +16,16 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/favorites` | Sí | 201 | 400, 401, 429, 500 |
+| `POST` | `/api/v1/favorites` | Bearer JWT, rol `client` | 201 | 400, 401, 403, 404, 409, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.12. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+El móvil envía `{ "targetType": "venue|provider", "targetId": "<uuid>", "name": "...", "photoUrl": "...", "rating": 4.5 }`; los tres últimos campos son opcionales y el servidor los reemplaza con los datos publicados del destino. Éxito: `201` con `{ "targetType", "targetId", "name", "photoUrl", "rating" }`, compatible con `FavoriteDto`. Errores en Problem Details.
 
 ## 2. Reglas
 
-- Un destino se guarda una sola vez.
-- `name`, `photoUrl` y `rating` son copias.
+- Solo el rol `client`; `userId` siempre sale del claim `sub`.
+- `targetType` es exactamente `venue` o `provider`; solo se guardan destinos publicados.
+- `name`, `photoUrl` y `rating` son copias leídas del recurso, nunca valores confiados al cliente.
+- El índice único `userId_1_targetType_1_targetId_1_unique` hace que un duplicado responda 409 Conflict; no es idempotente.
 
 ## 3. Datos
 

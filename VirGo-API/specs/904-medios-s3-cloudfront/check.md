@@ -7,7 +7,7 @@ Cada casilla lleva evidencia. El módulo se marca *Cerrado* solo con todo en ✅
 | Campo | Valor |
 |---|---|
 | Módulo | `904-medios-s3-cloudfront` |
-| Estado del spec | Borrador |
+| Estado del spec | Aprobado por Karasu (2026-12-03) |
 | Revisó | — |
 | Fecha de cierre | — |
 
@@ -26,6 +26,9 @@ Cada casilla lleva evidencia. El módulo se marca *Cerrado* solo con todo en ✅
 | CA-02 S3 directo bloqueado | `curl -I` 403 | ⏳ |
 | CA-03 HTTP redirige a HTTPS | `curl -I` 301 | ⏳ |
 | CA-04 Checkov | `api-iac` en verde | ⏳ |
+| CA-05 URL prefirmada por rol | `UploadTests.OwnersAndProvidersGetAPresignedUrl`, `ClientsCannotUpload` | ✅ |
+| CA-06 Archivo que no es imagen se rechaza y se borra | `UploadTests.ConfirmRejectsAFileThatIsNotAnImage`, `ConfirmDeletesFilesThatAreNotWhatTheySay` | ✅ |
+| CA-07 Subida real en producción | Humo tras el despliegue | ⏳ |
 
 ## 3. DevSecOps
 

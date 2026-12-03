@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `035-get-providers-id` |
-| Estado del spec | Borrador |
+| Estado del spec | Aprobado por Karasu (2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,7 +15,7 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
+| CA-01 | `ProvidersTests.DetailAndReviewsOfPublishedProvider`, `UnknownProvidersAre404` | ✅ |
 
 ## 3. Pruebas
 

@@ -46,8 +46,12 @@ public sealed class UsersController(
             return Unauthorized();
         }
 
-        await deleteAccountHandler.HandleAsync(userId, cancellationToken);
-        return NoContent();
+        var result = await deleteAccountHandler.HandleAsync(userId, cancellationToken);
+        return result == DeleteAccountResult.ActiveBookings
+            ? Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Tienes reservas activas. Cancélalas o espera a que pasen antes de eliminar tu cuenta.")
+            : NoContent();
     }
 
     [HttpGet("{id}/public")]

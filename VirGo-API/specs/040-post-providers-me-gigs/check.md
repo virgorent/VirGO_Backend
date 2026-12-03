@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `040-post-providers-me-gigs` |
-| Estado del spec | Borrador |
+| Estado del spec | Aprobado por Karasu (2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,9 +15,9 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
+| CA-01 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigRejectsInvalidDataByField` | ✅ |
+| CA-02 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigRejectsInvalidDataByField` | ✅ |
+| CA-03 | `ProvidersTests.ProviderManagesTheirAgendaAndGetsOverlapWarnings`, `GigRejectsInvalidDataByField` | ✅ |
 
 ## 3. Pruebas
 

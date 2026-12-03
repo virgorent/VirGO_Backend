@@ -520,3 +520,87 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
 - **Costo:** $0.
 - **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.
+
+### 2026-12-02 · Salones cercanos a la ubicación (spec 111)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Aprobación:** Karasu aprobó `111` («sí, apruebo los dos specs», 2026-12-02) junto con el cambio de `906` (IA con Gemini). Decidió el mapa MapLibre + OpenFreeMap para la app ($0, sin llave).
+- **Qué se hizo:** `Venue.Coordinates` (GeoJSON `[lng, lat]`), lectura de `venues.location`, `ListNearbyAsync` con `$geoNear` (MongoDB) y Haversine (memoria). `GET /venues` acepta `lat`, `lng` y `radiusKm` (0.5–50, 10 por defecto); la lista y el detalle devuelven `location` y, en búsquedas por cercanía, `distanceKm`.
+- **Privacidad:** las búsquedas por cercanía no usan la caché de Redis ni se registran.
+- **Evidencia:** 16 pruebas nuevas; todas las suites en verde. `$geoNear` se verifica con humo en producción.
+- **Costo:** $0. Sin cambios de esquema (el índice `location_2dsphere_status_1` ya existía).
+### 2026-12-02 · IA con Gemini gratuito (spec 906)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `906-ia-bedrock` v0.2.0 (T90601–T90603). **Aprobado por Karasu** («sí, apruebo los dos specs, arranca con Gemini», 2026-12-02).
+- **Decisión:** Gemini en plan gratuito, sin facturación en el proyecto de Google; **Bedrock queda apagado**. Nunca se activa «Configurar la facturación». `gemini-2.5-flash-lite` no está disponible para cuentas nuevas; se usa `gemini-3.5-flash-lite`.
+- **Qué se hizo:** `POST /api/v1/ai/ideas` (200) y `POST /api/v1/assistant/messages` (201) con el contrato que ya consume Móvil; límite de 20 peticiones por persona al día (429) y tope global de 500 (503); apagado por defecto (503); filtro de correos, teléfonos y tarjetas; contexto del evento sin nombres; salida JSON con esquema; la API no guarda conversaciones.
+- **Secreto:** `/virgo/prod/Gemini/ApiKey` (SecureString). No se registra en logs ni en URL.
+- **Evidencia:** pruebas unitarias y de integración con proveedor falso; prueba real del formato de petición (200, JSON válido, 73–224 *tokens*).
+- **Costo:** $0.
+- **Pendiente:** tras desplegar, crear `/virgo/prod/Assistant/Enabled = true` con acuerdo de Karasu y hacer el humo (CA-03).
+### 2026-12-02 · Borrado definitivo de cuenta (spec 018 v1.1.0)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `018-delete-users-me` (T1804–T1806). Implementación pedida por Karasu mientras el equipo revisa otros PRs. **Reglas aprobadas por Karasu** («sí, apruebo las reglas del 018», 2026-12-03).
+- **Antes:** `DELETE /users/me` solo anonimizaba al usuario; sus eventos, salones y avisos seguían en la base y el correo no podía volver a usarse.
+- **Qué se hizo:** se borra el usuario y todo lo que solo le pertenece. Las cotizaciones y reservas que la otra parte necesita se conservan con «Cuenta eliminada» y un id aleatorio nuevo; las cotizaciones abiertas vencen. Con una reserva activa futura (como cliente o en sus salones) responde 409 y no borra nada. En MongoDB todo ocurre en una transacción; los salones salen del caché del catálogo.
+- **Evidencia:** `AccountDeletionTests` (8 casos) y `AuthTests` en verde.
+- **Costo:** $0.
+- **Pendiente:** que Móvil muestre el 409; humo en producción con una cuenta de prueba.
+### 2026-12-03 · Chat entre cliente, salón y proveedor (specs 084–089)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulos:** `084`–`089`. **Aprobados por Karasu** («sí apruebo los specs», 2026-12-03), para que los tres perfiles conversen en la evaluación.
+- **Qué se hizo:** `GET/POST /conversations`, `GET /conversations/{id}`, `GET/POST /conversations/{id}/messages` y `PATCH /conversations/{id}/read`. Solo el cliente abre conversaciones (con un salón o proveedor publicado); una por cliente y destino (si ya existe se devuelve con 200). Solo los dos participantes la ven; los demás reciben 404. Mensajes de 1 a 1000 caracteres con moderación de texto. Cada mensaje crea un aviso `message` para la otra persona. Formato según `ConversationDtos.kt` de Móvil (`target`, `clientName`, `lastMessage`, `lastAt`, `unread`; mensajes con `mine`).
+- **Proveedores:** el destino `provider` se resuelve leyendo la colección `providers` en MongoDB; funcionará cuando exista el PR de proveedores.
+- **Evidencia:** `ConversationsTests` 11/11; demás suites en verde.
+- **Costo:** $0.
+- **Pendiente:** humo en producción.
+### 2026-12-03 · Proveedores: catálogo, perfil y agenda (specs 034–041)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulos:** `034`–`041`. **Aprobados por Karasu** («sí apruebo los specs», 2026-12-03), para que el rol proveedor funcione en la evaluación. `042` (borrar servicio) sigue pendiente de decisión y no se implementó.
+- **Qué se hizo:** `GET /providers` (publicados, filtros `category` y `zone`, paginado), `GET /providers/{id}`, `GET /providers/{id}/reviews` (lectura de `reviews`), `GET/POST/PATCH /providers/me` (un perfil por usuario: 409 el segundo; se crea en `draft`; `PATCH` acepta `gallery` y `status`), `GET/POST /providers/me/gigs` y `PATCH /providers/me/gigs/{id}`. Los servicios que se empalman el mismo día se avisan en `overlaps` (no se impiden). La portada (`coverUrl`) es la foto con menor `order`.
+- **Seguridad:** rol `provider` (403 a otros roles), 404 a perfiles en borrador, ajenos o con id inválido; validación por campo con los límites del esquema y moderación de texto.
+- **Evidencia:** `ProvidersTests` (23 casos) y las demás suites en verde.
+- **Costo:** $0.
+- **Pendiente:** `users.providerId` (RF-04 de 037) no se actualiza; la relación vive en `providers.userId` (índice único). Filtros `minPrice`, `maxPrice`, `rating` y `q` de 034 no se implementaron.
+### 2026-12-03 · Subida de fotos con URL prefirmada (spec 904 v0.2.0)
+
+- **Autor:** Karasu (líder) + Claude.
+- **Módulo / tareas:** `904-medios-s3-cloudfront` (T90405–T90406). **Aprobado por Karasu** («sí a todo», 2026-12-03).
+- **Decisión:** la foto no pasa por la API: Lambda acepta hasta 6 MB por petición y una foto de 5 MB en base64 pesa ~6.7 MB. La API entrega una URL prefirmada de `PUT` (5 min, tipo fijo) y luego confirma revisando tamaño y bytes reales (JPG `FF D8 FF`, PNG `89 50 4E 47…`); si no cumple, borra el archivo.
+- **Qué se hizo:** `POST /api/v1/uploads` (201) y `POST /api/v1/uploads/confirm` (200), roles `owner` y `provider`; llave `uploads/{carpeta}/{hash}/{uuid}.{ext}` sin el id interno; `Media__Bucket` y permiso solo sobre `uploads/*`; 503 sin bucket.
+- **Evidencia:** `UploadTests` (unitarias e integración) y suites en verde.
+- **Costo:** $0 (CloudFront siempre gratis hasta 1 TB; S3 con créditos).
+- **Pendiente:** despliegue del stack (Esau) y subida real desde el teléfono (CA-07).
+### 2026-12-02 · Aprobación de Favoritos y Avisos
+
+- **Autor:** Karasu (aprobación) + OpenCode (`dev-dotnet`, `qa`).
+- **Módulos:** `081`–`083` (Favoritos), `090`–`092` (Avisos). **Aprobados por Karasu (2026-12-02).**
+- **Decisión de ramas:** los PR de trabajo se abren contra `develop`; `main` solo recibe PRs desde `release`. `feat/081-083-favorites` parte del commit `1e0cf74`, que coincide con `origin/develop`; no requiere recrearse ni rebasarse.
+- **Contrato aprobado:** Favoritos es para `client`, acepta `targetType=venue|provider`, filtra por `sub`, y el duplicado responde 409 por el índice único `userId_1_targetType_1_targetId_1_unique`. GET Favoritos y GET Avisos usan `page`/`pageSize` y `page: { number, size, hasMore }` del spec 103. Avisos aplica a `client`, `owner` y `provider`, limita todas las operaciones al claim `sub` y expone `kind` como `type` y `readAt` para coincidir con `NoticesResponseDto`.
+- **Evidencia de contrato móvil:** `FavoritesResponseDto` contiene `data: List<FavoriteDto>` con `targetType`, `targetId`, `name`, `photoUrl`, `rating`; `NoticesResponseDto` contiene `data: List<NoticeDto>` con `id`, `type`, `title`, `body`, `readAt`, `createdAt`. La app ignora el campo adicional `page`.
+- **Evidencia de datos:** `db/schema/favorites.json` define el índice único mencionado; `db/schema/notices.json` define TTL sobre `purgeAt` a 90 días.
+- **Qué se implementó:** `GET/POST/DELETE /favorites` y `GET/PATCH /notices`, `POST /notices/read-all`; aislamiento por cuenta, duplicados de favoritos como 409, paginación 103, conversión de `kind` a `type`, y `readAt` persistido/idempotente.
+- **Evidencia:** `dotnet build VirGo.slnx -c Release --no-restore -warnaserror` sin advertencias; `dotnet test VirGo.slnx -c Release --no-build`: Integration 207 aprobadas (+3 Redis omitidas), Unit 109, Database 101, Contract 24, Security 38 y Performance 3 (482 aprobadas en total). Cuatro pruebas nuevas en `FavoritesAndNoticesTests`; `git diff --check` sin errores.
+- **Limitación de verificación:** MongoDB remoto/Testcontainers y humo HTTPS no ejecutados; el proyecto no tiene suite de Testcontainers configurada. Los flujos HTTP se verificaron con repositorios en memoria.
+- **PR:** <https://github.com/virgorent/VirGO_Backend/pull/75>, base `develop`.
+- **CI remoto (2026-12-03):** checks de build/test, esquema, IaC, CodeQL, Semgrep, SonarCloud, ZAP, Gitleaks, dependency review y quality gate en verde.
+- **Pendiente:** completar verificación Testcontainers cuando haya Docker, obtener revisión aprobada, enviar JSON probado a Móvil y ejecutar el humo tras despliegue autorizado. No se despliega desde esta sesión.
+
+### 2026-12-03 · Hallazgos de la revisión de Rafa en proveedores (#79)
+
+- **Filtros de 034 (RF-02):** se agregan `minPrice`, `maxPrice` (sobre los paquetes), `rating` (promedio mínimo) y `q` (nombre o descripción; el texto se escapa antes de usarlo como expresión regular). `cursor`/`limit` se cubren con `page`/`pageSize` del spec 103.
+- **`users.providerId` (RF-04 de 037):** crear el perfil liga al usuario con su proveedor.
+- **Empalme nocturno:** el aviso de empalme revisa el día anterior y el siguiente; un servicio de 22:00 a 03:00 se empalma con otro de 01:00 del día siguiente.
+- **Evidencia:** 15 pruebas nuevas en `ProvidersTests`; Integration 241/241 (+3 omitidas sin Redis).
+
+### 2026-12-03 · Hallazgos de la revisión de Rafa en la integración (#80)
+
+- **Fotos (P1):** la subida va a `pending/` con `Content-Length` firmado (S3 rechaza otro tamaño); al confirmar, lo validado pasa a `uploads/` y lo no confirmado expira a 1 día por regla de ciclo de vida. La Lambda solo escribe en `uploads/` lo ya validado.
+- **Chat con proveedor (P1):** el resolvedor usa `IProviderRepository` en MongoDB y en memoria.
+- **Borrado en memoria (P2):** también borra perfil de proveedor, servicios, favoritos, conversaciones y mensajes; las cotizaciones hacia proveedores vencen.
+- **Carrera al borrar cuenta (P1):** la revisión de reservas activas y la lectura de ids ocurren dentro de la misma transacción que el borrado.
+- **Evidencia:** Unit 160, Integration 290 (+3 omitidas sin Redis), Security 38, Contract 24, Database 101.
