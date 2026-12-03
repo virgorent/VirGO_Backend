@@ -39,6 +39,22 @@ public sealed class PasswordRecoveryHandler(
             }), cancellationToken);
     }
 
+    /// <summary>
+    /// Spec 112: manda un código nuevo de verificación. No hace nada si el correo no existe o ya está
+    /// verificado (no revela cuentas) ni si ya se mandó uno hace menos de un minuto (evita reenvíos en ráfaga).
+    /// </summary>
+    public async Task ResendVerificationAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var user = await users.FindByEmailAsync(email.Trim().ToLowerInvariant(), cancellationToken);
+        if (user is null || user.IsVerified) return;
+        var current = await resets.FindAsync(user.Id, EmailTemplates.EmailVerification, cancellationToken);
+        if (current is not null && current.ExpiresAt - CodeLifetime + ResendCooldown > clock.UtcNow) return;
+        await RequestAsync(user.Email, EmailTemplates.EmailVerification, cancellationToken);
+    }
+
+    private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ResendCooldown = TimeSpan.FromMinutes(1);
+
     public async Task<bool> ResetPasswordAsync(string email, string code, string password, CancellationToken cancellationToken = default)
     {
         var user = await users.FindByEmailAsync(email.Trim().ToLowerInvariant(), cancellationToken);
