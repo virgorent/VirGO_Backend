@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `088-post-conversations-id-messages` |
-| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
+| Estado del spec | Aprobado por Karasu (2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación

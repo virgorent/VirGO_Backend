@@ -5,7 +5,7 @@
 | Módulo | `089-patch-conversations-id-read` |
 | Endpoint | `PATCH /api/v1/conversations/:id/read` |
 | Versión | 1.0.0 |
-| Estado | En implementación (pedida por Karasu, 2026-12-03) |
+| Estado | Aprobado por Karasu (2026-12-03) |
 | Fecha | 2026-11-05 |
 | Grupo | Mensajes |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.13 |

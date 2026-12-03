@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `084-get-conversations` |
-| Estado del spec | En implementación (pedida por Karasu, 2026-12-03) |
+| Estado del spec | Aprobado por Karasu (2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
