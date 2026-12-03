@@ -36,6 +36,7 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 | CA-02 | **Dado** una solicitud sin token o con uno inválido, **cuando** llega, **entonces** recibe 401 en Problem Details. |
 | CA-03 | **Dado** un recurso de otra persona o inexistente, **cuando** se solicita, **entonces** recibe 403 o 404, sin revelar datos. |
 | CA-04 | **Dado** un dato inválido o un texto de 1500 caracteres, **cuando** se envía, **entonces** recibe 400 en Problem Details, nunca 500. |
+| CA-05 | **Dado** la app del PR #54, **cuando** llama al contrato de respuesta actualmente publicado, **entonces** el request se mantiene compatible (`total`, `deposit` opcional, `message` opcional) hasta que una migración coordinada a partidas sea aprobada. |
 
 ## 5. Fuera de alcance
 
@@ -46,4 +47,4 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| — | Sin preguntas abiertas | — |
+| P-01 | El esquema de datos exige partidas y totales calculados, pero `QuoteAnswerRequestDto` de PR #54 envía `total`, `deposit` y `message`. ¿Se coordina una actualización móvil al contrato de 109 o se mantiene compatibilidad transitoria? No desplegar un request incompatible antes de resolverlo. | Equipo API + Móvil |

@@ -1,30 +1,21 @@
 # Auditoría técnica de VirGo API y trazabilidad móvil
 
-> **Nota de revisión (Karasu, 2026-12-02) — leer antes de usar este documento.**
+> **Correcciones de revisión (Rafa, 2026-12-03).**
 >
-> 1. **Renumeración:** los specs nuevos se movieron de 100–104 a **106–110**, porque 100–105 ya existían
->    (100 notices, 101 amenities, 102 compresión, 103 paginación y 104 moderación en `main`; 105 push en el PR #66).
->    Equivalencias: 100→106 idempotencia de reservas, 101→107 ledger de pagos, 102→108 presupuesto del evento,
->    103→109 partidas de cotización, 104→110 elegibilidad de reseñas.
-> 2. **Retirado:** `105-list-pagination-contract`, porque duplica `103-paginacion-listados`, ya implementado en `main`.
->    Lo que falte de paginación se propone como cambio a `103`.
-> 3. **Base pendiente de corregir (Rafa):** el corte fue el árbol local con controladores sin commit (16) y en parte la
->    app de `main`. En **`origin/main` hay 7 controladores**, y la app vigente es **`origin/feat/mvp-tres-roles`**
->    (15 interfaces Retrofit, 62 llamadas). Las cifras «92 existentes / 0 nuevos» deben reclasificarse en:
->    *existe en main* · *implementado sin fusionar (#37 / árbol local) → portar* · *nuevo*.
-> 4. **Referencias ambiguas sin cambiar:** en la matriz y la propuesta, algunos números 100–105 no coinciden con el
->    spec que nombran (p. ej. «spec nuevo 100 para definir event contract»). Rafa debe corregirlos con la tabla del punto 1.
-> 5. **Faltan** los cambios anunciados a los specs existentes 008, 009, 062, 069 y 070 (no venían en la entrega).
+> 1. Se comparó con `origin/main` (`9d92fd8`): 13 controladores y 69 acciones con atributo HTTP, más 3 endpoints transversales. El total histórico 92 es el checkout auditado, no una afirmación de existencia en `main`.
+> 2. Clasificación: rutas verificadas en `main` son existentes; operaciones vistas solo en el checkout auditado se marcan como código local/no fusionado para portar y validar; operaciones que no están en ninguno se mantienen como nuevas o condicionadas. No se cuenta una pantalla demo como endpoint.
+> 3. App vigente cotejada: `VirGO_Movil` `origin/feat/mvp-tres-roles` (PR #54), 15 archivos de API Retrofit, 16 interfaces y 62 métodos HTTP. Las 59 superficies visuales se mantienen como unidad de trazabilidad, no como conteo de llamadas.
+> 4. Specs funcionales nuevos renumerados 106–110: 100–104 ya están en `main` y 105 está reservado por el PR #66 de push (aún no en `main` al corte). Se retiró la propuesta 105 de paginación por duplicar 103. Referencias y cambios 008/009/062/069/070 corregidos.
 
 **Corte inspeccionado:** árbol local de `VirGo-API` y `VirGO_Movil-pr54`, 2 de diciembre de 2026. **Tipo de evidencia:** inspección estática; los cambios locales sin commit forman parte del árbol observado y no equivalen a despliegue ni a estado de `main`. No se ejecutó código ni se consultó producción.
 
 ## 1. Resumen ejecutivo
 
-El backend tiene una base de 16 controladores, 92 operaciones HTTP estáticas declaradas (89 acciones de controller + health, readiness y OpenAPI), capas .NET 10 y una implementación extensa local de auth, catálogo, planificación, marketplace, reputación e interacción. La existencia de una ruta no demuestra que cumpla el flujo funcional móvil: hay operaciones que usan persistencia en memoria en pruebas/desarrollo, endpoints que aceptan pagos simulados sin proveedor, contratos incompletos y discrepancias relevantes entre código, esquemas, handoff y SDD.
+El checkout auditado contenía 16 controladores y 92 operaciones HTTP (89 acciones de controller + health, readiness y OpenAPI). Ese conteo es un snapshot local. En `origin/main` (`9d92fd8`) se verificaron 13 archivos controladores, 69 acciones HTTP y tres endpoints transversales (72 operaciones); por tanto, el total local no se presenta como API ya fusionada. Una ruta existente tampoco demuestra que cubra el flujo móvil: hay contratos incompletos, pagos simulados sin proveedor y diferencias con el esquema y el SDD.
 
-La app identifica 59 destinos visuales; la auditoría móvil los califica 4 completos y 55 parciales desde perspectiva visual, no funcional. El PR móvil inspeccionado en el árbol distingue solo cinco interfaces Retrofit reales y 62 llamadas HTTP declaradas en un análisis funcional previo; la mayoría de los otros destinos aún son demostraciones. Por tanto, la brecha debe medirse como capacidad backend necesaria para convertir superficies de producto a flujos reales, no como 59 endpoints.
+La app identifica 59 destinos visuales; la auditoría visual los califica 4 completos y 55 parciales, no desde la integración funcional. En la rama `origin/feat/mvp-tres-roles` del PR #54 se encontraron 15 archivos con 16 interfaces Retrofit y 62 métodos HTTP declarados. La brecha se mide como capacidad backend para convertir superficies en flujos reales, no como 59 endpoints.
 
-**Decisión de alcance:** no se crean operaciones separadas para pantallas ni se inventan capacidades sin fundamento. Los 92 endpoints existentes se conservan; se especifican cambios donde el contrato/reglas son insuficientes y capacidades nuevas de backend solo cuando la UI/SDD y el modelo de datos las respaldan. Las decisiones no deducibles quedan explícitamente bloqueadas solo en la operación afectada.
+**Decisión de alcance:** no se crean operaciones separadas para pantallas ni se inventan capacidades sin fundamento. La tabla de rutas distingue lo verificado en `main`, lo observado solo en el checkout auditado (portar/revalidar) y las capacidades nuevas condicionadas por app/modelo de datos. Las decisiones no deducibles quedan explícitamente bloqueadas solo en la operación afectada.
 
 ## 2. Arquitectura y tecnología verificada
 
@@ -34,9 +25,9 @@ La app identifica 59 destinos visuales; la auditoría móvil los califica 4 comp
 - La constitución prohíbe DDL al iniciar API; `VirGo-Database/src/catalog/` es autoridad para schema/índices y `VirGo-API/db/schema` es exportación generada.
 - Según README de Database: 22 colecciones, 38 índices secundarios (12 únicos, 2 parciales, 4 TTL; documentación de handoff registra además índice geoespacial), 82 pruebas unitarias y 29 integración. Validación Mongo strict/error.
 
-## 3. Inventario de operaciones existentes
+## 3. Inventario de operaciones del snapshot local auditado
 
-Autorización agrupada: `[A]` anónimo, `[JWT]` bearer, `[client]`, `[owner]`, `[provider]`, `[owner|provider]`, `[admin]`. El control por propiedad ocurre adicionalmente en handlers/controladores, y varía por operación. Total: **89 acciones estáticas** en los 16 controladores, más 3 endpoints transversales = **92**. El conteo es de métodos HTTP/rutas, no de capacidades cumplidas ni de disponibilidad en producción.
+Autorización agrupada: `[A]` anónimo, `[JWT]` bearer, `[client]`, `[owner]`, `[provider]`, `[owner|provider]`, `[admin]`. El control por propiedad ocurre adicionalmente en handlers/controladores, y varía por operación. Este snapshot local tiene **89 acciones estáticas** en 16 controladores, más 3 endpoints transversales = **92**. El conteo es de métodos HTTP/rutas, no de capacidades cumplidas ni de disponibilidad en `main` o producción.
 
 | Controlador (operaciones) | Inventario resumido | Contratos/persistencia principal | Cobertura de prueba localizada |
 |---|---|---|---|
@@ -57,11 +48,19 @@ Autorización agrupada: `[A]` anónimo, `[JWT]` bearer, `[client]`, `[owner]`, `
 | Contact (1) | POST `/contact` `[A]` | `ContactRequest`; contactMessages | ContactHealthTests |
 | Diagnostics (2) | GET secure `[JWT]`, failure `[A]` solo Testing | diagnóstico | Base/security tests |
 
-Rutas transversales adicionales ya mapeadas: `GET /health`, `GET /api/v1/health/ready`, `GET /openapi/v1.json`; diagnósticos están incluidos en las 89 acciones de controllers. Las tres rutas suman 92. Diagnósticos no son capacidades de producto. Los contratos de salida en varios controladores son anónimos/in-line y los wrappers suelen ser `{data: [...]}`; no asumir paginación uniforme.
+Rutas transversales del snapshot local: `GET /health`, `GET /api/v1/health/ready`, `GET /openapi/v1.json`; diagnósticos están incluidos en las 89 acciones de controllers. Las tres rutas suman 92 en ese snapshot. Diagnósticos no son capacidades de producto. Los contratos de salida en varios controladores son anónimos/in-line y los wrappers suelen ser `{data: [...]}`; no asumir paginación uniforme.
 
-### Inventario exacto de rutas (conteo por controller)
+### Inventario exacto del snapshot local (conteo por controller)
 
-`Auth (4)`: POST `/api/v1/auth/register`, `/login`, `/logout`, `/refresh`.
+**Estado contra `origin/main` (`9d92fd8`):** los 69 atributos HTTP actuales se clasifican como *existentes en main*. El inventario detallado que sigue registra el snapshot local auditado de 16 controladores/89 acciones, no pretende ser el inventario de `main`. Las operaciones del snapshot local que no tienen ruta equivalente en `main` son *implementadas localmente/no fusionadas → portar y revalidar*; no se llaman “nuevas”. En particular: `PATCH /users/me`, `PATCH /users/me/password`; `GET/POST /bookings/{id}/payments`, `POST /bookings/{id}/cancel`; CRUD de `/events/{id}/collaborators`; escritura/lectura de reseñas fuera del `GET /providers/{id}/reviews`; `/stats/*`; `/payment-cards/*`; `POST /contact`; y `DELETE /providers/me/gigs/{id}`. Las nuevas operaciones de `main` no presentes en ese snapshot —verificación/recuperación, uploads y AI ideas— se clasifican como *existentes en main*, no se vuelven a proponer. **Nuevas rutas obligatorias por esta auditoría: 0**; las propuestas 106–110 modifican rutas existentes o detallan reglas. Los cambios funcionales marcados en las filas de la matriz distinguen estos grupos.
+
+| Categoría | Estado | Conteo/criterio |
+|---|---|---|
+| Existe en `main` | Verificado por inspección de `origin/main` (`9d92fd8`), separado del inventario histórico de abajo | 69 acciones HTTP + 3 transversales (72 operaciones) |
+| Implementado en snapshot local, no equivalente en `main` | Candidato a portar; requiere revalidación contra código y esquema actuales | Las rutas señaladas arriba; no sumar como disponibilidad desplegada |
+| Nuevo | Solo si la app/modelo necesita una operación sin ruta existente ni implementación local | 0 obligatorias en esta auditoría; gateway, reprogramación e invitaciones permanecen decisiones/condicionales |
+
+`Auth (4, snapshot local)`: POST `/api/v1/auth/register`, `/login`, `/logout`, `/refresh`.
 
 `Users (5)`: GET `/api/v1/users/me`, PATCH `/api/v1/users/me`, PATCH `/api/v1/users/me/password`, DELETE `/api/v1/users/me`, GET `/api/v1/users/{id}/public`.
 
@@ -93,7 +92,7 @@ Rutas transversales adicionales ya mapeadas: `GET /health`, `GET /api/v1/health/
 
 `Diagnostics (2)`: GET `/api/v1/_diagnostics/secure`, `/api/v1/_diagnostics/failure`.
 
-Total controller actions = 89; plus `GET /health`, `GET /api/v1/health/ready`, `GET /openapi/v1.json` = **92**. This is route-template count; HTTP verbs on same template are counted as separate operations.
+Snapshot local: 89 controller actions + `GET /health`, `GET /api/v1/health/ready`, `GET /openapi/v1.json` = **92**. This is route-template count; HTTP verbs on same template are counted as separate operations. Current `main` is separately counted above.
 
 ## 4. Verificación funcional y persistencia
 
@@ -103,15 +102,15 @@ Catálogo público publicado y detalle (solo campos expuestos), favoritos CRUD, 
 
 ### Incompletitudes confirmadas o que deben corregirse antes de integrar móvil
 
-1. **Respuestas de quote:** DB requiere `response.items`, nota, subtotal, tax, total, validUntil y answeredAt; API request solo expone total/deposit/message. Cotización a provider está parcialmente implementada, contradice el comentario “solo salones”. La semántica de cantidades, impuestos y depósito no es consistente.
+1. **Respuestas de quote:** PR #54 `QuoteAnswerRequestDto` solo expone total/deposit/message, mientras DB requiere `response.items`, nota, subtotal, tax, total, validUntil y answeredAt; 109 propone el contrato estructurado y requiere migración coordinada antes de desplegar. Cotización a provider no se infiere de `QuotesApi` móvil actual.
 2. **Idempotencia:** API acepta header hasta 100 chars; BookingHandler admite 128; DB max 100. La clave se busca antes del alta, la repetición con misma clave pero cuerpo distinto devuelve original sin comparar huella. Pagos reciben header pero deduplican por `PaymentId`, no lo persisten como idempotency key y no resuelven atomicidad concurrente.
 3. **Reserva/pago/disponibilidad:** create produce `pending_payment` sin bloquear fecha, pero pago simulado puede confirmar y reservar fecha; reservar disponibilidad, escribir pago/reserva y compensar no es una transacción Mongo. Cancelación calcula reembolso fijo al umbral de 30 días, no es política aprobada y su liberación de fecha ocurre antes de guardar cancelación. `POST payments` acepta estado `completed` del cliente: no es prueba de pago real y debe quedar sandbox/manual explícito.
-4. **Quote/event integrity:** create quote acepta `eventId` UUID sin verificar que exista/pertenezca al cliente. Booking revisa cliente/venue/fecha si quote existe, pero evento asociado no es verificado. `Accept` no crea booking; create booking con quote sí acepta quote.
+4. **Quote/event integrity:** el DTO backend del snapshot permite `eventId`, pero `CreateQuoteRequestDto` de PR #54 no lo envía; `CreateBookingRequestDto` tampoco envía `eventId`. No hacer esos campos obligatorios para compatibilidad móvil. `Accept` no crea booking; create booking con quote sí resuelve la cotización.
 5. **Authorization/propiedad:** revisar aislamiento de colaborador y permiso de escritura para eventos; rutas exigen rol `client` aunque DB contempla collaborators. Bookings read incluye dueño de venue; cancel está disponible a cualquier JWT pero repositorio limita clientId, según código. La política necesita una sola regla explícita para pagos y visibilidad de propietario.
 6. **Review eligibility:** no hay integración dedicada identificada; DB requiere bookingId para venue pero API elegibilidad y límite por reservación no son demostrados. Unicidad solo por destino/autor; agregado de rating requiere consistencia.
 7. **Pagination/filtering:** listados no muestran `page/pageSize` y mayormente cargan todos. Constitución exige paginación máxima 100; impacto en mobile/catalog/messages.
-8. **DTO/schema:** `VenuePhotoRequest` admite url/order pero handoff de DB representa photo object; evento DTO/collection difieren; provider DTO versus schema requiere exactitud de formatos y nombres. Dinero expuesto como JSON decimal y no hay política uniforme del Decimal128/decimal string.
-9. **Auth/recovery:** mobile actual en esta checkout solo confirma Retrofit login/register/forgot/reset; `ResetPassword` del cliente históricamente no manda email, API handoff omite cambios recientes; verificar política de enumeración, hash, expiración, revocación y proveedor de correo antes de afirmar funcionalidad completa. Verificación obligatoria es decisión abierta.
+8. **DTO/schema:** `EventFinanceRequestDto` de PR #54 solo manda `budgetPlan` y `externalPayments`; GET responde esos dos campos. La semántica de PATCH parcial debe conservar omitted, y los montos deben respetar Decimal128. `VenuePhotoRequest`/provider DTO también requieren cotejo con schema.
+9. **Auth/recovery:** `AuthApi` de PR #54 usa forgot con `email`, pero `ResetPasswordRequestDto` solo lleva `code` y `password`; el backend debe coordinar el contrato si requiere email para localizar el reset. Verificar enumeración, hash, expiración, revocación y correo antes de afirmar cierre.
 10. **Payments cards:** colección contiene `gatewayToken`; tarjeta tokenizada requiere pasarela; endpoint no debe almacenar PAN/CVV ni presentar registro de tarjeta como pago procesado.
 11. **Reviews, stats, notice, assistant, Contact, security:** faltan tests focalizados de Review/Stats; assistant puede contestar 503 cuando Bedrock está apagado; avisos no equivalen a push; contact anónimo requiere rate limiting/anti-abuse.
 
@@ -124,7 +123,7 @@ Catálogo público publicado y detalle (solo campos expuestos), favoritos CRUD, 
 | Tema | Evidencia en conflicto | Resolución para especificación |
 |---|---|---|
 | Estado/despliegue | Árbol contiene muchos cambios locales y controladores untracked; specs dicen “implementación local”; handoff Database 2026-11-09 describe API futura. | Tomar código del checkout como evidencia local únicamente; no atribuirlo a `main` ni producción. Actualizar estado y evidencia por ejecución de spec. |
-| Alcance Android | Auditoría visual de `origin/main` refiere 59 destinos; análisis funcional del PR #54 usa 55 destinos y 62 llamadas; actual PR móvil tiene 5 interfaces Retrofit. | 59 superficies visuales es unidad de trazabilidad; funcionalidad real se determina desde código móvil actual + arquitectura funcional PR#54, distinguiendo la revisión/corte. |
+| Alcance Android | Auditoría visual refiere 59 destinos; PR #54 contiene 15 archivos Retrofit, 16 interfaces y 62 métodos HTTP. | 59 superficies visuales son unidad de trazabilidad, no llamadas; contratos se cotejan con `origin/feat/mvp-tres-roles` y su documentación funcional. |
 | Backend “no existe” | `VirGo-Database/docs/API-HANDOFF.md` fechado 2026-11-09 dice que no hay API; API-HANDOFF dentro de VirGo-API describe snapshot 4.4. | Documentos tienen distinto tiempo y propósito. Contrastar source actual; no sobreescribir Database handoff. |
 | Quotes | API handoff solo venue, aplicación acepta provider; comentario en `QuotesController` dice solo venue; DB acepta target venue/provider. | Mantener ambos destinos según modelo y tests, corregir comment y cerrar contrato line-items antes de considerar completo. |
 | Bookings | API handoff says pending booking no reservation and future confirmation; code supports cancellation/payments and reserve upon payment. | Documentar estados reales y reconocer que pago actual no es gateway ni transacción; no asumir confirmación segura hasta spec. |
@@ -141,6 +140,6 @@ Pruebas integración: `AuthTests`, `VerticalSliceTests`, `BookingWithQuoteTests`
 
 Se dejan documentados en `PLAN_SDD_BACKEND_VIRGO.md` los endpoints existentes (92), operaciones a modificar y operaciones nuevas. Especificaciones nuevas se añaden a IDs libres `106+`, sin duplicar 003–097. Los cambios a contratos existentes se registran en secciones “cambio requerido” de sus specs existentes, conservando sus cuatro archivos. Las decisiones externas —pasarela, política de cancelación/reembolso, aprobación/verificación, reprogramación y capacidades IA/medios— no bloquean módulos independientes.
 
-Clasificación primaria de rutas del plan: 35 suficientes para el caso base, 48 con modificaciones requeridas, 0 endpoints nuevos obligatorios y 9 operaciones existentes con decisión pendiente. Los 9 endpoints se enlistan en plan; cada decisión bloquea solo la regla asociada, no los demás criterios de ese spec. Verificación de email queda como capacidad nueva condicional, pues la ruta no está implementada y su obligatoriedad no fue decidida. Se prepararon 5 specs nuevos (106–110; el de paginación se retiró por duplicar `103`); se actualizaron 5 specs existentes (008, 009, 062, 069 y 070). No se cuentan los specs preexistentes como “generados” en esta ejecución.
+Clasificación del snapshot local: 35 operaciones suficientes para su caso base, 48 con modificaciones y 9 con decisión pendiente; no es un conteo de `main`. Contra `origin/main` (`9d92fd8`) hay 69 rutas de controller y 3 transversales; las rutas locales ausentes en main se identifican como “portar/revalidar” en el inventario, no como nuevas. Esta auditoría no propone nuevas rutas obligatorias. La verificación de email ya existe en main. Se prepararon los specs 106–110 (paginación usa 103) y se actualizaron 008, 009, 062, 069 y 070.
 
 **No se genera `openapi.yaml`**: OpenAPI nativo ya publica documento; aún existen decisiones que alteran esquemas, el archivo YAML podría contradecir el runtime y una propuesta no se debe anunciar como endpoint desplegado.

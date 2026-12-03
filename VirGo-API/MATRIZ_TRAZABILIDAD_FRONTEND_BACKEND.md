@@ -1,22 +1,13 @@
 # Matriz de trazabilidad Android → VirGo API
 
-> **Nota de revisión (Karasu, 2026-12-02) — leer antes de usar este documento.**
+> **Correcciones de revisión (Rafa, 2026-12-03).**
 >
-> 1. **Renumeración:** los specs nuevos se movieron de 100–104 a **106–110**, porque 100–105 ya existían
->    (100 notices, 101 amenities, 102 compresión, 103 paginación y 104 moderación en `main`; 105 push en el PR #66).
->    Equivalencias: 100→106 idempotencia de reservas, 101→107 ledger de pagos, 102→108 presupuesto del evento,
->    103→109 partidas de cotización, 104→110 elegibilidad de reseñas.
-> 2. **Retirado:** `105-list-pagination-contract`, porque duplica `103-paginacion-listados`, ya implementado en `main`.
->    Lo que falte de paginación se propone como cambio a `103`.
-> 3. **Base pendiente de corregir (Rafa):** el corte fue el árbol local con controladores sin commit (16) y en parte la
->    app de `main`. En **`origin/main` hay 7 controladores**, y la app vigente es **`origin/feat/mvp-tres-roles`**
->    (15 interfaces Retrofit, 62 llamadas). Las cifras «92 existentes / 0 nuevos» deben reclasificarse en:
->    *existe en main* · *implementado sin fusionar (#37 / árbol local) → portar* · *nuevo*.
-> 4. **Referencias ambiguas sin cambiar:** en la matriz y la propuesta, algunos números 100–105 no coinciden con el
->    spec que nombran (p. ej. «spec nuevo 100 para definir event contract»). Rafa debe corregirlos con la tabla del punto 1.
-> 5. **Faltan** los cambios anunciados a los specs existentes 008, 009, 062, 069 y 070 (no venían en la entrega).
+> 1. Se comparó el inventario con `origin/main` (`9d92fd8`): el árbol actual contiene 13 controladores y 69 rutas con atributo HTTP (más health/readiness/OpenAPI). Las cifras históricas de 16 controladores/92 operaciones describen el checkout auditado, no el estado actual de `main`; no se presentan como APIs existentes en `main`.
+> 2. La app de referencia es `origin/feat/mvp-tres-roles` de `VirGO_Movil` (PR #54): 15 archivos de API Retrofit, 16 declaraciones de interfaz y 62 métodos HTTP declarados. La interfaz visual no se cuenta como llamada API.
+> 3. Specs nuevos 106–110: 100–104 están en `main`; 105 está reservado por PR #66 (push, aún no en `main` al corte). Se retiró la propuesta de paginación 105 por duplicar 103.
+> 4. Referencias 100–105 corregidas para apuntar al módulo funcional real; 008, 009, 062, 069 y 070 incluyen ahora los cambios de contrato requeridos.
 
-Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuentan visual destinations, no endpoints. **Suficiente** se refiere a la operación existente para el caso base; **Modificar** indica que existe ruta, pero contrato, reglas, tests o cobertura no bastan para flujo real; **Nueva** significa que falta una operación necesaria y respaldada; **Decisión** identifica comportamiento que no se infiere de evidencia. No se califican pantallas demo como llamadas backend.
+Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuentan destinos visuales, no endpoints. En el estado de ruta, **MAIN** = verificada en `origin/main`; **PORTAR** = presente en el snapshot local auditado pero ausente de `main`; **CAMBIO** = ruta en `main` con contrato/reglas incompletos; **NUEVA** = operación necesaria sin ruta ni implementación local; **DECISIÓN** = comportamiento no inferible. No se califican pantallas demo como llamadas backend.
 
 | # | Superficie Android | Operación backend y estado | Datos/colecciones | Resultado y SDD |
 |---:|---|---|---|---|
@@ -28,44 +19,44 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 | 6 | Favoritos | GET/POST/DELETE suficientes en forma base; contrato idempotente/target validation modificar | favorites, venues/providers | 081–083; requerido interacción real |
 | 7 | Detalle salón | GET `/venues/{id}` suficiente como lectura pública | venues | 024; campos media/galería depend 904 |
 | 8 | IA Studio | No hay capacidad de generación de diseño | events, assistantMessages | Decisión de producto/modelo de salida/costo; 906 no define IA Studio |
-| 9 | Mi evento | GET/POST/PATCH `/events` modificar: DTO de detalle y ownership | events | 043–047; spec nuevo 100 para definir event contract consolidado |
+| 9 | Mi evento | MAIN: GET/POST/PATCH `/events`; PORTAR: CRUD `/events/{id}/collaborators`; DTO detalle/ownership por completar | events | 043–047; `108` para finance |
 | 10 | Lista proveedores | GET `/providers` modificar paginación/filtros contrato | providers | 034 |
 | 11 | Detalle proveedor | GET `/providers/{id}` suficiente base; media depend 904 | providers, gigs | 035 |
 | 12 | Comparar proveedores | Operación no necesaria: datos de catálogo bastan para comparar en cliente | providers | No endpoint redundante |
-| 13 | Solicitar cotización | POST `/quotes` modificar validar relación a evento/target | quotes, events, venues/providers | 008; 100 contrato evento prerequisito |
+| 13 | Solicitar cotización | MAIN: POST `/quotes`; validar destino/snapshot; el request móvil no manda `eventId` | quotes, events, venues/providers | 008; contrato de evento `043–047` |
 | 14 | Mis cotizaciones | GET `/quotes` modificar page/filter/ownership target | quotes | 060 |
 | 15 | Detalle cotización | GET `/quotes/{id}` suficiente con autorización por participante revisada | quotes | 061 |
-| 16 | Revisar reservación | POST `/bookings` modificar validación quote/precio/availability/idempotencia | bookings,counters,venueDates,quotes | 009; 101 pagos y confirmación manual sandbox |
-| 17 | Pago/anticipo | POST `/bookings/{id}/payments` incompleto para pago externo | bookings, venueDates, paymentCards | 101 listo para ledger manual; gateway queda decisión 102 |
+| 16 | Revisar reservación | MAIN: POST `/bookings`; contrato/idempotencia necesita endurecerse | bookings,counters,venueDates,quotes | 009 y `106`; el ledger está en `107` |
+| 17 | Pago/anticipo | PORTAR: GET/POST `/bookings/{id}/payments` no están en `main` ni en `BookingsApi` de #54 | bookings, venueDates, paymentCards | `107` cubre registro manual/sandbox; gateway requiere decisión antes de un spec propio |
 | 18 | Comprobante | GET `/bookings/{id}` suficiente como comprobante interno, no fiscal | bookings | 067; no acreditar pago externo |
 | 19 | Mis reservaciones | GET `/bookings` modifica paginación/filtros y autorización | bookings,venues | 066 |
-| 20 | Administrar reservación | POST cancel existe pero política no aprobada; reprogramar decisión | bookings,venueDates | 069 cambio; 102 decisión reprogramación/policy |
-| 21 | Presupuesto | Campos `events.budget/budgetPlan` existen, API patch incompleta | events | 103 extensión finance patch, validaciones decimales |
+| 20 | Administrar reservación | PORTAR: POST cancel no está en `main` ni en `BookingsApi` de #54; reprogramación es decisión | bookings,venueDates | `069`; no fijar política de reembolso hasta aprobación |
+| 21 | Presupuesto | CAMBIO en PATCH `/events/{id}` (MAIN): campos financieros nuevos del contrato móvil | events | `108`; `budgetPlan` hasta 12 categorías, montos MXN ≥0 |
 | 22 | Presupuesto IA | No existe servicio; depende decisión de IA y gasto | events, Bedrock | Decisión; sin endpoint hasta aprobación 906/modelo |
-| 23 | Pagos/saldo evento | No existe ledger de pagos de evento distinto de booking | events | Decisión de alcance/entidad; no confundir pagos registrados de reserva |
+| 23 | Pagos/saldo evento | CAMBIO en PATCH `/events/{id}` (MAIN): la app registra pagos externos en `events.externalPayments` | events | `108`; no confundir con ledger de reservación (`107`) ni cobro por pasarela |
 | 24 | Invitados | CRUD existente, modificar ownership/campos contrato | eventGuests,events | 048–051 |
 | 25 | Pendientes/tareas | CRUD existente | eventTasks,events | 052–055; revisar autorización colaborador |
 | 26 | Línea de tiempo | Puede derivarse de evento, tareas, quotes y bookings; no requiere persistencia propia | events,eventTasks,quotes,bookings | Definir composición y estados en UI, sin endpoint nuevo inicialmente |
 | 27 | Recordatorios | `events.reminders` existe en esquema, no endpoint gestionado | events, SQS/scheduler opcional | Decisión de entrega/horario/timezone; endpoint nuevo condicionado |
-| 28 | Compartir evento | Colaboradores existen, faltan mecanismo de invitación/aceptación | events,users | 104 decisión de invitación, canal y onboarding |
+| 28 | Compartir evento | Colaboradores existen, faltan mecanismo de invitación/aceptación | events,users | `057–059`; invitación/aceptación sigue siendo decisión de producto |
 | 29 | Invitación digital | Event invitation admite template/message, falta render/export/distribución | events | Decisión de formato/canal; no inventar servicio |
 | 30 | Recomendados | No hay contrato ni algoritmo aprobado | venues/providers | Decisión de producto, datos y ranking |
-| 31 | Opiniones de salón | GET `/venues/{id}/reviews` existe | reviews | 072; test integración por añadir dentro del spec existente |
-| 32 | Escribir reseña | POST `/reviews` existe; elegibilidad y relación booking incompletas | reviews,bookings | 074 modificar; regla de una reseña/booking |
-| 33 | Asistente IA | POST/GET/DELETE existentes; Bedrock puede estar apagado | assistantMessages | 093–095, decisión budget/provider 906 |
+| 31 | Opiniones de salón | PORTAR: GET `/venues/{id}/reviews` ausente en `main` (el GET de provider sí existe) | reviews | 072; test integración por añadir dentro del spec existente |
+| 32 | Escribir reseña | PORTAR: POST `/reviews`; elegibilidad y relación booking incompletas | reviews,bookings | 074 modificar; regla de una reseña/booking |
+| 33 | Asistente IA | MAIN: POST `/assistant/messages`; PORTAR: GET/DELETE del snapshot local; Bedrock puede estar apagado | assistantMessages | 093–095, decisión budget/provider 906 |
 | 34 | Inicio propietario | GET venues mine + quotes/stats no dashboard atómico | venues,quotes,monthlyStats | Agregación cliente con listados; decisión dashboard si rendimiento exige |
 | 35 | Mis salones | GET `/venues/mine` existe | venues | 025; paging y estados |
 | 36 | Registrar/editar salón | POST/PATCH `/venues` existen, media/upload y publish stages parciales | venues | 026–029; 904 medios; validar DTO/schema |
 | 37 | Calendario/bloqueos | availability, POST/DELETE blocks existentes | venueDates,bookings | 031–033; concurrencia/validation/ownership |
-| 38 | Precios/paquetes venue | PATCH venue existe, cálculo pricing no alineado (weekend/season) | venues | 027 + 105 pricing; reglas de cálculo requieren definición si dynamic |
+| 38 | Precios/paquetes venue | PATCH venue existe, cálculo pricing no alineado (weekend/season) | venues | `027`; reglas de cálculo requieren definición si dynamic; 105 es push, no pricing |
 | 39 | Montajes/planos | setups en venue, archivos dependen media | venues | 027,904 |
 | 40 | Solicitudes propietario | GET quotes filtra target; autorización/filters/pagination mejorar | quotes,venues | 060–061 |
 | 41 | Detalle/responder solicitud | GET + POST response existen, response items ausentes | quotes | 062 modificar con line items pendientes de impuestos/validUntil |
 | 42 | Pagos recibidos owner | Booking read visible para venue owner; list/summary incompleto | bookings,monthlyStats | 066/080; acceso sin exponer datos privados |
-| 43 | Estadísticas propietario | GET venue stats/overview existe, fuente y tests insuficientes | monthlyStats,bookings,quotes | 078/080 modificar; métrica source/period resolvibles; visitas pendiente |
-| 44 | Reseñas propietario | GET + POST reply existen | reviews,venues | 072/075; ownership y test |
+| 43 | Estadísticas propietario | PORTAR: GET venue stats/overview no están en `main`; fuente y tests insuficientes | monthlyStats,bookings,quotes | 078/080 modificar; métrica source/period resolvibles; visitas pendiente |
+| 44 | Reseñas propietario | PORTAR: GET + POST reply no están en `main` | reviews,venues | 072/075; ownership y test |
 | 45 | Proveedores aliados | Schema `venues.allies`, no CRUD | venues,providers | Decisión producto sobre asociación; no operación inventada |
-| 46 | Inicio proveedor | GET profile/quotes/gigs/stats, falta dashboard agregado | providers,quotes,gigs,monthlyStats | 036/060/079; no endpoint por pantalla |
+| 46 | Inicio proveedor | MAIN: profile/quotes/gigs; PORTAR: stats; falta dashboard agregado | providers,quotes,gigs,monthlyStats | 036/060/079; no endpoint por pantalla |
 | 47 | Perfil servicio proveedor | GET/POST/PATCH me existen | providers | 036–038 modificar paging/media validation |
 | 48 | Galería proveedor | Campos gallery/coverUrl existen, carga medios no | providers | 904; operación de URL presigned condicionada al spec infra |
 | 49 | Zonas de cobertura | PATCH provider profile existe | providers | 038; catálogo zonas decision (DB libre) |
@@ -73,7 +64,7 @@ Corte local documentado en `AUDITORIA_BACKEND_VIRGO.md`. Las 59 superficies cuen
 | 51 | Detalle/crear cotización proveedor | POST response existe, line items no | quotes | 062 modificación; mismo contrato único |
 | 52 | Agenda proveedor | gigs CRUD describe agenda, model no overlap rules | gigs,providers | 039–042; reglas de solapamiento decisión |
 | 53 | Reseñas proveedor | GET `/providers/{id}/reviews` existe | reviews | 073, añadir tests |
-| 54 | Estadísticas proveedor | GET stats existe | monthlyStats | 079, origen “visits” pendiente |
+| 54 | Estadísticas proveedor | PORTAR: GET stats no está en `main` | monthlyStats | 079, origen “visits” pendiente |
 | 55 | Perfil compartido | GET/PATCH users/me existe | users | 006/015; proteger campos y datos públicos |
 | 56 | Mensajes bandeja | GET conversations existe | conversations | 084; pagination unread semantics |
 | 57 | Conversación | GET/POST messages, mark-read existen | conversations/messages | 085–089; participantes y concurrencia |

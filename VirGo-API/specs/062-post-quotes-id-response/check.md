@@ -19,6 +19,7 @@
 | CA-02 | Prueba | ⏳ |
 | CA-03 | Prueba | ⏳ |
 | CA-04 | Prueba | ⏳ |
+| CA-05 | Verificación contra `QuoteAnswerRequestDto` de PR #54 | ✅ Cotejado |
 
 ## 3. Pruebas
 
@@ -30,6 +31,7 @@
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
 | Validación de longitudes | Límite, límite + 1 y 1500 caracteres | ⏳ |
+| Compatibilidad de partidas de 109 con DTO móvil | P-01 respondida y contrato aprobado por API + Móvil | ⛔ P-01 abierta |
 
 ## 4. PR y despliegue
 

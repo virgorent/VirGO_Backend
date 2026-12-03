@@ -16,14 +16,15 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/quotes/:id/response` | Sí | 200 | 400, 401, 404, 429, 500 |
+| `POST` | `/api/v1/quotes/:id/response` | Sí | 200 | 400, 401, 404, 409 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.8. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Contrato vigente de PR #54 (`QuotesApi`/`QuoteAnswerRequestDto`): `{ "total": number, "deposit": number?, "message": string? }`. El esquema de datos y el spec 109 requieren partidas (`items`, subtotales e impuestos); es un cambio incompatible y queda bloqueado hasta acordar migración/coexistencia con Móvil. No aceptar el total del cliente como autoridad: definir su cálculo en la revisión de 109. Los errores siguen el Art. IV.3 (Problem Details).
 
 ## 2. Reglas
 
 - Solo el destino responde y solo el cliente acepta o rechaza.
 - Un estado incompatible responde 409.
+- No desplegar el contrato de partidas del spec 109 hasta resolver P-01 y coordinar el DTO móvil.
 
 ## 3. Datos
 

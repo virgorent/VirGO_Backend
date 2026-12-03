@@ -1,29 +1,19 @@
 # Plan SDD backend VirGo: ejecucion integral
 
-> **Nota de revisión (Karasu, 2026-12-02) — leer antes de usar este documento.**
+> **Correcciones de revisión (Rafa, 2026-12-03).**
 >
-> 1. **Renumeración:** los specs nuevos se movieron de 100–104 a **106–110**, porque 100–105 ya existían
->    (100 notices, 101 amenities, 102 compresión, 103 paginación y 104 moderación en `main`; 105 push en el PR #66).
->    Equivalencias: 100→106 idempotencia de reservas, 101→107 ledger de pagos, 102→108 presupuesto del evento,
->    103→109 partidas de cotización, 104→110 elegibilidad de reseñas.
-> 2. **Retirado:** `105-list-pagination-contract`, porque duplica `103-paginacion-listados`, ya implementado en `main`.
->    Lo que falte de paginación se propone como cambio a `103`.
-> 3. **Base pendiente de corregir (Rafa):** el corte fue el árbol local con controladores sin commit (16) y en parte la
->    app de `main`. En **`origin/main` hay 7 controladores**, y la app vigente es **`origin/feat/mvp-tres-roles`**
->    (15 interfaces Retrofit, 62 llamadas). Las cifras «92 existentes / 0 nuevos» deben reclasificarse en:
->    *existe en main* · *implementado sin fusionar (#37 / árbol local) → portar* · *nuevo*.
-> 4. **Referencias ambiguas sin cambiar:** en la matriz y la propuesta, algunos números 100–105 no coinciden con el
->    spec que nombran (p. ej. «spec nuevo 100 para definir event contract»). Rafa debe corregirlos con la tabla del punto 1.
-> 5. **Faltan** los cambios anunciados a los specs existentes 008, 009, 062, 069 y 070 (no venían en la entrega).
+> 1. Contraste actualizado contra `origin/main` (`9d92fd8`): 13 controladores, 69 acciones HTTP y 3 rutas transversales. El inventario de 92 rutas es un snapshot local; se distingue entre existente, código local por portar y nuevo/condicionado.
+> 2. Fuente móvil cotejada: `origin/feat/mvp-tres-roles` (PR #54), 15 archivos Retrofit, 16 interfaces y 62 métodos HTTP.
+> 3. Specs nuevos 106–110; 105 está reservado por PR #66 para push y la paginación pertenece a 103. Referencias cruzadas y cambios a 008, 009, 062, 069 y 070 corregidos.
 
-Fecha 2026-12-02. Este plan acompaña `AUDITORIA_BACKEND_VIRGO.md`, `MATRIZ_TRAZABILIDAD_FRONTEND_BACKEND.md` y `PROPUESTA_CONTRATOS_API_VIRGO.md`. Estado observado es local. La constitución exige cuatro archivos por módulo (`spec.md`, `plan.md`, `task.md`, `check.md`), SDD atómico y gates 000/900/901/contrato datos antes de ejecutar tareas funcionales. La solicitud pide preparar specs, no implementarlos.
+Fecha 2026-12-03. Este plan acompaña `AUDITORIA_BACKEND_VIRGO.md`, `MATRIZ_TRAZABILIDAD_FRONTEND_BACKEND.md` y `PROPUESTA_CONTRATOS_API_VIRGO.md`. Estado observado es local. La constitución exige cuatro archivos por módulo (`spec.md`, `plan.md`, `task.md`, `check.md`), SDD atómico y gates 000/900/901/contrato datos antes de ejecutar tareas funcionales. La solicitud pide preparar specs, no implementarlos.
 
 ## 1. Recuento y clasificación del inventario
 
-- **92 endpoints existentes**: 89 acciones de los 16 controllers, más `/health`, readiness y OpenAPI; diagnósticos ya están dentro de controllers. Ninguno se considera deployed por estar en árbol.
-- Clasificación primaria de las 92 rutas: **35 existentes suficientes** para su necesidad backend base; **48 existentes pero incompletas**; **0 nuevas obligatorias** evidenciadas; **9 existentes pendientes de decisión**. Los números suman 92. “Suficiente” no afirma deploy ni cubre capacidades externas; las 9 pendientes se separan para no ocultar reglas abiertas.
-- **9 endpoints existentes pendientes:** `POST /quotes/{id}/response` (fiscalidad), `/quotes/{id}/expire` (scheduler/policy de expiración), `POST /bookings/{id}/cancel` (refund policy), `POST /bookings/{id}/payments` (pasarela/conciliación), `POST /reviews` (booking elegible), `POST /assistant/messages` (provider/gasto), `GET /venues/{id}/stats`, `GET /providers/{id}/stats`, `GET /stats/overview` (fuente/definición de visits). Cada uno puede implementar su parte no bloqueada; la decisión solo bloquea la regla señalada.
-- Verificación de email no existe como ruta de controller en el checkout; `014` es spec previo. Solo se convierte en nueva operación requerida si el equipo decide que la verificación es obligatoria o necesaria para UX. Por ahora no se cuenta como endpoint nuevo acordado.
+- **92 rutas** es el snapshot local auditado (89 acciones de 16 controllers + health/readiness/OpenAPI), no el conteo actual de main. `origin/main` `9d92fd8` tiene 69 acciones de controller y 3 rutas transversales (72); el inventario local ausente de main se etiqueta “portar/revalidar”, no “nuevo”. Ninguna ruta se considera desplegada por aparecer en el árbol.
+- En el snapshot local: **35 suficientes**, **48 incompletas** y **9 pendientes de decisión**; no son conteos de `main`. La clasificación por source/port/new queda en `AUDITORIA_BACKEND_VIRGO.md`; no hay rutas nuevas obligatorias evidenciadas.
+- **9 operaciones del snapshot local pendientes de decisión:** `POST /quotes/{id}/response` (fiscalidad), `/quotes/{id}/expire` (scheduler/policy de expiración), `POST /bookings/{id}/cancel` (refund policy), `POST /bookings/{id}/payments` (pasarela/conciliación), `POST /reviews` (booking elegible), `POST /assistant/messages` (provider/gasto), `GET /venues/{id}/stats`, `GET /providers/{id}/stats`, `GET /stats/overview` (fuente/definición de visits). Parte de estas no está en `main` y debe portarse/revalidarse; cada decisión bloquea solo su regla.
+- Verificación de email ya está en `origin/main`; `014` es el spec previo. La obligatoriedad y la coordinación UX siguen siendo decisión de producto, no una nueva ruta pendiente de implementar.
 - **Rutas nuevas:** cero para completar flujo base respaldado por specs/modelo. Candidatas condicionadas, no contadas como necesidad acordada: upload signed URLs, reschedule, invitations, reminder delivery, recommendations, AI Studio.
 - **Existentes suficientes en el caso base:** catálogo público y detalle, CRUD de favoritos, lecturas básicas, CRUD de planificación, conversación/notices y provider catalog/profile. La cobertura completa aún depende de reglas y pruebas de propiedad.
 - **Existentes con trabajo:** Auth/Users (recovery/session/privacy), venues (paginación/media/availability), providers (media/filters/agenda), Events (ownership/collaborators/finance), quotes (response line items/ownership/integridad), bookings (atomicidad/idempotencia/pago/cancel), reviews (eligibilidad), stats (periodos/fuente), lists (paginación), assistant/contact (availability/abuse).
@@ -43,9 +33,9 @@ Conservar carpetas 003–097 para operaciones ya identificadas; revisar y actual
 | 003,005,006,011–018 | Corregir contrato auth/user/recovery contra actual DTO/DB; incluir email en reset, revocación y política de verificación como decisión | 903 correo; 900/901/000 |
 | 007,024–033 | Uniformar paging, DTO catalog/detail y disponibilidad/bloques; schema generado y propiedad | 010 contrato datos; 000/900/901 |
 | 034–042 | Alinear filtros/provider DTO, visibilidad, galería y agenda con `providers/gigs` | 904 solo para media |
-| 043–059 | Reglas de ownership, collaborator permission, model event schema, event fields; PATCH partial semantics | 010; 000/900/901 |
-| 008,060–065 | Quote provider/venue y response de líneas; existencia/propiedad de event; transiciones y expiration por job | 010, 905 solo expiration programada |
-| 009,066–071 | Contrato idempotency 100; booking atomicity, estado pending; distinguir payment ledger de gateway; cancel refund bloqueada solo por política | 010; Gateway condicionado |
+| 043–059 | Reglas de ownership, collaborator permission, schema del evento y PATCH parcial; `108` agrega `budgetPlan` y `externalPayments` según DTO móvil | 010; 000/900/901 |
+| 008,060–065 | `POST /quotes` de PR #54 no envía `eventId`; validar destino; response de partidas requiere migración móvil coordinada | 010, 905 solo expiration programada |
+| 009,066–071 | Request móvil omite `eventId`/`deposit` y usa `Idempotency-Key`; booking pending; separar ledger `107` de gateway; cancelación bloqueada por política | 010; Gateway condicionado |
 | 072–077 | Eligibility review/bookings, ownership reply, rating consistency, test coverage; mantener edit/delete solo si política aprobada | decisión política edición si aplica |
 | 078–080 | Period filters, fuente/definición de métricas y scope; visits no source | Scheduler 905 opcional |
 | 084–092 | Participantes, paginación, unread state y notices in-app; push no incluido | 099 opcional |
@@ -56,13 +46,13 @@ Actualización: agregar sección “situación verificada / contrato de checkout
 
 ## 3. Specs funcionales nuevos preparados
 
-Cada módulo debe ser autocontenido, con contrato API, aceptación, seguridad, persistencia, unit/integration/security/contract tests, plan constitucional y check. Nuevos IDs 106–110 (100–105 ya estaban ocupados en `main` y en el PR #66) no colisionan con 000–105 y mantienen 3 dígitos.
+Cada módulo debe ser autocontenido, con contrato API, aceptación, seguridad, persistencia, unit/integration/security/contract tests, plan constitucional y check. Nuevos IDs 106–110: 100–104 existen en `main` y 105 está reservado por PR #66 para push; no colisionan con los módulos 000–105.
 
 | ID / carpeta | Capacidad | Operación | Tipo/prioridad | Estado |
 |---|---|---|---|---|
-| 106-booking-idempotency-and-consistency | Hacer seguro POST booking existente | POST `/bookings` | Modificación P0 | Listo para ejecución tras 000/900/901/010 |
+| 106-booking-idempotency-and-consistency | Hacer seguro POST booking existente | POST `/bookings` | Modificación P0 | Request móvil: `venueId`, `date`, `hours`, `quoteId?`; sin `eventId`/`deposit`; tras 000/900/901/010 |
 | 107-booking-payment-ledger | Registrar pago manual sandbox de forma consistente | POST `/bookings/{id}/payments` | Modificación P0; no gateway | Listo bajo condición explícita: no cobrar/afirmar pago externo |
-| 108-event-budget-update | Actualizar presupuesto/budgetPlan existentes | PATCH `/events/{id}` | Modificación P1 | Listo cuando el schema actual confirma propiedades; sin nueva colección |
+| 108-event-budget-update | Actualizar presupuesto y pagos externos del evento | PATCH `/events/{id}` | Modificación P1 | DTO PR #54; confirmar schema y semántica PATCH; sin nueva colección |
 | 109-quote-response-items | Quote response line items alineados con schema | POST `/quotes/{id}/response` | Modificación P0 | Parcial: impuestos, límite temporal y depósito requieren decisiones puntuales; implementación base solo persiste schema válido con tax calculado acordado |
 | 110-review-eligibility | Validar review y evitar abuso de booking | POST `/reviews` | Modificación P1 | Listo para especificar reglas probadas; no cambiar índices |
 
@@ -100,7 +90,7 @@ Cada una puede resolverse sin detener 106–110 ni auth/catálogos independiente
 7. `107` registro ledger, luego 070/071. Pago real solo después de decisión gateway, no bloquea booking pending ni mocks de UI claramente sandbox.
 8. `072–077`, incluyendo 110 review eligibility; `078–080` estadísticas con medida/policy definida.
 9. `081–092` interacción/chat/notices; independientes después de auth. `096` contact; 093–095 solo cuando feature flag/provider/presupuesto de 906 aprobado.
-10. Paginación: ya implementada en `103-paginacion-listados` (en `main`); extenderla a otros listados como cambio a ese spec.
+10. Paginación: definida en `103-paginacion-listados`; extenderla a otros listados como cambio a ese spec, sin reintroducir un 105 duplicado.
 
 Las fases 5–9 permiten paralelo por entidad después de gates; evitar que decisión sobre IA/pagos/media pause catálogo o planificación.
 

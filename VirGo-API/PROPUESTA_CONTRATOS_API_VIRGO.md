@@ -1,24 +1,15 @@
 # Contratos API VirGo: estado actual y diseño de cierre
 
-> **Nota de revisión (Karasu, 2026-12-02) — leer antes de usar este documento.**
+> **Correcciones de revisión (Rafa, 2026-12-03).**
 >
-> 1. **Renumeración:** los specs nuevos se movieron de 100–104 a **106–110**, porque 100–105 ya existían
->    (100 notices, 101 amenities, 102 compresión, 103 paginación y 104 moderación en `main`; 105 push en el PR #66).
->    Equivalencias: 100→106 idempotencia de reservas, 101→107 ledger de pagos, 102→108 presupuesto del evento,
->    103→109 partidas de cotización, 104→110 elegibilidad de reseñas.
-> 2. **Retirado:** `105-list-pagination-contract`, porque duplica `103-paginacion-listados`, ya implementado en `main`.
->    Lo que falte de paginación se propone como cambio a `103`.
-> 3. **Base pendiente de corregir (Rafa):** el corte fue el árbol local con controladores sin commit (16) y en parte la
->    app de `main`. En **`origin/main` hay 7 controladores**, y la app vigente es **`origin/feat/mvp-tres-roles`**
->    (15 interfaces Retrofit, 62 llamadas). Las cifras «92 existentes / 0 nuevos» deben reclasificarse en:
->    *existe en main* · *implementado sin fusionar (#37 / árbol local) → portar* · *nuevo*.
-> 4. **Referencias ambiguas sin cambiar:** en la matriz y la propuesta, algunos números 100–105 no coinciden con el
->    spec que nombran (p. ej. «spec nuevo 100 para definir event contract»). Rafa debe corregirlos con la tabla del punto 1.
-> 5. **Faltan** los cambios anunciados a los specs existentes 008, 009, 062, 069 y 070 (no venían en la entrega).
+> 1. Se contrastó con `origin/main` (`9d92fd8`): 13 controladores y 69 rutas con atributo HTTP (más health/readiness/OpenAPI). El conteo histórico de 92 operaciones corresponde al checkout local auditado y no se anuncia como estado de `main`; las rutas se clasifican por grupo en `AUDITORIA_BACKEND_VIRGO.md`.
+> 2. App de referencia: `origin/feat/mvp-tres-roles` (PR #54), con 15 archivos de API Retrofit, 16 declaraciones de interfaz y 62 métodos HTTP. Se toma su contrato pendiente como fuente para datos de presupuesto/pagos y se distingue UI de llamadas reales.
+> 3. IDs funcionales nuevos: `106` idempotencia, `107` ledger sandbox, `108` presupuesto, `109` partidas de cotización, `110` elegibilidad de reseñas. 105 está reservado por PR #66 para push; la propuesta 105 de paginación se retiró por duplicar `103`.
+> 4. Se corrigieron referencias cruzadas y se añadieron los cambios de contrato a 008, 009, 062, 069 y 070.
 
-**Convención:** `EXISTENTE` = ruta declarada en código local, no afirma deploy; `CAMBIO` = mantener ruta y ajustar contrato/reglas; `CONDICIONAL` = no crear antes de resolución de decisión. Formato JSON `camelCase`, UTF-8, errores `application/problem+json` con `traceId`, fechas calendario `yyyy-MM-dd`, instantes UTC ISO-8601, dinero JSON decimal MXN. Confirmar y respetar propiedades efectivas del catálogo al serializar Decimal128. Autenticación JWT bearer salvo indicación.
+**Convención de inventario:** `MAIN` = ruta verificada en `origin/main`; `PORTAR` = ruta hallada solo en el snapshot local auditado, requiere integrar y revalidar; `CAMBIO` = mantener ruta y ajustar contrato/reglas; `NUEVA` = necesidad sin ruta ni implementación local; `CONDICIONAL` = no crear hasta resolver decisión. La sección 1 conserva el inventario histórico local de 92 operaciones; no afirma despliegue. JSON `camelCase`, UTF-8, errores `application/problem+json` con `traceId`, fechas calendario `yyyy-MM-dd`, instantes UTC ISO-8601 y dinero JSON decimal MXN. Respetar el schema al serializar Decimal128. JWT bearer salvo indicación.
 
-## 1. Registro de APIs existente (92 rutas: 89 acciones de controllers y 3 endpoints transversales)
+## 1. Registro de APIs del snapshot auditado (92 rutas; estado actual de main: 72)
 
 | Grupo | Rutas existentes y propósito | Request/response en código o límite | Seguridad y resultado |
 |---|---|---|---|
@@ -27,8 +18,8 @@
 | Venues | GET `/venues` (`zone`,`category`); `/mine`; `/{id}`; `/{id}/availability` (`from`,`to`); POST `/venues`, `/{id}/publish`, `/{id}/blocks`; PATCH `/{id}`; DELETE `/{id}/blocks/{blockId}` | Create/PatchVenueRequest; date block date/reason/note; output inline / venue / availability | catálogo/detail/availability A; mine owner; create/edit/publish owner; block JWT+owner; 200/201/204/400/404/409 |
 | Providers | GET `/providers` (filters), `/{id}`, `/me`, `/me/gigs`; POST `/providers`, `/me/gigs`; PATCH `/me`, `/me/gigs/{id}`; DELETE `/me/gigs/{id}` | Provider/Gig DTO; respuesta ProviderResponse/GigResponse | público catálogo; provider-own endpoints role provider; 200/201/204 |
 | Events | GET/POST `/events`; GET/PATCH/DELETE `/{id}`; GET/POST `/{id}/guests`, PATCH/DELETE guest; GET/POST `/{id}/tasks`, PATCH/DELETE task; GET/POST `/{id}/collaborators`, PATCH/DELETE collaborator | contracts en `VirGo.Application.Events`; event has name/type/date/guests/budget/hours + optional venue/design/etc | controller client-only; collaborator permissions not consistently evidenced; 200/201/204/400/404 |
-| Quotes | POST `/quotes`; GET `/quotes`, `/{id}`; POST `/{id}/response`, `/accept`, `/reject`, `/expire` | CreateQuoteRequest → QuoteView; existing response request total/deposit/message, but DB response is line-items contract | client create/accept/reject, owner/provider response, admin expire; 201/200/400/404/409 |
-| Bookings | POST `/bookings`; GET `/bookings`, `/{id}`, `/by-folio/{folio}`, `/{id}/payments`; POST `/{id}/cancel`, `/{id}/payments` | CreateBookingRequest quoteId/eventId/venueId/date/hours/deposit; payment request paymentId/concept/amount/method/reference/status/paidAt; response BookingResponse | create client + Idempotency-Key; list/detail JWT visibility participant/owner; pay client; 201/200/204/400/404/409 |
+| Quotes | POST `/quotes`; GET `/quotes`, `/{id}`; POST `/{id}/response`, `/accept`, `/reject`, `/expire` | PR #54 `CreateQuoteRequestDto`: target/eventType/eventDate/guests/message? (sin eventId/clientName/target.name); response request total/deposit/message, DB response es line-items | client create/accept/reject, owner/provider response, admin expire; 201/200/400/404/409 |
+| Bookings | POST `/bookings`; GET `/bookings`, `/{id}`, `/by-folio/{folio}`, `/{id}/payments`; POST `/{id}/cancel`, `/{id}/payments` | PR #54 `CreateBookingRequestDto`: venueId/date/hours/quoteId?; `Idempotency-Key`; no eventId/deposit. Booking payments no están en `BookingsApi` | create client; reads JWT visibility participant/owner; pago externo de evento por `PATCH /events/{id}` es distinto; 201/200/204/400/404/409 |
 | Reputation/stats | GET `/venues/{id}/reviews`, `/providers/{id}/reviews`; POST `/reviews`, `/{id}/reply`; PATCH/DELETE `/reviews/{id}`; GET `/venues/{id}/stats`, `/providers/{id}/stats`, `/stats/overview` | ReviewRequest/Response and inline stats; paging shape not uniform | reads public; write bearer + author/target ownership; stats JWT+resource owner; 200/201/204/400/403/404/409 |
 | Interactions | GET/POST `/favorites`; DELETE `/favorites/{targetType}/{targetId}`; GET/POST `/conversations`; GET `/conversations/{id}` and `/messages`; POST message; PATCH `/conversations/{id}/read` | Favorite, Conversation, Message DTOs in InteractionDtos | JWT; records owner or participants; 200/201/204/400/403/404 |
 | Notices/cards/assistant | notices GET, PATCH id/read, POST read-all; cards GET/POST/PATCH/DELETE/default; assistant GET/POST/DELETE messages | Notice, PaymentCard, Assistant DTOs | JWT; own-user scope; card token only; assistant may return 503 when inactive |
@@ -38,7 +29,7 @@
 
 ### 2.1 Quote response (`POST /api/v1/quotes/{id}/response`)
 
-El contrato del almacenamiento exige line items. Propuesta de request, manteniendo no autoritativo cualquier total enviado por cliente:
+El contrato del almacenamiento exige line items. El PR #54 todavía envía `total`, `deposit?` y `message?`; por tanto, el siguiente request es una propuesta incompatible que solo puede desplegarse tras resolver P-01 de `specs/062-post-quotes-id-response` y coordinar el DTO móvil. No tratarlo como contrato ya integrado. El total enviado por cliente no es autoritativo:
 
 ```json
 {"items":[{"concept":"Banquete","qty":150,"unitPrice":850.00}],"note":"Incluye servicio","taxRate":0.16,"deposit":12000.00,"validUntil":"2027-04-15T23:59:59Z"}
@@ -56,10 +47,10 @@ Idempotency-Key: <1..100 caracteres>
 Content-Type: application/json
 ```
 ```json
-{"quoteId":"uuid","eventId":"uuid","venueId":"uuid","date":"2027-05-15","hours":8,"deposit":30000.00}
+{"venueId":"uuid","date":"2027-05-15","hours":8,"quoteId":"uuid"}
 ```
 
-`quoteId/eventId/deposit` opcionales; venueId/date requeridos; hours entero >= venue.price.minHours; deposit decimal 0..total; fecha no pasada. Servidor resuelve snapshot, total desde quote aceptable o precio venue, año UTC para folio, `pending_payment`; repetición exacta retorna mismo booking; misma clave con request distinto debe devolver 409 por fingerprint, no devolver silenciosamente la reserva original. UUID; única clave por cliente; máximo 100 alineado con schema. 201 primera creación, 200 replay, 400 validación, 401, 404 no visible, 409 disponibilidad/concurrencia/uso inconsistente de clave.
+Request móvil cotejado con PR #54: `venueId`, `date`, `hours`, `quoteId?`; `Idempotency-Key` obligatorio; no envía `eventId` ni `deposit`. El servidor calcula anticipo predeterminado de 30 %, resuelve snapshot/total y folio UTC, y crea `pending_payment`. 106 exige same-key/same-payload replay y 409 si el payload difiere. Clave hasta 100, alineada con schema. El POST de pagos no está declarado en `BookingsApi`; los pagos externos del evento usan `PATCH /events/{id}` `externalPayments`. 201 primera creación, 200 replay, 400 validación, 401, 404 no visible, 409 disponibilidad/concurrencia/uso inconsistente de clave.
 
 ### 2.3 Pagos/cancelación
 
@@ -71,13 +62,13 @@ Aplicar `page` (>=1) y `pageSize` (1..100; default 20) a listados de producto; d
 
 ### 2.5 Evento y planeación
 
-Request de evento se basa en `CreateEventRequest` y schema: `name,eventType,date,guests,budget,hours`, optional venue/design/budgetPlan/invitation/reminders/vendors/externalPayments/collaborators. No existe regla acordada para partial finance patch vs full object. PATCH debe distinguir `budget`, `budgetPlan` y otros campos con semántica merge; unknown fields no mutan. Antes de congelar response revisar el DTO actual y el `$jsonSchema` de `events`; no extender colección desde API. Invitados/tasks mantienen contratos existentes y filtro ownership.
+El PR #54 usa `EventFinanceRequestDto` con `budgetPlan: Map<String, Double>?` y `externalPayments: List<ExternalPaymentDto>?`; cada pago externo contiene `id`, `concept`, `amount`, `status` y `paidAt?`. PATCH manda solo los campos financieros presentes y GET devuelve ambos campos. `budgetPlan` permite hasta 12 categorías (key hasta 40 caracteres, amount ≥ 0); `externalPayments` es la lista completa, id UUID generado por la app, concept ≤ 150, amount > 0 y status `completed|pending|failed|refunded`. `108` define validación y PATCH parcial sin crear ruta ni colección. No confundir estos apuntes de gasto externo del evento con `POST /bookings/{id}/payments`, que es ledger de una reservación y no aparece en `BookingsApi` de #54. El contrato base de eventos también se verifica contra los DTO de PR #54; no extender el schema desde API.
 
 ## 3. Operaciones nuevas o condicionadas
 
 | Operación | Estado | Ruta prevista / decisión |
 |---|---|---|
-| Extender PATCH event para presupuesto/budgetPlan | CAMBIO de endpoint existente, spec `103` | Mantener `/api/v1/events/{id}` y usar fields documentados en events; requiere contrato JSON patch merge sin cambios DB |
+| Extender PATCH event para presupuesto/budgetPlan/externalPayments | CAMBIO de endpoint existente, spec `108` | Mantener `/api/v1/events/{id}` y validar DTO móvil PR #54 con PATCH parcial, sin cambios DB |
 | Reprogramar booking | Decisión; no ruta aprobada | Considerar `POST /bookings/{id}/reschedule`; política de quote, fees, conflictos, calendario y permisos no definida |
 | Cobro gateway | Condicional, no ruta congelada | Pasarela/webhooks/firma/idempotency y comercio no definidos; no hacer `POST payments` público para certificar cobro |
 | Signed upload de medios | Condicional a spec 904 | La infraestructura S3/CloudFront definida en spec, los límites/formats/EXIF aún requieren decisión; solo luego resolver endpoint exacto |
