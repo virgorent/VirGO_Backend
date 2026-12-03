@@ -204,6 +204,8 @@ public static class DependencyInjection
         services.AddSingleton<IAiUsageLimiter, DistributedAiUsageLimiter>();
         services.AddScoped<AiIdeasHandler>();
         services.AddScoped<AssistantHandler>();
+    }
+
     /// <summary>Chat entre cliente y salón o proveedor (specs 084–089).</summary>
     private static void AddConversations(IServiceCollection services, IConfiguration configuration)
     {
@@ -219,6 +221,9 @@ public static class DependencyInjection
             services.AddSingleton<IConversationRepository, InMemoryConversationRepository>();
             services.AddSingleton<IConversationTargetResolver>(serviceProvider => new ConversationTargetResolver(
                 serviceProvider.GetRequiredService<IVenueRepository>()));
+        }
+    }
+
     /// <summary>Proveedores, agenda y lectura de reseñas (specs 034–041).</summary>
     private static void AddProviders(IServiceCollection services, IConfiguration configuration)
     {
@@ -234,6 +239,8 @@ public static class DependencyInjection
             services.AddSingleton<IGigRepository, InMemoryGigRepository>();
             services.AddSingleton<IReviewReader, InMemoryReviewReader>();
         }
+    }
+
     /// <summary>Fotos en S3 (spec 904). Sin bucket: en memoria para desarrollo local; en producción con MongoDB, apagado (503).</summary>
     private static void AddMedia(IServiceCollection services, IConfiguration configuration)
     {
