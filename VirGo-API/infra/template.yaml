@@ -55,11 +55,24 @@ Resources:
         Variables:
           Jobs__QueueUrl: !Ref JobsQueue
           Media__BaseUrl: !Sub https://${MediaDistribution.DomainName}
+          Media__Bucket: !Ref MediaBucket
       Policies:
         - SSMParameterReadPolicy:
             ParameterName: virgo/prod/*
         - SQSSendMessagePolicy:
             QueueName: !GetAtt JobsQueue.QueueName
+        # 904 · pending/: firmar subidas, revisar los bytes y borrar; uploads/: solo escribir lo ya validado.
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:DeleteObject
+              Resource: !Sub ${MediaBucket.Arn}/pending/*
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource: !Sub ${MediaBucket.Arn}/uploads/*
       Events:
         Api:
           Type: HttpApi
@@ -227,6 +240,11 @@ Resources:
             Status: Enabled
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 1
+          # 904 · Lo que no se confirma (pending/) se borra solo a 1 día.
+          - Id: expire-unconfirmed-uploads
+            Status: Enabled
+            Prefix: pending/
+            ExpirationInDays: 1
 
   MediaOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl

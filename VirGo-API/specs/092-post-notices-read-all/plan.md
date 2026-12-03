@@ -5,7 +5,7 @@
 | Módulo | `092-post-notices-read-all` |
 | Endpoint | `POST /api/v1/notices/read-all` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Notificaciones |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.14 |
@@ -16,13 +16,14 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/notices/read-all` | Sí | 200 | 401, 429, 500 |
+| `POST` | `/api/v1/notices/read-all` | Bearer JWT, roles `client`, `owner`, `provider` | 200 | 401, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.14. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Sin cuerpo de solicitud. Responde `{ "updatedCount": 0 }` (o el total actualizado), y la operación es segura de repetir. Los errores siguen Problem Details.
 
 ## 2. Reglas
 
-- Sin reglas adicionales a las del Art. IV.
+- Solo roles `client`, `owner` y `provider`; actualizar exclusivamente por claim `sub` y `read=false`.
+- Para cada aviso actualizado fijar `read=true` y `readAt=UTC now`; conservar fechas de lectura existentes.
 
 ## 3. Datos
 
@@ -41,6 +42,7 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 | `read` | bool | ✅ | — |
 | `createdAt` | date | ✅ | — |
 | `purgeAt` | date | ✅ | — |
+| `readAt` | date, opcional | — | Se fija al marcar leído; compatible con `NoticeDto`. |
 
 ## 4. Estrategia de pruebas
 

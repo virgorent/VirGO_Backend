@@ -12,6 +12,11 @@ public sealed class InMemoryEventGuestRepository : IEventGuestRepository
         new EventGuest { Id = "f1111111-1111-4111-8111-111111111111", EventId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", Name = "Invitado Demo", Phone = "+524420000001", Companions = 1, Status = "confirmed", Table = "Mesa 1" }
     ];
 
+    internal void RemoveForEvents(IReadOnlyCollection<string> eventIds)
+    {
+        lock (guests) guests.RemoveAll(guest => eventIds.Contains(guest.EventId, StringComparer.Ordinal));
+    }
+
     public Task<IReadOnlyList<EventGuest>> ListAsync(string eventId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

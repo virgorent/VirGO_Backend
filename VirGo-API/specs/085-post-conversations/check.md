@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `085-post-conversations` |
-| Estado del spec | Borrador |
+| Estado del spec | Aprobado por Karasu (2026-12-03) |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,16 +15,16 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
+| CA-01 | `ConversationsTests.StartingTwiceReturnsTheSameConversation` | ✅ |
+| CA-02 | `InputSecurityTests (ruta protegida) y OnlyClientsStartConversationsAndAnonymousGets401` | ✅ |
+| CA-03 | `ConversationsTests.StartValidatesByField` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
 | Unitarias | Totales: — | ⏳ |
-| Integración | Totales: — | ⏳ |
+| Integración | `ConversationsTests`: 11/11 | ✅ |
 | Seguridad | Totales: — | ⏳ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
