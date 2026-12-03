@@ -18,4 +18,4 @@
 |---|---|---|---|---|---|
 | T8301 | Implementar `DELETE /api/v1/favorites/:targetType/:targetId` | `000`, `010` | `dev-dotnet` | Prueba de integración: 204 (CA-01) | ✅ |
 | T8302 | Pruebas de repositorio, integración y seguridad | T8301 | `qa` + `seguridad` | CA en verde; falta Testcontainers Mongo (Docker no disponible) | 🔄 |
-| T8303 | PR, despliegue, humo y entrega del contrato a Móvil | T8302 | `devops-aws` + `arquitecto` | PR a `develop`; humo HTTPS pendiente | 🔄 |
+| T8303 | PR, despliegue, humo y entrega del contrato a Móvil | T8302 | `devops-aws` + `arquitecto` | PR #75 a `develop`; humo HTTPS pendiente | 🔄 |

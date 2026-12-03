@@ -18,4 +18,4 @@
 |---|---|---|---|---|---|
 | T8101 | Implementar `GET /api/v1/favorites` | `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ✅ |
 | T8102 | Pruebas de repositorio, integración y seguridad | T8101 | `qa` + `seguridad` | CA en verde; falta Testcontainers Mongo (Docker no disponible) | 🔄 |
-| T8103 | PR, despliegue, humo y entrega del contrato a Móvil | T8102 | `devops-aws` + `arquitecto` | PR a `develop`; humo HTTPS pendiente | 🔄 |
+| T8103 | PR, despliegue, humo y entrega del contrato a Móvil | T8102 | `devops-aws` + `arquitecto` | PR #75 a `develop`; humo HTTPS pendiente | 🔄 |

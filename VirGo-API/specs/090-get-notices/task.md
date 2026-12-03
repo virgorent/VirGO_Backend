@@ -18,4 +18,4 @@
 |---|---|---|---|---|---|
 | T9001 | Implementar `GET /api/v1/notices` | `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ✅ |
 | T9002 | Pruebas de repositorio, integración y seguridad | T9001 | `qa` + `seguridad` | CA en verde; falta Testcontainers Mongo (Docker no disponible) | 🔄 |
-| T9003 | PR, despliegue, humo y entrega del contrato a Móvil | T9002 | `devops-aws` + `arquitecto` | PR a `develop`; humo HTTPS pendiente | 🔄 |
+| T9003 | PR, despliegue, humo y entrega del contrato a Móvil | T9002 | `devops-aws` + `arquitecto` | PR #75 a `develop`; humo HTTPS pendiente | 🔄 |

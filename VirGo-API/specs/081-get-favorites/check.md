@@ -34,7 +34,7 @@
 
 ## 4. PR y despliegue
 
-- [ ] PR: enlace —
+- [x] PR: <https://github.com/virgorent/VirGO_Backend/pull/75> (base `develop`).
 - [ ] Una revisión aprobada.
 - [ ] URL y JSON probado entregados a Móvil.
 

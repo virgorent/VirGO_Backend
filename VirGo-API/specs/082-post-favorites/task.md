@@ -18,4 +18,4 @@
 |---|---|---|---|---|---|
 | T8201 | Implementar `POST /api/v1/favorites` | `000`, `010` | `dev-dotnet` | Prueba de integración: 201 (CA-01) | ✅ |
 | T8202 | Pruebas de repositorio, integración y seguridad | T8201 | `qa` + `seguridad` | CA en verde; falta Testcontainers Mongo (Docker no disponible) | 🔄 |
-| T8203 | PR, despliegue, humo y entrega del contrato a Móvil | T8202 | `devops-aws` + `arquitecto` | PR a `develop`; humo HTTPS pendiente | 🔄 |
+| T8203 | PR, despliegue, humo y entrega del contrato a Móvil | T8202 | `devops-aws` + `arquitecto` | PR #75 a `develop`; humo HTTPS pendiente | 🔄 |
