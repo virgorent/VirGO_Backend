@@ -16,6 +16,7 @@
 
 | ID | Tarea | Depende de | Responsable | Verificación | Estado |
 |---|---|---|---|---|---|
-| T6201 | Implementar `POST /api/v1/quotes/:id/response` | `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ⏳ |
-| T6202 | Pruebas de repositorio, integración y seguridad | T6201 | `qa` + `seguridad` | Todos los CA en verde | ⏳ |
-| T6203 | PR, despliegue, humo y entrega del contrato a Móvil | T6202 | `devops-aws` + `arquitecto` | Humo por HTTPS; `check.md` completo | ⏳ |
+| T6201 | Implementar `POST /api/v1/quotes/:id/response` con contrato acordado | T6202, `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ⏳ |
+| T6202 | Acordar migración UI/DTO de respuesta escalar a partidas + `validUntil`, o mantener 062 y bloquear 109; no sintetizar datos | Revisión de P-01 | API + Móvil + Producto | Decisión y contrato registrados | ⛔ P-01 abierto |
+| T6203 | Pruebas de repositorio, integración, seguridad y contrato móvil | T6201, T6202 | `qa` + `seguridad` | Todos los CA en verde, incluido CA-05 | ⏳ |
+| T6204 | PR, despliegue, humo y entrega del contrato a Móvil | T6203 | `devops-aws` + `arquitecto` | Humo por HTTPS; `check.md` completo | ⏳ |

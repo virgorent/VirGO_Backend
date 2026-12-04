@@ -16,14 +16,15 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/quotes/:id/response` | Sí | 200 | 400, 401, 404, 429, 500 |
+| `POST` | `/api/v1/quotes/:id/response` | Sí | 200 | 400, 401, 404, 409 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.8. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Contrato y formulario vigentes de PR #54 (`AnswerSection`/`QuoteAnswerRequestDto`): `{ "total": number, "deposit": number?, "message": string? }`; no capturan partidas ni `validUntil`. El esquema y 109 requieren `items` y `validUntil`, por lo que 109 no es compatible en request ni UI. Recomendada migración coordinada de pantalla/DTO; alternativamente conservar 062 scalar y bloquear 109. No aceptar el total del cliente como autoridad, ni sintetizar partidas/expiración sin decisión de Producto. Los errores siguen el Art. IV.3 (Problem Details).
 
 ## 2. Reglas
 
 - Solo el destino responde y solo el cliente acepta o rechaza.
 - Un estado incompatible responde 409.
+- No desplegar el contrato de partidas del spec 109 hasta resolver P-01 y coordinar el DTO móvil.
 
 ## 3. Datos
 
