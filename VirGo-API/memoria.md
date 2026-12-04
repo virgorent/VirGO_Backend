@@ -612,3 +612,10 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Qué:** `POST /api/v1/auth/email/verify/request {email}` responde siempre 204 y manda un código nuevo solo si la cuenta existe y no está verificada, con un enfriamiento de 1 minuto. Reutiliza `PasswordRecoveryHandler.RequestAsync` y la cola de correos.
 - **Por qué:** la app (`045`) abre la verificación desde Perfil y en producción no llegaba nada, porque la ruta daba 404.
 - **Evidencia:** Unit 163, Integration 291 (+3 omitidas), Contract 24, Security 38.
+
+### 2026-12-03 · Formulario de contacto (spec 096)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** («sí a todo, … programa el 096», 2026-12-03).
+- **Qué se hizo:** `POST /api/v1/contact` con o sin sesión (con sesión guarda `userId`); valida nombre, correo y mensaje (10–1000) y aplica el filtro de texto; límite de 5 envíos por IP y 3 por correo por hora (429), con llaves en hash. Lo consume la pantalla de Ayuda de Móvil (`047`).
+- **Evidencia:** `ContactTests` (8 casos); Unit 163, Integration 299 (+3 omitidas sin Redis), Security 38, Contract 24, Database 101.
+- **Costo:** $0.
