@@ -17,6 +17,8 @@ using VirGo.Application.Email;
 using VirGo.Application.Jobs;
 using VirGo.Infrastructure.Email;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Application.Contact;
+using VirGo.Infrastructure.Contact;
 using VirGo.Application.Ai;
 using VirGo.Infrastructure.Ai;
 using VirGo.Application.Messaging;
@@ -125,6 +127,7 @@ public static class DependencyInjection
         }
 
         AddConversations(services, configuration);
+        AddContact(services, configuration);
         AddCaching(services, configuration);
         AddJobs(services, configuration);
         AddAssistant(services, configuration);
@@ -268,6 +271,23 @@ public static class DependencyInjection
         }
 
         services.AddScoped<UploadHandler>();
+    }
+
+    /// <summary>Formulario de contacto (spec 096).</summary>
+    private static void AddContact(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IContactRepository, MongoContactRepository>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryContactRepository>();
+            services.AddSingleton<IContactRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryContactRepository>());
+        }
+
+        services.AddSingleton<IContactRateLimiter, DistributedContactRateLimiter>();
+        services.AddScoped<ContactHandler>();
     }
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)
