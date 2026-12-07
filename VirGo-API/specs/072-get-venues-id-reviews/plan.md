@@ -16,13 +16,20 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `GET` | `/api/v1/venues/:id/reviews` | No | 200 | 404, 429, 500 |
+| `GET` | `/api/v1/venues/:id/reviews` | Público | 200 | 404, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.10. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Contrato cotejado con `VirGO_Movil` PR #54, `OwnerToolsApi.reviews()` y `VenueReviewsDto`:
+
+```json
+{"rating":4.6,"count":12,"data":[{"id":"uuid","authorName":"Ana T.","stars":5,"text":"Todo excelente","createdAt":"2027-05-20T18:00:00Z","reply":{"text":"¡Gracias!","at":"2027-05-21T12:00:00Z"}}]}
+```
+
+Endpoint público, sin query requerida por la app. Reutilizar `IReviewReader` para `targetType=venue`; validar que el salón exista y esté publicado. `rating`/`count` vienen de `venues.rating`; `data` se ordena por `createdAt` descendente y usa el DTO público sin `authorId`. La app tolera metadatos JSON adicionales. 404 para UUID/salón inválido o no publicado. Los errores siguen RFC9457 Problem Details.
 
 ## 2. Reglas
 
-- Sin reglas adicionales a las del Art. IV.
+- Solo reseñas `targetType=venue` para el salón solicitado; no filtrar reseñas de otros destinos.
+- Mantener compatibilidad con `IReviewReader` y su orden newest-first; el agregado `rating.average/count` no se recalcula en el GET.
 
 ## 3. Datos
 
@@ -94,9 +101,9 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 
 | Tipo | Casos |
 |---|---|
-| Unitarias | Reglas de la sección 2 |
-| Integración | Éxito y cada error |
+| Unitarias | Mapping `PublicReview` → DTO móvil |
+| Integración | JSON rating/count/data; salón publicado/vacío/ausente; respuesta y orden newest-first |
 | Repositorio | Testcontainers con los validadores reales (`010`) |
-| Seguridad | Autorización e inyección de operadores |
+| Seguridad | Acceso público; no exponer `authorId`; inyección de operadores en path |
 | Mutación | Stryker sobre el caso de uso |
 | Humo | Un caso por HTTPS tras el despliegue |

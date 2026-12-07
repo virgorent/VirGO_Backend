@@ -19,6 +19,8 @@
 | CA-02 | Prueba | ⏳ |
 | CA-03 | Prueba | ⏳ |
 | CA-04 | Prueba | ⏳ |
+| CA-05 | Owner/provider ajeno -> 403/404 sin mutación | ⏳ |
+| CA-06 | Respuesta nueva y reemplazo devuelven ReviewDto | ⏳ |
 
 ## 3. Pruebas
 

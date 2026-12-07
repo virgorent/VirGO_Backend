@@ -16,6 +16,6 @@
 
 | ID | Tarea | Depende de | Responsable | Verificación | Estado |
 |---|---|---|---|---|---|
-| T7501 | Implementar `POST /api/v1/reviews/:id/reply` | `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ⏳ |
-| T7502 | Pruebas de repositorio, integración y seguridad | T7501 | `qa` + `seguridad` | Todos los CA en verde | ⏳ |
-| T7503 | PR, despliegue, humo y entrega del contrato a Móvil | T7502 | `devops-aws` + `arquitecto` | Humo por HTTPS; `check.md` completo | ⏳ |
+| T7501 | Implementar reply create/replace y validar owner/provider contra target type y propiedad | `000`, `010`, `072` | `dev-dotnet` | 200 ReviewDto; ajeno 403/404 | ⏳ |
+| T7502 | Pruebas de integración, roles, propiedad, longitud y reemplazo | T7501 | `qa` + `seguridad` | CA-01 a CA-06 en verde | ⏳ |
+| T7503 | PR, despliegue, humo HTTPS y entrega del contrato a Móvil | T7502 | `devops-aws` + `arquitecto` | `check.md` completo | ⏳ |
