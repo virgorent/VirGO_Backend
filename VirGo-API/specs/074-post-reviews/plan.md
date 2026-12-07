@@ -44,6 +44,7 @@ Contrato cotejado con PR #54 `CreateReviewDto`:
 - Autor solo desde claim `sub`; aplicar la elegibilidad aprobada en 074, no sintetizar estado `completed` que no existe en el schema.
 - El índice único `targetType+targetId+authorId` garantiza 409 concurrente; no cambiar schema/índices.
 - Guardar reseña y ajustar `venues.rating.average/count` de forma consistente, usando transacción o mecanismo atómico aprobado.
+- El borrado de reseñas ejecutado por 018 recalcula el agregado de salones supervivientes e invalida su caché, sin cambiar el contrato del borrado.
 
 ## 3. Datos
 
@@ -115,8 +116,8 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 
 | Tipo | Casos |
 |---|---|
-| Unitarias | Reglas de la sección 2 |
-| Integración | Éxito y cada error |
+| Unitarias | Reglas de la sección 2, cálculo de rating y elegibilidad |
+| Integración | Éxito, duplicate/concurrency y purge/re-rating por borrado 018 |
 | Repositorio | Testcontainers con los validadores reales (`010`) |
 | Seguridad | Rol client, reserva propia/ajena, texto 1000/1001/1500, inyección de operadores |
 | Mutación | Stryker sobre el caso de uso |

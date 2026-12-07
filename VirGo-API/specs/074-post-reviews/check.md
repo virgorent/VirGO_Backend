@@ -23,6 +23,7 @@
 | CA-06 | Rating aggregate actualizado | `ReviewsTests.RatingAverageAndCountTrackDistinctReviewers` | ✅ |
 | CA-07 | Concurrencia: una reseña/rating incrementado | `ReviewsTests.DuplicateReviewReturns409WithoutIncrementingRatingTwice` | ✅ |
 | CA-08 | ReviewDto compatible/no expone authorId | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply` | ✅ |
+| CA-09 | Borrado de cuenta elimina review y recalcula rating | `ReviewsTests.AccountDeletionRemovesReviewAndRecalculatesVenueRating` | ✅ |
 
 ## 3. Pruebas
 

@@ -25,6 +25,7 @@ Permitir que una persona cliente deje una reseña de un salón después de una r
 | RF-03 | Se acepta `stars` de 1 a 5 y `text` de 1 a 1000 caracteres; una reseña duplicada por autor y salón devuelve 409. |
 | RF-04 | Respuesta 201 usa el DTO `Review` de Móvil: `id`, `authorName`, `stars`, `text`, `createdAt`, `reply`. |
 | RF-05 | Crear la reseña actualiza el agregado `venues.rating` de forma consistente. |
+| RF-06 | Si el borrado definitivo (018) elimina una reseña de salón, el agregado del salón refleja las reseñas restantes. |
 
 ## 3. Requerimientos no funcionales
 
@@ -42,6 +43,7 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 | CA-06 | **Dado** una reseña válida, **cuando** se guarda, **entonces** `venues.rating.average/count` se actualizan consistentemente y la respuesta sigue el DTO móvil. |
 | CA-07 | **Dado** dos solicitudes concurrentes del mismo cliente/salón, **cuando** ambas intentan crear reseña, **entonces** solo una se persiste y el rating aumenta una vez. |
 | CA-08 | **Dado** una reseña creada, **cuando** se devuelve, **entonces** usa `ReviewDto` de Móvil y no expone `authorId`. |
+| CA-09 | **Dado** que el borrado de cuenta elimina una reseña de salón, **cuando** termina, **entonces** se recalculan `venues.rating.average/count` de los salones restantes. |
 
 ## 5. Fuera de alcance
 
