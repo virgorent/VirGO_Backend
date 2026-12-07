@@ -5,7 +5,7 @@
 | Módulo | `074-post-reviews` |
 | Endpoint | `POST /api/v1/reviews` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por usuario (2026-12-07) |
 | Fecha | 2026-11-05 |
 | Grupo | Reseñas |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.10 |
@@ -24,14 +24,24 @@ Contrato cotejado con PR #54 `CreateReviewDto`:
 {"targetType":"venue","targetId":"uuid","bookingId":"uuid","stars":5,"text":"Todo excelente"}
 ```
 
-`targetType` es `venue`; `authorId`/`authorName` los resuelve el API. `bookingId` debe pertenecer al cliente y corresponder al mismo salón; para elegibilidad temporal/status seguir la decisión pendiente de spec 110. 403 si la reservación es ajena, 404 si no existe o el target no está disponible, 409 si ya existe reseña/elegibilidad conflictiva. La respuesta 201 es `ReviewDto` (`id`, `authorName`, `stars`, `text`, `createdAt`, `reply`). Errores RFC9457/Problem Details con `errors` por campo y `traceId`.
+`targetType` es `venue`; `authorId`/`authorName` los resuelve el API. `bookingId` debe pertenecer al cliente, corresponder al mismo salón, tener estado `confirmed` y fecha estrictamente anterior a la fecha UTC actual. 403 si la reservación es ajena, 404 si no existe o el target no está disponible, 400 `errors.bookingId` si pertenece a otro salón, 409 si ya existe reseña o la reservación no es elegible. La respuesta 201 es `ReviewDto` (`id`, `authorName`, `stars`, `text`, `createdAt`, `reply`). Errores RFC9457/Problem Details con `errors` por campo y `traceId`.
+
+## Constitution Check
+
+| Artículo | Estado | Evidencia de diseño |
+|---|---|---|
+| IV Contrato | ✅ | Request/response móvil, Problem Details y campos validados |
+| V Seguridad | ✅ | `authorId` del token; propiedad booking/target y rol client |
+| VI Pruebas | ✅ | Unit/integration/security/concurrency/schema/contract/mutation/smoke |
+| VII Costo | ✅ | MongoDB existente, sin proveedor externo |
+| X Persistencia | ✅ | Índice único existente; no modificar schema/índices |
 
 ## 2. Reglas
 
 - Una reseña por persona y destino.
-- La reseña de un salón exige `bookingId`.
+- La reseña de un salón exige booking propio, venue coincidente, estado `confirmed` y fecha UTC transcurrida.
 - `stars` int 1–5; `text` hasta 1000 caracteres conforme al móvil/schema.
-- Autor solo desde claim `sub`; booking propio, target venue igual y booking elegible según 110.
+- Autor solo desde claim `sub`; aplicar la elegibilidad aprobada en 074, no sintetizar estado `completed` que no existe en el schema.
 - El índice único `targetType+targetId+authorId` garantiza 409 concurrente; no cambiar schema/índices.
 - Guardar reseña y ajustar `venues.rating.average/count` de forma consistente, usando transacción o mecanismo atómico aprobado.
 

@@ -5,16 +5,19 @@ using VirGo.Application.Common;
 using VirGo.Application.Jobs;
 using VirGo.Application.Marketplace;
 using VirGo.Domain.Marketplace;
+using VirGo.Infrastructure.Caching;
 
 namespace VirGo.Infrastructure;
 
 public sealed class InMemoryVenueRepository : IVenueRepository
 {
+    public const string DemoVenueId = "11111111-1111-4111-8111-111111111111";
+
     private readonly List<Venue> venues =
     [
         new Venue
         {
-            Id = "11111111-1111-4111-8111-111111111111",
+            Id = DemoVenueId,
             OwnerId = "22222222-2222-4222-8222-222222222222",
             Name = "VirGo Demo Venue",
             ShortName = "Demo Venue",
@@ -93,6 +96,73 @@ public sealed class InMemoryVenueRepository : IVenueRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult<IReadOnlyList<Venue>>(venues.Where(venue => venue.OwnerId == ownerId).ToArray());
+    }
+
+    internal Venue? AddReviewRating(string venueId, int stars)
+    {
+        lock (venues)
+        {
+            var index = venues.FindIndex(venue => venue.Id == venueId);
+            if (index < 0) return null;
+            var current = venues[index];
+            var count = current.RatingCount + 1;
+            var updated = new Venue
+            {
+                Id = current.Id,
+                OwnerId = current.OwnerId,
+                Name = current.Name,
+                ShortName = current.ShortName,
+                Description = current.Description,
+                Address = current.Address,
+                Zone = current.Zone,
+                Capacity = current.Capacity,
+                BasePrice = current.BasePrice,
+                PriceUnit = current.PriceUnit,
+                MinimumHours = current.MinimumHours,
+                Categories = current.Categories,
+                Amenities = current.Amenities,
+                Photos = current.Photos,
+                Status = current.Status,
+                RatingAverage = ((current.RatingAverage * current.RatingCount) + stars) / count,
+                RatingCount = count,
+                Coordinates = current.Coordinates
+            };
+            venues[index] = updated;
+            return updated;
+        }
+    }
+
+    internal Venue? SetReviewRating(string venueId, decimal average, int count)
+    {
+        lock (venues)
+        {
+            var index = venues.FindIndex(venue => venue.Id == venueId);
+            if (index < 0) return null;
+            var current = venues[index];
+            var updated = new Venue
+            {
+                Id = current.Id,
+                OwnerId = current.OwnerId,
+                Name = current.Name,
+                ShortName = current.ShortName,
+                Description = current.Description,
+                Address = current.Address,
+                Zone = current.Zone,
+                Capacity = current.Capacity,
+                BasePrice = current.BasePrice,
+                PriceUnit = current.PriceUnit,
+                MinimumHours = current.MinimumHours,
+                Categories = current.Categories,
+                Amenities = current.Amenities,
+                Photos = current.Photos,
+                Status = current.Status,
+                RatingAverage = average,
+                RatingCount = count,
+                Coordinates = current.Coordinates
+            };
+            venues[index] = updated;
+            return updated;
+        }
     }
 
     public Task<Venue> CreateAsync(CreateVenueCommand command, CancellationToken cancellationToken = default)
@@ -392,6 +462,12 @@ public sealed class InMemoryBookingRepository : IBookingRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate) return Task.FromResult(bookings.FirstOrDefault(booking => booking.Id == id && (booking.ClientId == userId || venueIds.Contains(booking.VenueId, StringComparer.Ordinal))));
+    }
+
+    public Task<Booking?> FindByIdAsync(string id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate) return Task.FromResult(bookings.FirstOrDefault(booking => booking.Id == id));
     }
 
     public Task<Booking?> FindByFolioVisibleAsync(string folio, string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default)
@@ -785,6 +861,12 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
         if (venueIds.Count > 0) visibility = Builders<BsonDocument>.Filter.Or(visibility, Builders<BsonDocument>.Filter.In("venue.venueId", venueIds));
         var filter = Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("_id", id), visibility);
         var document = await bookings.Find(filter).FirstOrDefaultAsync(cancellationToken);
+        return document is null ? null : Map(document);
+    }
+
+    public async Task<Booking?> FindByIdAsync(string id, CancellationToken cancellationToken = default)
+    {
+        var document = await bookings.Find(Builders<BsonDocument>.Filter.Eq("_id", id)).FirstOrDefaultAsync(cancellationToken);
         return document is null ? null : Map(document);
     }
 

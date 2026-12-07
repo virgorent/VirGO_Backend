@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `074-post-reviews` |
-| Estado del spec | Borrador |
-| Revisó | — |
+| Estado del spec | Aprobado por usuario (2026-12-07) |
+| Revisó | Aprobación del responsable, chat 2026-12-07 |
 
 ## 1. Especificación
 
@@ -13,27 +13,29 @@
 
 ## 2. Criterios de aceptación
 
-| CA | Evidencia | Estado |
-|---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Prueba | ⏳ |
-| CA-03 | Prueba | ⏳ |
-| CA-04 | Booking missing/mismatch/future/cancelled -> error sin mutación | ⏳ |
-| CA-05 | Duplicate por author/venue -> 409 | ⏳ |
-| CA-06 | Rating aggregate actualizado con la review | ⏳ |
-| CA-07 | Duplicate concurrente no incrementa rating dos veces | ⏳ |
-| CA-08 | Respuesta 201 DTO compatible con Móvil | ⏳ |
+| CA | Criterio | Evidencia | Estado |
+|---|---|---|---|
+| CA-01 | Cliente con booking elegible crea review 201 | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply` | ✅ |
+| CA-02 | Sin JWT o rol distinto recibe 401/403 | `ReviewsTests.ReviewCreationRequiresClientAuthentication` | ✅ |
+| CA-03 | Input inválido -> 400 por campo, no 500 | `ReviewsTests.ReviewValidationReturnsPerFieldProblemDetails` | ✅ |
+| CA-04 | Booking inexistente/ajeno/mismatch/no elegible, sin mutación | `ReviewsTests.ReviewRequiresAnOwnedConfirmedPastBookingForTheSameVenue` | ✅ |
+| CA-05 | Duplicate por autor/venue -> 409 | `ReviewsTests.DuplicateReviewReturns409WithoutIncrementingRatingTwice` | ✅ |
+| CA-06 | Rating aggregate actualizado | `ReviewsTests.RatingAverageAndCountTrackDistinctReviewers` | ✅ |
+| CA-07 | Concurrencia: una reseña/rating incrementado | `ReviewsTests.DuplicateReviewReturns409WithoutIncrementingRatingTwice` | ✅ |
+| CA-08 | ReviewDto compatible/no expone authorId | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
-| Unitarias | Totales: — | ⏳ |
-| Integración | Totales: — | ⏳ |
-| Seguridad | Totales: — | ⏳ |
+| Unitarias | `ReviewHandlerTests.CreateReviewRequiresAnOwnedConfirmedBookingBeforeUtcEventDate` | ✅ |
+| Integración | 9 `ReviewsTests`, incluyendo purge/re-rating al borrar cuenta | ✅ |
+| Seguridad | Ownership, booking y rol en `ReviewsTests` | ✅ |
+| Contrato/OpenAPI | `MobileContractTests.OpenApiPublishesEveryEndpoint` (POST reviews) | ✅ |
+| Mongo transaction/schema integration | `MongoReviewRepository` contra replica set con validator estricto | ⛔ Sin fixture Mongo/Testcontainers local |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
-| Validación de longitudes | Límite, límite + 1 y 1500 caracteres | ⏳ |
+| Validación de longitudes | 1000 aceptado, 1001/1500 -> 400 por campo | `ReviewsTests.ReviewTextAccepts1000CharactersAndRejects1001`; `ReviewValidationReturnsPerFieldProblemDetails` | ✅ |
 
 ## 4. PR y despliegue
 

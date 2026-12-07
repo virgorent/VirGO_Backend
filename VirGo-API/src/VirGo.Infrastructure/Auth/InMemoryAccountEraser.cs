@@ -20,6 +20,7 @@ public sealed class InMemoryAccountEraser(
     InMemoryEventTaskRepository tasks,
     InMemoryProviderRepository providers,
     InMemoryGigRepository gigs,
+    InMemoryReviewReader reviews,
     InMemoryFavoriteRepository favorites,
     InMemoryConversationRepository conversations,
     ICacheService cache,
@@ -52,6 +53,7 @@ public sealed class InMemoryAccountEraser(
         dates.RemoveForVenues(venueIds);
         var providerIds = providers.RemoveForUser(userId);
         gigs.RemoveForProviders(providerIds);
+        await reviews.RemoveForUserOrTargetsAsync(userId, [.. venueIds, .. providerIds], cancellationToken);
         quotes.EraseClient(userId, tombstone, [.. venueIds, .. providerIds], now);
         bookings.AnonymizeClient(userId, tombstone, now);
         var eventIds = events.RemoveOwned(userId);
