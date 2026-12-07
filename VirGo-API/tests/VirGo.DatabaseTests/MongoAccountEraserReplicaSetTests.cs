@@ -7,16 +7,10 @@ namespace VirGo.DatabaseTests;
 
 public sealed class MongoAccountEraserReplicaSetTests
 {
-    [Fact]
+    [MongoReplicaFact]
     public async Task ErasingReviewAuthorUsesReplicaSetTransactionAndRecalculatesRating()
     {
-        var connectionString = Environment.GetEnvironmentVariable("VIRGO_MONGO_REPLICA_URI");
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            Console.WriteLine("Mongo replica set test not run: set VIRGO_MONGO_REPLICA_URI to enable it.");
-            return;
-        }
-
+        var connectionString = Environment.GetEnvironmentVariable("VIRGO_MONGO_REPLICA_URI")!;
         var client = new MongoClient(connectionString);
         var databaseName = $"virgo_eraser_test_{Guid.NewGuid():N}";
         var database = client.GetDatabase(databaseName);
