@@ -16,6 +16,6 @@
 
 | ID | Tarea | Depende de | Responsable | Verificación | Estado |
 |---|---|---|---|---|---|
-| T7201 | Implementar `GET /api/v1/venues/:id/reviews` | `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ⏳ |
-| T7202 | Pruebas de repositorio, integración y seguridad | T7201 | `qa` + `seguridad` | Todos los CA en verde | ⏳ |
-| T7203 | PR, despliegue, humo y entrega del contrato a Móvil | T7202 | `devops-aws` + `arquitecto` | Humo por HTTPS; `check.md` completo | ⏳ |
+| T7201 | Mapear lectura pública y DTO `{rating,count,data}` contra `IReviewReader`/Venue | `000`, `010` | `dev-dotnet` | JSON contract mobile | ⏳ |
+| T7202 | Agregar integración: venue publicado/vacío/no visible, orden, reply y agregados | T7201 | `qa` | CA-01 a CA-05 | ⏳ |
+| T7203 | Revisar seguridad y schema; PR, despliegue y humo HTTPS | T7202 | `seguridad` + `devops-aws` | Sin `authorId`; `check.md` completo | ⏳ |

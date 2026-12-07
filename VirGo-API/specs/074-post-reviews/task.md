@@ -16,6 +16,7 @@
 
 | ID | Tarea | Depende de | Responsable | Verificación | Estado |
 |---|---|---|---|---|---|
-| T7401 | Implementar `POST /api/v1/reviews` | `000`, `010` | `dev-dotnet` | Prueba de integración: 201 (CA-01) | ⏳ |
-| T7402 | Pruebas de repositorio, integración y seguridad | T7401 | `qa` + `seguridad` | Todos los CA en verde | ⏳ |
-| T7403 | PR, despliegue, humo y entrega del contrato a Móvil | T7402 | `devops-aws` + `arquitecto` | Humo por HTTPS; `check.md` completo | ⏳ |
+| T7401 | Resolver P-01/110: estado y corte de fecha para booking elegible | Decisión de Producto | API + Producto | Política de elegibilidad aprobada | ⛔ P-01 abierta |
+| T7402 | Implementar `POST /api/v1/reviews` con DTO móvil, ownership y actualización consistente de rating | T7401, `000`, `010`, `110` | `dev-dotnet` | 201, 403, 404, 409 y schema | ⏳ |
+| T7403 | Pruebas de integración, concurrencia, seguridad y errores por campo | T7402 | `qa` + `seguridad` | CA-01 a CA-08 en verde | ⏳ |
+| T7404 | PR, despliegue, humo HTTPS y entrega del contrato a Móvil | T7403 | `devops-aws` + `arquitecto` | `check.md` completo | ⏳ |

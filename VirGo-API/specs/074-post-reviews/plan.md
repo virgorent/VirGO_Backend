@@ -16,15 +16,24 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/reviews` | Sí | 201 | 400, 401, 429, 500 |
+| `POST` | `/api/v1/reviews` | Sí (`client`) | 201 | 400, 401, 403, 404, 409, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.10. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Contrato cotejado con PR #54 `CreateReviewDto`:
+
+```json
+{"targetType":"venue","targetId":"uuid","bookingId":"uuid","stars":5,"text":"Todo excelente"}
+```
+
+`targetType` es `venue`; `authorId`/`authorName` los resuelve el API. `bookingId` debe pertenecer al cliente y corresponder al mismo salón; para elegibilidad temporal/status seguir la decisión pendiente de spec 110. 403 si la reservación es ajena, 404 si no existe o el target no está disponible, 409 si ya existe reseña/elegibilidad conflictiva. La respuesta 201 es `ReviewDto` (`id`, `authorName`, `stars`, `text`, `createdAt`, `reply`). Errores RFC9457/Problem Details con `errors` por campo y `traceId`.
 
 ## 2. Reglas
 
 - Una reseña por persona y destino.
 - La reseña de un salón exige `bookingId`.
-- Guardar la reseña actualiza `rating` en una transacción.
+- `stars` int 1–5; `text` hasta 1000 caracteres conforme al móvil/schema.
+- Autor solo desde claim `sub`; booking propio, target venue igual y booking elegible según 110.
+- El índice único `targetType+targetId+authorId` garantiza 409 concurrente; no cambiar schema/índices.
+- Guardar reseña y ajustar `venues.rating.average/count` de forma consistente, usando transacción o mecanismo atómico aprobado.
 
 ## 3. Datos
 
@@ -99,6 +108,6 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 | Unitarias | Reglas de la sección 2 |
 | Integración | Éxito y cada error |
 | Repositorio | Testcontainers con los validadores reales (`010`) |
-| Seguridad | Autorización, longitud (límite, límite + 1 y 1500 caracteres) e inyección de operadores |
+| Seguridad | Rol client, reserva propia/ajena, texto 1000/1001/1500, inyección de operadores |
 | Mutación | Stryker sobre el caso de uso |
 | Humo | Un caso por HTTPS tras el despliegue |

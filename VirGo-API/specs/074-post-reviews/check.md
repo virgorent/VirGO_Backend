@@ -18,6 +18,11 @@
 | CA-01 | Prueba | ⏳ |
 | CA-02 | Prueba | ⏳ |
 | CA-03 | Prueba | ⏳ |
+| CA-04 | Booking missing/mismatch/future/cancelled -> error sin mutación | ⏳ |
+| CA-05 | Duplicate por author/venue -> 409 | ⏳ |
+| CA-06 | Rating aggregate actualizado con la review | ⏳ |
+| CA-07 | Duplicate concurrente no incrementa rating dos veces | ⏳ |
+| CA-08 | Respuesta 201 DTO compatible con Móvil | ⏳ |
 
 ## 3. Pruebas
 

@@ -16,6 +16,10 @@
 | CA | Evidencia | Estado |
 |---|---|---|
 | CA-01 | Prueba | ⏳ |
+| CA-02 | Response `{rating,count,data}` y DTO móvil | ⏳ |
+| CA-03 | UUID/venue inexistente o no publicado -> 404 | ⏳ |
+| CA-04 | Reply nullable y fecha UTC | ⏳ |
+| CA-05 | ReviewDto sin `authorId`; respuesta incluida o ausencia según DTO | ⏳ |
 
 ## 3. Pruebas
 
