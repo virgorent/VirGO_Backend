@@ -1,5 +1,7 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using VirGo.Application.Abstractions;
+using VirGo.Application.Media;
 
 namespace VirGo.Application.Auth;
 
@@ -30,7 +32,12 @@ public static class DeletedAccount
     public const string DisplayName = "Cuenta eliminada";
 }
 
-public sealed class DeleteAccountHandler(IUserRepository users, IAccountEraser eraser, IClock clock)
+public sealed partial class DeleteAccountHandler(
+    IUserRepository users,
+    IAccountEraser eraser,
+    IClock clock,
+    IMediaStorage storage,
+    ILogger<DeleteAccountHandler> logger)
 {
     // Las fechas de reserva son locales de México (UTC-6, sin horario de verano desde 2022).
     private static readonly TimeSpan MexicoOffset = TimeSpan.FromHours(-6);
@@ -41,6 +48,29 @@ public sealed class DeleteAccountHandler(IUserRepository users, IAccountEraser e
         if (user is null) return DeleteAccountResult.NotFound;
 
         var today = clock.UtcNow.Add(MexicoOffset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return await eraser.EraseAsync(user.Id, today, cancellationToken);
+        var result = await eraser.EraseAsync(user.Id, today, cancellationToken);
+        if (result == DeleteAccountResult.Deleted) await DeletePhotosAsync(user.Id, cancellationToken);
+        return result;
     }
+
+    // RF-07: las fotos se borran después de la transacción. Si S3 falla, la cuenta ya no existe y la falla
+    // queda en el log para borrarlas a mano; las subidas sin confirmar expiran solas en un día.
+    private async Task DeletePhotosAsync(string userId, CancellationToken cancellationToken)
+    {
+        if (!storage.IsConfigured) return;
+        foreach (var prefix in UploadHandler.OwnerPrefixes(userId))
+        {
+            try
+            {
+                await storage.DeletePrefixAsync(prefix, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                LogPhotoCleanupFailed(logger, exception, prefix);
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No se pudieron borrar las fotos de una cuenta eliminada en {Prefix}.")]
+    private static partial void LogPhotoCleanupFailed(ILogger logger, Exception exception, string prefix);
 }

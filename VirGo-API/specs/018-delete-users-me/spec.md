@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | `018-delete-users-me` |
 | Endpoint | `DELETE /api/v1/users/me` |
-| Versión | 1.1.0 |
+| Versión | 1.2.0 (propuesta) |
 | Estado | Aprobado por Karasu (2026-12-03): borrado definitivo |
 | Fecha | 2026-12-03 |
 | Grupo | Perfil de usuario |
@@ -28,6 +28,7 @@ La versión 1.0.0 solo anonimizaba al usuario y dejaba sus eventos, salones y av
 | RF-04 | Si la persona tiene una reserva `pending_payment` o `confirmed` con fecha de hoy en adelante (hora de México), como cliente o en sus salones, se responde **409** en Problem Details y no se borra nada. |
 | RF-05 | En MongoDB todo ocurre en una sola transacción: o se borra todo o nada. |
 | RF-06 | Los salones borrados salen del catálogo de inmediato (se invalida su caché). |
+| RF-07 | *(1.2.0, propuesto)* Después de borrar la cuenta se borran sus fotos en S3 (`uploads/` y `pending/` de salones, proveedores y planos, por el hash de su id). Si S3 falla, la cuenta queda borrada y la falla se registra en el log. |
 
 ## 3. Requerimientos no funcionales
 
@@ -45,6 +46,7 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 | CA-06 | **Dado** un cliente con cotizaciones y reservas pasadas, **cuando** borra su cuenta, **entonces** el dueño las sigue viendo con «Cuenta eliminada» y las abiertas quedan vencidas. |
 | CA-07 | **Dado** una reserva activa futura como cliente o en un salón propio, **cuando** pide borrar su cuenta, **entonces** recibe 409 y la cuenta sigue igual. |
 | CA-08 | **Dado** un dueño sin reservas activas, **cuando** borra su cuenta, **entonces** sus salones dejan de aparecer en el catálogo. |
+| CA-09 | **Dado** una persona con fotos subidas, **cuando** borra su cuenta, **entonces** sus fotos ya no existen y las de otras personas siguen. |
 
 ## 5. Fuera de alcance
 
@@ -58,3 +60,4 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 |---|---|---|
 | P-01 | ✅ Reglas RF-01 a RF-06 aprobadas por Karasu («sí, apruebo las reglas del 018», 2026-12-03), incluidos el 409 y el borrado de chats para ambas partes. | Karasu |
 | P-02 | Móvil debe mostrar el mensaje del 409 en lugar de cerrar la sesión. | Cesar |
+| P-03 | RF-07 y CA-09 (v1.2.0) los propone Cesar (2026-12-07) por la política de datos de Google Play; requieren aprobación de Karasu y que Esaú despliegue el permiso `s3:ListBucket`/`s3:DeleteObject` del `template.yaml`. | Karasu, Esaú |
