@@ -95,6 +95,19 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task EmailVerifyRequestDoesNotRevealWhetherEmailExists()
+    {
+        using var client = factory.CreateClient();
+        using var known = await client.PostAsJsonAsync("/api/v1/auth/email/verify/request", new { email = "demo@virgo.mx" });
+        using var unknown = await client.PostAsJsonAsync("/api/v1/auth/email/verify/request", new { email = "missing@virgo.mx" });
+        using var invalid = await client.PostAsJsonAsync("/api/v1/auth/email/verify/request", new { email = "no-es-correo" });
+
+        Assert.Equal(HttpStatusCode.NoContent, known.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task PasswordResetAndEmailVerifyRejectMalformedCodes()
     {
         using var client = factory.CreateClient();
