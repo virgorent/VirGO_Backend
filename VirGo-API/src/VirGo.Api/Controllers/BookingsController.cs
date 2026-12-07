@@ -14,6 +14,27 @@ namespace VirGo.Api.Controllers;
 [Route("api/v1/bookings")]
 public sealed class BookingsController(BookingHandler handler, IUserRepository users, IBookingRepository bookings, IVenueRepository venues) : ControllerBase
 {
+    [HttpPatch("{id}/status")]
+    [Authorize(Roles = "owner")]
+    public async Task<IActionResult> UpdateStatus(string id, PatchBookingStatusRequest request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(id, out var parsedId) || request.Status is not ("confirmed" or "cancelled"))
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "La solicitud de estado es inválida.");
+        var userId = User.FindFirst("sub")?.Value;
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        var ownedVenueIds = (await venues.ListOwnedAsync(userId, cancellationToken)).Select(venue => venue.Id).ToArray();
+        var result = await bookings.UpdateStatusAsync(parsedId.ToString("D"), ownedVenueIds, request.Status, DateTime.UtcNow, cancellationToken);
+        return result switch
+        {
+            BookingStatusUpdateResult.Updated => Ok(BookingResponse.From((await bookings.FindByIdAsync(parsedId.ToString("D"), cancellationToken))!)),
+            BookingStatusUpdateResult.Forbidden => Problem(statusCode: StatusCodes.Status403Forbidden, title: "La reservación no pertenece a un salón de esta cuenta."),
+            BookingStatusUpdateResult.NotFound => Problem(statusCode: StatusCodes.Status404NotFound, title: "La reservación no existe."),
+            BookingStatusUpdateResult.DateUnavailable => Problem(statusCode: StatusCodes.Status409Conflict, title: "La fecha ya no está disponible."),
+            BookingStatusUpdateResult.DateMismatch => Problem(statusCode: StatusCodes.Status409Conflict, title: "No se pudo liberar la fecha de la reservación."),
+            _ => Problem(statusCode: StatusCodes.Status409Conflict, title: "La reservación no puede cambiar a ese estado.")
+        };
+    }
+
     [HttpPost]
     [Authorize(Roles = "client")]
     public async Task<IActionResult> Create(CreateBookingRequest request, CancellationToken cancellationToken)

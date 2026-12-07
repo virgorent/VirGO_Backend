@@ -25,11 +25,13 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
         var tombstone = Guid.NewGuid().ToString("D");
         var now = new BsonDateTime(clock.UtcNow);
         IReadOnlyList<string> venueIds = [];
+        var reviewRatingOwners = new List<(string OwnerId, string VenueId)>();
 
         using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
         var result = await session.WithTransactionAsync(
             async (transaction, token) =>
             {
+                reviewRatingOwners.Clear();
                 // Lecturas dentro de la transacción: la revisión de reservas y el borrado ven el mismo estado.
                 venueIds = await IdsAsync(transaction, "venues", Filter.Eq("ownerId", userId), token);
                 var party = venueIds.Count > 0
@@ -43,6 +45,18 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
                 var conversationIds = await IdsAsync(transaction, "conversations", Filter.Or(Filter.Eq("clientId", userId), Filter.Eq("targetUserId", userId)), token);
                 var quoteIds = await IdsAsync(transaction, "quotes", Filter.Eq("clientId", userId), token);
                 var targetIds = venueIds.Concat(providerIds).ToArray();
+                var authoredVenueReviews = Filter.And(Filter.Eq("authorId", userId), Filter.Eq("targetType", "venue"));
+                if (venueIds.Count > 0) authoredVenueReviews = Filter.And(authoredVenueReviews, Filter.Nin("targetId", venueIds));
+                var affectedVenueIds = await Collection("reviews").Find(transaction, authoredVenueReviews)
+                    .Project(Builders<BsonDocument>.Projection.Include("targetId"))
+                    .ToListAsync(token);
+                foreach (var affectedVenueId in affectedVenueIds.Select(document => document.GetValue("targetId", string.Empty).AsString).Distinct(StringComparer.Ordinal))
+                {
+                    var venueOwner = await Collection("venues").Find(transaction, Filter.Eq("_id", affectedVenueId))
+                        .Project(Builders<BsonDocument>.Projection.Include("ownerId"))
+                        .FirstOrDefaultAsync(token);
+                    if (venueOwner is not null) reviewRatingOwners.Add((venueOwner.GetValue("ownerId", string.Empty).AsString, affectedVenueId));
+                }
 
                 // 1. Cotizaciones abiertas que ya nadie va a atender.
                 var openQuotes = Filter.In("status", OpenQuoteStatuses);
@@ -80,6 +94,20 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
                 await DeleteManyAsync(transaction, "monthlyStats", Filter.In("targetId", targetIds), token);
                 await DeleteManyAsync(transaction, "favorites", Filter.Or(Filter.Eq("userId", userId), Filter.In("targetId", targetIds)), token);
                 await DeleteManyAsync(transaction, "reviews", Filter.Or(Filter.Eq("authorId", userId), Filter.In("targetId", targetIds)), token);
+                foreach (var affectedVenueId in reviewRatingOwners.Select(item => item.VenueId).Distinct(StringComparer.Ordinal))
+                {
+                    var remainingReviews = await Collection("reviews").Find(transaction,
+                            Filter.And(Filter.Eq("targetType", "venue"), Filter.Eq("targetId", affectedVenueId)))
+                        .Project(Builders<BsonDocument>.Projection.Include("stars"))
+                        .ToListAsync(token);
+                    var count = remainingReviews.Count;
+                    var average = count == 0 ? 0m : remainingReviews.Sum(review => review.GetValue("stars", 0).ToInt32()) / (decimal)count;
+                    await Collection("venues").UpdateOneAsync(
+                        transaction,
+                        Filter.Eq("_id", affectedVenueId),
+                        Update.Set("rating.average", new BsonDecimal128(average)).Set("rating.count", count).Set("updatedAt", now),
+                        cancellationToken: token);
+                }
                 foreach (var name in OwnedByUserId)
                 {
                     await DeleteManyAsync(transaction, name, Filter.Eq("userId", userId), token);
@@ -90,7 +118,14 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
             },
             cancellationToken: cancellationToken);
 
-        if (result == DeleteAccountResult.Deleted) await CachedVenueRepository.InvalidateOwnerAsync(cache, userId, venueIds, cancellationToken);
+        if (result == DeleteAccountResult.Deleted)
+        {
+            await CachedVenueRepository.InvalidateOwnerAsync(cache, userId, venueIds, cancellationToken);
+            foreach (var ownerGroup in reviewRatingOwners.GroupBy(item => item.OwnerId, StringComparer.Ordinal))
+            {
+                await CachedVenueRepository.InvalidateOwnerAsync(cache, ownerGroup.Key, ownerGroup.Select(item => item.VenueId).Distinct(StringComparer.Ordinal).ToArray(), cancellationToken);
+            }
+        }
         return result;
     }
 
