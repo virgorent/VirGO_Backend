@@ -5,7 +5,7 @@
 | Módulo | `085-post-conversations` |
 | Endpoint | `POST /api/v1/conversations` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-03) |
 | Fecha | 2026-11-05 |
 | Grupo | Mensajes |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.13 |

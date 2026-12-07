@@ -5,10 +5,9 @@ using VirGo.Domain.Auth;
 
 namespace VirGo.Infrastructure.Auth;
 
-public sealed class MongoUserRepository(IMongoDatabase database, IMongoClient client) : IUserRepository
+public sealed class MongoUserRepository(IMongoDatabase database) : IUserRepository
 {
     private readonly IMongoCollection<BsonDocument> users = database.GetCollection<BsonDocument>("users");
-    private readonly IMongoCollection<BsonDocument> sessions = database.GetCollection<BsonDocument>("sessions");
 
     public async Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
@@ -59,50 +58,6 @@ public sealed class MongoUserRepository(IMongoDatabase database, IMongoClient cl
         await users.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
     }
 
-    public async Task<bool> AnonymizeAsync(
-        string userId,
-        string email,
-        string phone,
-        string passwordHash,
-        DateTime now,
-        CancellationToken cancellationToken = default)
-    {
-        var filter = Builders<BsonDocument>.Filter.Eq("_id", userId);
-        var update = Builders<BsonDocument>.Update
-            .Set("name", "Cuenta eliminada")
-            .Set("email", email)
-            .Set("phone", phone)
-            .Set("passwordHash", passwordHash)
-            .Set("isVerified", false)
-            .Set("failedLoginCount", 0)
-            .Set("unreadNotices", 0)
-            .Set("updatedAt", new BsonDateTime(now))
-            .Unset("providerId")
-            .Unset("city")
-            .Unset("defaultGuests");
-        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
-        return await session.WithTransactionAsync(
-            async (transactionSession, transactionCancellationToken) =>
-            {
-                var result = await users.UpdateOneAsync(
-                    transactionSession,
-                    filter,
-                    update,
-                    cancellationToken: transactionCancellationToken);
-                if (result.MatchedCount != 1)
-                {
-                    return false;
-                }
-
-                await sessions.DeleteManyAsync(
-                    transactionSession,
-                    Builders<BsonDocument>.Filter.Eq("userId", userId),
-                    cancellationToken: transactionCancellationToken);
-                return true;
-            },
-            cancellationToken: cancellationToken);
-    }
-
     public async Task<User?> RecordFailedLoginAsync(
         string userId,
         DateTime now,
@@ -146,6 +101,12 @@ public sealed class MongoUserRepository(IMongoDatabase database, IMongoClient cl
             .Set("updatedAt", new BsonDateTime(now));
         return users.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
     }
+
+    public Task SetProviderIdAsync(string userId, string providerId, CancellationToken cancellationToken = default) =>
+        users.UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("_id", userId),
+            Builders<BsonDocument>.Update.Set("providerId", providerId).Set("updatedAt", new BsonDateTime(DateTime.UtcNow)),
+            cancellationToken: cancellationToken);
 
     public Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default) =>
         users.UpdateOneAsync(

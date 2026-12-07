@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `904-medios-s3-cloudfront` |
-| Versión | 0.1.0 |
-| Estado | Borrador |
-| Fecha | 2026-11-11 |
+| Versión | 0.2.0 |
+| Estado | Aprobado por Karasu (2026-12-03) |
+| Fecha | 2026-12-03 |
 | Constitución | v1.3.0 (propuesta) |
 | Plan | [plan.md](plan.md) · Tareas: [task.md](task.md) · Verificación: [check.md](check.md) |
 
@@ -28,9 +28,11 @@ Los salones y proveedores necesitan fotos. Este spec crea el **almacenamiento pr
 | RF-01 | Existe un bucket privado `virgo-media-{cuenta}` con todo el acceso público bloqueado y cifrado SSE-S3. |
 | RF-02 | Existe una distribución de CloudFront que solo sirve por HTTPS, lee el bucket con *Origin Access Control* y agrega encabezados de seguridad. |
 | RF-03 | La URL base de CloudFront es una salida del stack (`MediaBaseUrl`) y llega a la API como `Media__BaseUrl`. |
-| RF-04 | Las rutas siguen el patrón `venues/{venueId}/{uuid}.jpg` y `providers/{providerId}/{uuid}.jpg`. |
+| RF-04 | Las fotos subidas siguen el patrón `uploads/{venues|providers|floor-plans}/{hash del usuario}/{uuid}.{jpg|png}`; el id interno no aparece en la URL. |
 | RF-05 | Las cargas incompletas se borran a 1 día. |
-| RF-06 | Contrato de subida (lo implementan los specs de salones y proveedores): la API entrega una URL prefirmada de `PUT` válida 5 minutos, solo para `image/jpeg`, `image/png` o `image/webp` y hasta 5 MB. |
+| RF-06 | `POST /api/v1/uploads` (roles `owner` y `provider`) recibe `{purpose, contentType, size}` y responde 201 con una URL prefirmada de `PUT` válida 5 minutos, solo `image/jpeg` o `image/png` y hasta 5 MB. Los bytes nunca pasan por la API (Lambda acepta hasta 6 MB por petición). |
+| RF-07 | `POST /api/v1/uploads/confirm` `{key}` revisa que la llave sea de la persona, que el archivo pese de 1 byte a 5 MB y que sus primeros bytes sean JPG o PNG del tipo pedido. Si no cumple, borra el archivo y responde 400 por campo; si cumple, 200 `{url}`. |
+| RF-08 | Sin bucket configurado, la subida responde 503. |
 
 ## 4. Requerimientos no funcionales
 
@@ -49,6 +51,9 @@ Los salones y proveedores necesitan fotos. Este spec crea el **almacenamiento pr
 | CA-02 | **Dado** la URL directa de S3 de esa imagen, **cuando** la abro, **entonces** responde 403. |
 | CA-03 | **Dado** la URL de CloudFront por HTTP, **cuando** la abro, **entonces** redirige a HTTPS. |
 | CA-04 | **Dado** Checkov, **cuando** valida la plantilla, **entonces** no hay hallazgos sin justificar. |
+| CA-05 | **Dado** un dueño o proveedor, **cuando** pide subir una foto JPG de 1 MB, **entonces** recibe 201 con `uploadUrl` y `url`; un cliente recibe 403. |
+| CA-06 | **Dado** un archivo subido que no es imagen (por ejemplo, texto con extensión `.png`), **cuando** se confirma, **entonces** recibe 400 y el archivo se borra. |
+| CA-07 | **Dado** una foto real subida a S3 en producción, **cuando** se confirma, **entonces** recibe 200 y la `url` abre por CloudFront. |
 
 ## 6. Seguridad y privacidad
 
@@ -60,7 +65,8 @@ Los salones y proveedores necesitan fotos. Este spec crea el **almacenamiento pr
 
 ## 7. Fuera de alcance
 
-- Los endpoints que generan la URL prefirmada y guardan la ruta en `venues` y `providers`.
+- Guardar la URL en `venues` y `providers`: se manda en `photos` o `gallery` con los endpoints que ya existen.
+- Moderación automática del contenido de la imagen.
 - Redimensionar imágenes y quitar metadatos.
 - Dominio propio para CloudFront (Art. VII.2).
 

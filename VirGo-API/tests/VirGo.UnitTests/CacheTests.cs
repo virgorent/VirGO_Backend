@@ -156,6 +156,19 @@ public sealed class CacheTests
     }
 
     [Fact]
+    public async Task NearbySearchesAreNeverCached()
+    {
+        var inner = new CountingVenues();
+        var repository = new CachedVenueRepository(inner, Service(new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()))));
+        var near = new GeoQuery(20.5888, -100.3899, 10);
+
+        await repository.ListNearbyAsync(near, null, null);
+        await repository.ListNearbyAsync(near, null, null);
+
+        Assert.Equal(2, inner.NearbyCalls);
+    }
+
+    [Fact]
     public void KeysDoNotExposeClientInput()
     {
         var key = CachedVenueRepository.ListKey("evil\r\nFLUSHALL", null);
@@ -203,8 +216,15 @@ public sealed class CacheTests
     private sealed class CountingVenues : IVenueRepository
     {
         public int ListCalls { get; private set; }
+        public int NearbyCalls { get; private set; }
         public int FindCalls { get; private set; }
         public Venue? Venue { get; init; }
+
+        public Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
+        {
+            NearbyCalls++;
+            return Task.FromResult<IReadOnlyList<NearbyVenue>>([]);
+        }
 
         public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
         {

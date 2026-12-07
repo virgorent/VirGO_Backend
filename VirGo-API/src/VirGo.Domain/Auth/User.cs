@@ -17,6 +17,8 @@ public sealed class User
 
     public required string Phone { get; init; }
 
+    public string? ProviderId { get; set; }
+
     public required string PasswordHash { get; set; }
 
     public required UserRole Role { get; init; }
