@@ -397,10 +397,13 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
 
 public sealed class InMemoryBookingRepository : IBookingRepository
 {
+    private readonly InMemoryVenueAvailabilityRepository availability;
     private readonly List<Booking> bookings = [];
     private readonly Dictionary<int, int> folios = [];
     private readonly Dictionary<string, Booking> idempotentBookings = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
+
+    public InMemoryBookingRepository(InMemoryVenueAvailabilityRepository availability) => this.availability = availability;
 
     internal bool HasActive(string clientId, IReadOnlyCollection<string> venueIds, string today)
     {
@@ -512,6 +515,41 @@ public sealed class InMemoryBookingRepository : IBookingRepository
 
         return Task.CompletedTask;
     }
+
+    public Task<BookingStatusUpdateResult> UpdateStatusAsync(string id, IReadOnlyCollection<string> ownedVenueIds, string status, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var index = bookings.FindIndex(item => item.Id == id);
+            if (index < 0) return Task.FromResult(BookingStatusUpdateResult.NotFound);
+            var booking = bookings[index];
+            if (!ownedVenueIds.Contains(booking.VenueId, StringComparer.Ordinal)) return Task.FromResult(BookingStatusUpdateResult.Forbidden);
+            var refund = 0m;
+            if (booking.Status == "pending_payment" && status == "confirmed")
+            {
+                if (!DateOnly.TryParseExact(booking.Date, "yyyy-MM-dd", out var date) || !availability.TryBook(booking.VenueId, date, booking.Id)) return Task.FromResult(BookingStatusUpdateResult.DateUnavailable);
+            }
+            else if (booking.Status == "pending_payment" && status == "cancelled") { }
+            else if (booking.Status == "confirmed" && status == "cancelled")
+            {
+                if (!DateOnly.TryParseExact(booking.Date, "yyyy-MM-dd", out var date) || !availability.RemoveBooking(booking.VenueId, date, booking.Id)) return Task.FromResult(BookingStatusUpdateResult.DateMismatch);
+                refund = booking.Deposit;
+            }
+            else return Task.FromResult(BookingStatusUpdateResult.InvalidTransition);
+            bookings[index] = CopyWithStatus(booking, status, now, status == "cancelled" ? now : null, status == "cancelled" ? refund : null);
+            idempotentBookings[Key(booking.ClientId, booking.IdempotencyKey)] = bookings[index];
+            return Task.FromResult(BookingStatusUpdateResult.Updated);
+        }
+    }
+
+    private static Booking CopyWithStatus(Booking booking, string status, DateTime now, DateTime? cancellationAt, decimal? cancellationRefund) => new()
+    {
+        Id = booking.Id, ClientId = booking.ClientId, IdempotencyKey = booking.IdempotencyKey, ClientName = booking.ClientName,
+        QuoteId = booking.QuoteId, EventId = booking.EventId, VenueId = booking.VenueId, VenueName = booking.VenueName,
+        Date = booking.Date, Hours = booking.Hours, Total = booking.Total, Deposit = booking.Deposit, Folio = booking.Folio,
+        Status = status, CreatedAt = booking.CreatedAt, UpdatedAt = now, CancellationAt = cancellationAt, CancellationRefund = cancellationRefund
+    };
 
     private static string Key(string clientId, string idempotencyKey) => $"{clientId}\u001f{idempotencyKey}";
 }
@@ -841,6 +879,9 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
 {
     private readonly IMongoCollection<BsonDocument> bookings = database.GetCollection<BsonDocument>("bookings");
     private readonly IMongoCollection<BsonDocument> counters = database.GetCollection<BsonDocument>("counters");
+    private readonly IMongoCollection<BsonDocument> venues = database.GetCollection<BsonDocument>("venues");
+    private readonly IMongoCollection<BsonDocument> venueDates = database.GetCollection<BsonDocument>("venueDates");
+    private readonly IMongoClient client = database.Client;
 
     public async Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
@@ -945,6 +986,58 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
         }
     }
 
+    public async Task<BookingStatusUpdateResult> UpdateStatusAsync(string id, IReadOnlyCollection<string> ownedVenueIds, string status, DateTime now, CancellationToken cancellationToken = default)
+    {
+        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
+        try
+        {
+            return await session.WithTransactionAsync(async (transaction, token) =>
+            {
+                var booking = await bookings.Find(transaction, Builders<BsonDocument>.Filter.Eq("_id", id)).FirstOrDefaultAsync(token);
+                if (booking is null) return BookingStatusUpdateResult.NotFound;
+                var venueId = booking["venue"].AsBsonDocument["venueId"].AsString;
+                if (!ownedVenueIds.Contains(venueId, StringComparer.Ordinal)) return BookingStatusUpdateResult.Forbidden;
+                var currentStatus = booking["status"].AsString;
+                var date = booking["date"].AsString;
+                var dateFilter = Builders<BsonDocument>.Filter.And(
+                    Builders<BsonDocument>.Filter.Eq("venueId", venueId),
+                    Builders<BsonDocument>.Filter.Eq("date", date),
+                    Builders<BsonDocument>.Filter.Eq("bookingId", id));
+                decimal refund;
+                if (currentStatus == "pending_payment" && status == "confirmed")
+                {
+                    var occupied = await venueDates.Find(transaction, Builders<BsonDocument>.Filter.And(
+                        Builders<BsonDocument>.Filter.Eq("venueId", venueId), Builders<BsonDocument>.Filter.Eq("date", date))).AnyAsync(token);
+                    if (occupied) return BookingStatusUpdateResult.DateUnavailable;
+                    await venueDates.InsertOneAsync(transaction, new BsonDocument
+                    {
+                        ["_id"] = Guid.NewGuid().ToString("D"), ["venueId"] = venueId, ["date"] = date,
+                        ["kind"] = "booked", ["bookingId"] = id
+                    }, cancellationToken: token);
+                    refund = 0;
+                }
+                else if (currentStatus == "pending_payment" && status == "cancelled") refund = 0;
+                else if (currentStatus == "confirmed" && status == "cancelled")
+                {
+                    var removed = await venueDates.DeleteOneAsync(transaction, dateFilter, cancellationToken: token);
+                    if (removed.DeletedCount != 1) return BookingStatusUpdateResult.DateMismatch;
+                    refund = booking.GetValue("deposit", 0).ToDecimal();
+                }
+                else return BookingStatusUpdateResult.InvalidTransition;
+
+                var filter = Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("_id", id), Builders<BsonDocument>.Filter.Eq("status", currentStatus));
+                var update = Builders<BsonDocument>.Update.Set("status", status).Set("updatedAt", new BsonDateTime(now));
+                if (status == "cancelled") update = update.Set("cancellation", new BsonDocument { ["at"] = new BsonDateTime(now), ["refund"] = new Decimal128(refund) });
+                var updated = await bookings.UpdateOneAsync(transaction, filter, update, cancellationToken: token);
+                return updated.ModifiedCount == 1 ? BookingStatusUpdateResult.Updated : BookingStatusUpdateResult.InvalidTransition;
+            }, cancellationToken: cancellationToken);
+        }
+        catch (MongoWriteException exception) when (exception.WriteError?.Code == 11000)
+        {
+            return BookingStatusUpdateResult.DateUnavailable;
+        }
+    }
+
     private static Booking Map(BsonDocument document) => new()
     {
         Id = document.GetValue("_id").AsString,
@@ -962,6 +1055,8 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
         Folio = document.GetValue("folio").AsString,
         Status = document.GetValue("status").AsString,
         CreatedAt = document.GetValue("createdAt").AsBsonDateTime.ToUniversalTime(),
-        UpdatedAt = document.GetValue("updatedAt").AsBsonDateTime.ToUniversalTime()
+        UpdatedAt = document.GetValue("updatedAt").AsBsonDateTime.ToUniversalTime(),
+        CancellationAt = document.TryGetValue("cancellation", out var cancellation) && cancellation.IsBsonDocument && cancellation.AsBsonDocument.TryGetValue("at", out var at) ? at.AsBsonDateTime.ToUniversalTime() : null,
+        CancellationRefund = document.TryGetValue("cancellation", out cancellation) && cancellation.IsBsonDocument && cancellation.AsBsonDocument.TryGetValue("refund", out var refund) ? refund.ToDecimal() : null
     };
 }

@@ -19,6 +19,7 @@ public sealed class MobileContractTests(ContractApiFactory factory) : IClassFixt
     [InlineData("/api/v1/venues", "get")]
     [InlineData("/api/v1/quotes", "post")]
     [InlineData("/api/v1/bookings", "post")]
+    [InlineData("/api/v1/bookings/{id}/status", "patch")]
     [InlineData("/api/v1/events", "get")]
     [InlineData("/api/v1/events", "post")]
     [InlineData("/api/v1/events/{id}", "get")]
