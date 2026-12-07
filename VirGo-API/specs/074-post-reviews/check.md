@@ -33,7 +33,8 @@
 | Integración | 9 `ReviewsTests`, incluyendo purge/re-rating al borrar cuenta | ✅ |
 | Seguridad | Ownership, booking y rol en `ReviewsTests` | ✅ |
 | Contrato/OpenAPI | `MobileContractTests.OpenApiPublishesEveryEndpoint` (POST reviews) | ✅ |
-| Mongo transaction/schema integration | `MongoReviewRepository` contra replica set con validator estricto | ⛔ Sin fixture Mongo/Testcontainers local |
+| Mongo account purge transaction + re-rating | `MongoAccountEraserReplicaSetTests.ErasingReviewAuthorUsesReplicaSetTransactionAndRecalculatesRating` contra MongoDB 8.0 replica set | ✅ |
+| Mongo review repository/schema integration | `MongoReviewRepository` contra replica set con validator estricto | ⏳ Fixture con validator estricto pendiente |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
 | Validación de longitudes | 1000 aceptado, 1001/1500 -> 400 por campo | `ReviewsTests.ReviewTextAccepts1000CharactersAndRejects1001`; `ReviewValidationReturnsPerFieldProblemDetails` | ✅ |
