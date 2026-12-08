@@ -1,6 +1,7 @@
 import { ROLES } from '../enums.js';
 import {
   bool,
+  arrayOf,
   date,
   email,
   enumOf,
@@ -60,6 +61,7 @@ export const sessionsValidator = jsonSchema('sessions', {
   _id: uuid(),
   userId: uuid(),
   tokenHash: string(88),
+  usedTokenHashes: arrayOf(string(88)),
   createdAt: date(),
   expiresAt: date(),
   purgeAt: date(),
@@ -68,6 +70,17 @@ export const sessionsValidator = jsonSchema('sessions', {
     bsonType: ['date', 'null']
   }
 }, ['_id', 'userId', 'tokenHash', 'createdAt', 'expiresAt', 'purgeAt']);
+
+// 105: dispositivos para notificaciones push (token de FCM, un registro por token).
+export const devicesValidator = jsonSchema('devices', {
+  _id: uuid(),
+  userId: uuid(),
+  token: string(512),
+  platform: enumOf(['android']),
+  appVersion: string(20),
+  createdAt: date(),
+  updatedAt: date()
+}, ['_id', 'userId', 'token', 'platform', 'createdAt', 'updatedAt']);
 
 export const paymentCardsValidator = jsonSchema(
   'paymentCards',

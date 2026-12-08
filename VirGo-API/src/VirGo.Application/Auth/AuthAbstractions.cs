@@ -58,6 +58,18 @@ public interface ISessionRepository
 
     Task AddAsync(Session session, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Atomically rotates the current refresh token. A previously used token revokes its entire session.
+    /// Returns null for an unknown or expired token, or after replay has revoked the session.
+    /// </summary>
+    Task<Session?> RotateTokenAsync(
+        string presentedTokenHash,
+        string replacementTokenHash,
+        DateTime now,
+        DateTime expiresAt,
+        DateTime purgeAt,
+        CancellationToken cancellationToken = default);
+
     Task<bool> DeleteAsync(string sessionId, string userId, CancellationToken cancellationToken = default);
 
     Task DeleteAllAsync(string userId, CancellationToken cancellationToken = default);

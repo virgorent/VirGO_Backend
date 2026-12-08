@@ -38,6 +38,23 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         }
     ];
 
+    private readonly InMemoryBookingRepository bookings;
+    private readonly InMemoryQuoteRepository quotes;
+    private readonly InMemoryVenueAvailabilityRepository availability;
+    private readonly InMemoryFavoriteRepository favorites;
+
+    public InMemoryVenueRepository(
+        InMemoryBookingRepository bookings,
+        InMemoryQuoteRepository quotes,
+        InMemoryVenueAvailabilityRepository availability,
+        InMemoryFavoriteRepository favorites)
+    {
+        this.bookings = bookings;
+        this.quotes = quotes;
+        this.availability = availability;
+        this.favorites = favorites;
+    }
+
     internal string[] OwnedIds(string ownerId)
     {
         lock (venues) return venues.Where(venue => venue.OwnerId == ownerId).Select(venue => venue.Id).ToArray();
@@ -95,7 +112,7 @@ public sealed class InMemoryVenueRepository : IVenueRepository
     public Task<IReadOnlyList<Venue>> ListOwnedAsync(string ownerId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult<IReadOnlyList<Venue>>(venues.Where(venue => venue.OwnerId == ownerId).ToArray());
+        return Task.FromResult<IReadOnlyList<Venue>>(venues.Where(venue => venue.OwnerId == ownerId && venue.Status != "deleted").ToArray());
     }
 
     internal Venue? AddReviewRating(string venueId, int stars)
@@ -123,6 +140,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
                 Amenities = current.Amenities,
                 Photos = current.Photos,
                 Status = current.Status,
+                DeletedAt = current.DeletedAt,
+                PublishedAt = current.PublishedAt,
                 RatingAverage = ((current.RatingAverage * current.RatingCount) + stars) / count,
                 RatingCount = count,
                 Coordinates = current.Coordinates
@@ -156,6 +175,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
                 Amenities = current.Amenities,
                 Photos = current.Photos,
                 Status = current.Status,
+                DeletedAt = current.DeletedAt,
+                PublishedAt = current.PublishedAt,
                 RatingAverage = average,
                 RatingCount = count,
                 Coordinates = current.Coordinates
@@ -176,7 +197,7 @@ public sealed class InMemoryVenueRepository : IVenueRepository
     public Task<Venue?> UpdateAsync(PatchVenueCommand command, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var index = venues.FindIndex(venue => venue.Id == command.VenueId && venue.OwnerId == command.OwnerId);
+        var index = venues.FindIndex(venue => venue.Id == command.VenueId && venue.OwnerId == command.OwnerId && venue.Status != "deleted");
         if (index < 0) return Task.FromResult<Venue?>(null);
 
         var current = venues[index];
@@ -197,6 +218,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Amenities = command.Amenities ?? current.Amenities,
             Photos = command.Photos?.Select(photo => photo.Url).ToArray() ?? current.Photos,
             Status = current.Status,
+            DeletedAt = current.DeletedAt,
+            PublishedAt = current.PublishedAt,
             RatingAverage = current.RatingAverage,
             RatingCount = current.RatingCount,
             Coordinates = command.Coordinates ?? current.Coordinates
@@ -208,7 +231,7 @@ public sealed class InMemoryVenueRepository : IVenueRepository
     public Task<Venue?> PublishAsync(string venueId, string ownerId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var index = venues.FindIndex(venue => venue.Id == venueId && venue.OwnerId == ownerId);
+        var index = venues.FindIndex(venue => venue.Id == venueId && venue.OwnerId == ownerId && venue.Status != "deleted");
         if (index < 0) return Task.FromResult<Venue?>(null);
 
         var current = venues[index];
@@ -229,6 +252,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Amenities = current.Amenities,
             Photos = current.Photos,
             Status = "published",
+            DeletedAt = current.DeletedAt,
+            PublishedAt = DateTime.UtcNow,
             RatingAverage = current.RatingAverage,
             RatingCount = current.RatingCount,
             Coordinates = current.Coordinates
@@ -236,6 +261,48 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         venues[index] = published;
         return Task.FromResult<Venue?>(published);
     }
+
+    public Task<VenueDeletionResult> DeleteAsync(string venueId, string ownerId, string todayMexico, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (venues)
+        {
+            var index = venues.FindIndex(venue => venue.Id == venueId && venue.OwnerId == ownerId && venue.Status != "deleted");
+            if (index < 0) return Task.FromResult(VenueDeletionResult.NotFound);
+            if (bookings.HasActiveForVenue(venueId, todayMexico)) return Task.FromResult(VenueDeletionResult.ActiveBookings);
+            var current = venues[index];
+            venues[index] = CopyVenue(current, "deleted", now);
+            quotes.ExpireOpenForVenue(venueId, now);
+            if (DateOnly.TryParseExact(todayMexico, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var today))
+                availability.RemoveFutureBlocks(venueId, today);
+            favorites.RemoveVenue(venueId);
+            return Task.FromResult(VenueDeletionResult.Deleted);
+        }
+    }
+
+    public Task<VenueUnpublishResult> UnpublishAsync(string venueId, string ownerId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (venues)
+        {
+            var index = venues.FindIndex(venue => venue.Id == venueId && venue.OwnerId == ownerId && venue.Status != "deleted");
+            if (index < 0) return Task.FromResult(VenueUnpublishResult.NotFound);
+            if (venues[index].Status != "published") return Task.FromResult(VenueUnpublishResult.NotPublished);
+            venues[index] = CopyVenue(venues[index], "draft", now, fillMissingPublishedAt: true);
+            return Task.FromResult(VenueUnpublishResult.Unpublished);
+        }
+    }
+
+    private static Venue CopyVenue(Venue current, string status, DateTime now, bool fillMissingPublishedAt = false) => new()
+    {
+        Id = current.Id, OwnerId = current.OwnerId, Name = current.Name, ShortName = current.ShortName,
+        Description = current.Description, Address = current.Address, Zone = current.Zone, Capacity = current.Capacity,
+        BasePrice = current.BasePrice, PriceUnit = current.PriceUnit, MinimumHours = current.MinimumHours,
+        Categories = current.Categories, Amenities = current.Amenities, Photos = current.Photos, Status = status,
+        RatingAverage = current.RatingAverage, RatingCount = current.RatingCount, Coordinates = current.Coordinates,
+        DeletedAt = status == "deleted" ? now : null,
+        PublishedAt = fillMissingPublishedAt && current.PublishedAt is null ? now : current.PublishedAt
+    };
 
     private static Venue ToVenue(CreateVenueCommand command, string id) => new()
     {
@@ -264,6 +331,27 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
 {
     private readonly List<Quote> quotes = [];
     private readonly Lock gate = new();
+
+    internal void ExpireOpenForVenue(string venueId, DateTime now)
+    {
+        lock (gate)
+        {
+            for (var index = 0; index < quotes.Count; index++)
+            {
+                var quote = quotes[index];
+                if (quote.TargetType != "venue" || quote.TargetId != venueId || quote.Status is not ("sent" or "answered")) continue;
+                quotes[index] = new Quote
+                {
+                    Id = quote.Id, ClientId = quote.ClientId, ClientName = quote.ClientName,
+                    TargetType = quote.TargetType, TargetId = quote.TargetId, TargetName = quote.TargetName,
+                    EventId = quote.EventId, EventType = quote.EventType, EventDate = quote.EventDate,
+                    Guests = quote.Guests, RequestedServices = quote.RequestedServices, Message = quote.Message,
+                    Response = quote.Response, Status = "expired", AcceptanceIdempotencyKey = quote.AcceptanceIdempotencyKey,
+                    CreatedAt = quote.CreatedAt, UpdatedAt = now
+                };
+            }
+        }
+    }
 
     // Las cotizaciones del cliente se conservan para el dueño, sin datos personales; las abiertas vencen.
     internal void EraseClient(string clientId, string tombstone, IReadOnlyCollection<string> targetIds, DateTime now)
@@ -580,6 +668,13 @@ public sealed class InMemoryBookingRepository : IBookingRepository
         }
     }
 
+    internal bool HasActiveForVenue(string venueId, string today)
+    {
+        lock (gate) return bookings.Any(booking => booking.VenueId == venueId
+            && booking.Status is "pending_payment" or "confirmed"
+            && string.CompareOrdinal(booking.Date, today) >= 0);
+    }
+
     private static Booking CopyWithStatus(Booking booking, string status, DateTime now, DateTime? cancellationAt, decimal? cancellationRefund) => new()
     {
         Id = booking.Id, ClientId = booking.ClientId, IdempotencyKey = booking.IdempotencyKey, ClientName = booking.ClientName,
@@ -594,6 +689,11 @@ public sealed class InMemoryBookingRepository : IBookingRepository
 public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueRepository
 {
     private readonly IMongoCollection<BsonDocument> venues = database.GetCollection<BsonDocument>("venues");
+    private readonly IMongoCollection<BsonDocument> bookings = database.GetCollection<BsonDocument>("bookings");
+    private readonly IMongoCollection<BsonDocument> quotes = database.GetCollection<BsonDocument>("quotes");
+    private readonly IMongoCollection<BsonDocument> venueDates = database.GetCollection<BsonDocument>("venueDates");
+    private readonly IMongoCollection<BsonDocument> favorites = database.GetCollection<BsonDocument>("favorites");
+    private readonly IMongoClient client = database.Client;
 
     public async Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
@@ -656,7 +756,9 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
 
     public async Task<IReadOnlyList<Venue>> ListOwnedAsync(string ownerId, CancellationToken cancellationToken = default)
     {
-        var filter = Builders<BsonDocument>.Filter.Eq("ownerId", ownerId);
+        var filter = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
+            Builders<BsonDocument>.Filter.Ne("status", "deleted"));
         var documents = await venues.Find(filter).Limit(100).ToListAsync(cancellationToken);
         return documents.Select(Map).ToArray();
     }
@@ -752,7 +854,8 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
 
         var filter = Builders<BsonDocument>.Filter.And(
             Builders<BsonDocument>.Filter.Eq("_id", command.VenueId),
-            Builders<BsonDocument>.Filter.Eq("ownerId", command.OwnerId));
+            Builders<BsonDocument>.Filter.Eq("ownerId", command.OwnerId),
+            Builders<BsonDocument>.Filter.Ne("status", "deleted"));
         var document = await venues.FindOneAndUpdateAsync(filter, updateBuilder.Combine(updates),
             new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After }, cancellationToken);
         return document is null ? null : Map(document);
@@ -762,11 +865,92 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
     {
         var filter = Builders<BsonDocument>.Filter.And(
             Builders<BsonDocument>.Filter.Eq("_id", venueId),
-            Builders<BsonDocument>.Filter.Eq("ownerId", ownerId));
-        var update = Builders<BsonDocument>.Update.Set("status", "published").Set("updatedAt", new BsonDateTime(DateTime.UtcNow));
+            Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
+            Builders<BsonDocument>.Filter.Ne("status", "deleted"));
+        var now = DateTime.UtcNow;
+        var update = Builders<BsonDocument>.Update.Set("status", "published")
+            .Set("publishedAt", new BsonDateTime(now))
+            .Set("updatedAt", new BsonDateTime(now));
         var document = await venues.FindOneAndUpdateAsync(filter, update,
             new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After }, cancellationToken);
         return document is null ? null : Map(document);
+    }
+
+    public async Task<VenueDeletionResult> DeleteAsync(string venueId, string ownerId, string todayMexico, DateTime now, CancellationToken cancellationToken = default)
+    {
+        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
+        return await session.WithTransactionAsync(async (transaction, token) =>
+        {
+            var ownedVenue = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("_id", venueId),
+                Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
+                Builders<BsonDocument>.Filter.Ne("status", "deleted"));
+            if (await venues.Find(transaction, ownedVenue).FirstOrDefaultAsync(token) is null) return VenueDeletionResult.NotFound;
+
+            var activeBooking = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("venue.venueId", venueId),
+                Builders<BsonDocument>.Filter.In("status", ["pending_payment", "confirmed"]),
+                Builders<BsonDocument>.Filter.Gte("date", todayMexico));
+            if (await bookings.Find(transaction, activeBooking).Limit(1).AnyAsync(token)) return VenueDeletionResult.ActiveBookings;
+
+            var updated = await venues.UpdateOneAsync(transaction, ownedVenue,
+                Builders<BsonDocument>.Update.Set("status", "deleted")
+                    .Set("deletedAt", new BsonDateTime(now))
+                    .Set("updatedAt", new BsonDateTime(now)), cancellationToken: token);
+            if (updated.ModifiedCount != 1) return VenueDeletionResult.NotFound;
+
+            var futureBlocks = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("venueId", venueId),
+                Builders<BsonDocument>.Filter.Eq("kind", "blocked"),
+                Builders<BsonDocument>.Filter.Gt("date", todayMexico));
+            await venueDates.DeleteManyAsync(transaction, futureBlocks, cancellationToken: token);
+
+            var openVenueQuotes = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("target.type", "venue"),
+                Builders<BsonDocument>.Filter.Eq("target.id", venueId),
+                Builders<BsonDocument>.Filter.In("status", ["sent", "answered"]));
+            await quotes.UpdateManyAsync(transaction, openVenueQuotes,
+                Builders<BsonDocument>.Update.Set("status", "expired").Set("updatedAt", new BsonDateTime(now)), cancellationToken: token);
+
+            var venueFavorites = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("targetType", "venue"),
+                Builders<BsonDocument>.Filter.Eq("targetId", venueId));
+            await favorites.DeleteManyAsync(transaction, venueFavorites, cancellationToken: token);
+            return VenueDeletionResult.Deleted;
+        }, cancellationToken: cancellationToken);
+    }
+
+    public async Task<VenueUnpublishResult> UnpublishAsync(string venueId, string ownerId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("_id", venueId),
+            Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
+            Builders<BsonDocument>.Filter.Eq("status", "published"));
+        var current = await venues.Find(filter).FirstOrDefaultAsync(cancellationToken);
+        if (current is null)
+        {
+            var ownedVenueFilter = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("_id", venueId),
+                Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
+                Builders<BsonDocument>.Filter.Ne("status", "deleted"));
+            return await venues.Find(ownedVenueFilter).AnyAsync(cancellationToken) ? VenueUnpublishResult.NotPublished : VenueUnpublishResult.NotFound;
+        }
+
+        var publishedAt = current.TryGetValue("publishedAt", out var existingPublishedAt) && existingPublishedAt.IsBsonDateTime
+            ? existingPublishedAt.AsBsonDateTime
+            : new BsonDateTime(now);
+        var update = Builders<BsonDocument>.Update.Set("status", "draft")
+            .Set("publishedAt", publishedAt)
+            .Set("updatedAt", new BsonDateTime(now));
+        var document = await venues.FindOneAndUpdateAsync(filter, update,
+            new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After }, cancellationToken);
+        if (document is not null) return VenueUnpublishResult.Unpublished;
+
+        var owned = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("_id", venueId),
+            Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
+            Builders<BsonDocument>.Filter.Ne("status", "deleted"));
+        return await venues.Find(owned).AnyAsync(cancellationToken) ? VenueUnpublishResult.NotPublished : VenueUnpublishResult.NotFound;
     }
 
     private static Venue Map(BsonDocument document) => new()
@@ -790,6 +974,8 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
         Status = document.GetValue("status").AsString,
         RatingAverage = document["rating"].AsBsonDocument["average"].ToDecimal(),
         RatingCount = document["rating"].AsBsonDocument["count"].ToInt32(),
+        DeletedAt = document.TryGetValue("deletedAt", out var deletedAt) && deletedAt.IsBsonDateTime ? deletedAt.AsBsonDateTime.ToUniversalTime() : null,
+        PublishedAt = document.TryGetValue("publishedAt", out var publishedAt) && publishedAt.IsBsonDateTime ? publishedAt.AsBsonDateTime.ToUniversalTime() : null,
         Coordinates = ReadCoordinates(document)
     };
 

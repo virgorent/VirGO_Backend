@@ -220,11 +220,42 @@ public sealed class MongoSessionRepository(IMongoDatabase database) : ISessionRe
             ["_id"] = session.Id,
             ["userId"] = session.UserId,
             ["tokenHash"] = session.TokenHash,
+            ["usedTokenHashes"] = new BsonArray(session.UsedTokenHashes),
             ["createdAt"] = new BsonDateTime(session.CreatedAt),
             ["expiresAt"] = new BsonDateTime(session.ExpiresAt),
             ["purgeAt"] = new BsonDateTime(session.PurgeAt)
         };
         return sessions.InsertOneAsync(document, cancellationToken: cancellationToken);
+    }
+
+    public async Task<Session?> RotateTokenAsync(
+        string presentedTokenHash,
+        string replacementTokenHash,
+        DateTime now,
+        DateTime expiresAt,
+        DateTime purgeAt,
+        CancellationToken cancellationToken = default)
+    {
+        var currentToken = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("tokenHash", presentedTokenHash),
+            Builders<BsonDocument>.Filter.Gt("expiresAt", new BsonDateTime(now)));
+        var update = Builders<BsonDocument>.Update
+            .AddToSet("usedTokenHashes", presentedTokenHash)
+            .Set("tokenHash", replacementTokenHash)
+            .Set("expiresAt", new BsonDateTime(expiresAt))
+            .Set("purgeAt", new BsonDateTime(purgeAt));
+        var rotated = await sessions.FindOneAndUpdateAsync(currentToken, update,
+            new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After }, cancellationToken);
+        if (rotated is not null) return Map(rotated);
+
+        // A previously rotated token is replayed: revoke its whole session/family.
+        var replay = Builders<BsonDocument>.Filter.Eq("usedTokenHashes", presentedTokenHash);
+        var replayedSession = await sessions.Find(replay).FirstOrDefaultAsync(cancellationToken);
+        if (replayedSession is not null)
+        {
+            await sessions.DeleteOneAsync(Builders<BsonDocument>.Filter.Eq("_id", replayedSession["_id"]), cancellationToken);
+        }
+        return null;
     }
 
     public async Task<bool> DeleteAsync(string sessionId, string userId, CancellationToken cancellationToken = default)
@@ -249,6 +280,9 @@ public sealed class MongoSessionRepository(IMongoDatabase database) : ISessionRe
             Id = document.GetValue("_id").AsString,
             UserId = document.GetValue("userId").AsString,
             TokenHash = document.GetValue("tokenHash").AsString,
+            UsedTokenHashes = document.TryGetValue("usedTokenHashes", out var usedTokenHashes) && usedTokenHashes.IsBsonArray
+                ? usedTokenHashes.AsBsonArray.Select(value => value.AsString).ToArray()
+                : [],
             CreatedAt = document.GetValue("createdAt").AsBsonDateTime.ToUniversalTime(),
             ExpiresAt = document.GetValue("expiresAt").AsBsonDateTime.ToUniversalTime(),
             PurgeAt = document.GetValue("purgeAt").AsBsonDateTime.ToUniversalTime()

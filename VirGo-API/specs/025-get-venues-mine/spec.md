@@ -20,7 +20,7 @@ Permitir que el propietario cree y mantenga sus salones. Este spec cubre solo `G
 
 | ID | Requerimiento |
 |---|---|
-| RF-01 | Gestión de salones: salones propios. |
+| RF-01 | Gestión de salones: salones propios no eliminados, incluyendo `status` y `publishedAt` nullable. Un `draft` con `publishedAt` es un salón pausado; un `draft` sin `publishedAt` aún no se ha publicado. |
 | RF-02 | Solo el rol `owner` y solo sobre sus salones. |
 
 ## 3. Requerimientos no funcionales

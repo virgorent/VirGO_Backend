@@ -627,3 +627,12 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Qué se hizo:** `POST /api/v1/contact` con o sin sesión (con sesión guarda `userId`); valida nombre, correo y mensaje (10–1000) y aplica el filtro de texto; límite de 5 envíos por IP y 3 por correo por hora (429), con llaves en hash. Lo consume la pantalla de Ayuda de Móvil (`047`).
 - **Evidencia:** `ContactTests` (8 casos); Unit 163, Integration 299 (+3 omitidas sin Redis), Security 38, Contract 24, Database 101.
 - **Costo:** $0.
+
+### 2026-12-07 · Notificaciones push con FCM (spec 105)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** («sí, programa las notificaciones push», 2026-12-07).
+- **Qué se hizo:** `POST /api/v1/devices` y `DELETE /api/v1/devices/{deviceId}`; colección `devices` (token único, máximo 10 por persona). Push asíncrono por la cola: cotización creada (dueño), cotización respondida (cliente), reserva creada (cliente y dueño), reserva confirmada o cancelada por el dueño (cliente, RF-14) y mensaje de chat (otro participante, RF-13). Cada evento crea también su aviso interno.
+- **FCM HTTP v1 sin SDK:** el worker firma un JWT RS256 con la cuenta de servicio de SSM, guarda el token de acceso ~50 min y borra los tokens rechazados (`UNREGISTERED`). Sin cuenta configurada, el envío se apaga sin fallar.
+- **Privacidad:** el cuerpo visible es genérico; nunca lleva nombres, montos ni el texto del mensaje.
+- **Evidencia:** Unit 178, Integration 324 (+3 omitidas sin Redis), Security 38, Contract 28, Database 106.
+- **Pendiente:** el cliente Android (PR de Móvil); desplegar y crear la colección `devices` en producción; prueba con un teléfono real.

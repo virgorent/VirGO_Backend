@@ -1,0 +1,68 @@
+{
+  "collection": "devices",
+  "validationLevel": "strict",
+  "validationAction": "error",
+  "validator": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "title": "devices",
+      "required": [
+        "_id",
+        "userId",
+        "token",
+        "platform",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "_id": {
+          "bsonType": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "userId": {
+          "bsonType": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "token": {
+          "bsonType": "string",
+          "maxLength": 512
+        },
+        "platform": {
+          "bsonType": "string",
+          "enum": [
+            "android"
+          ]
+        },
+        "appVersion": {
+          "bsonType": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "bsonType": "date"
+        },
+        "updatedAt": {
+          "bsonType": "date"
+        }
+      }
+    }
+  },
+  "indexes": [
+    {
+      "name": "token_1_unique",
+      "key": {
+        "token": 1
+      },
+      "options": {
+        "unique": true
+      }
+    },
+    {
+      "name": "userId_1_updatedAt_-1",
+      "key": {
+        "userId": 1,
+        "updatedAt": -1
+      },
+      "options": {}
+    }
+  ]
+}

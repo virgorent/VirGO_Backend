@@ -114,6 +114,7 @@ public sealed class BookingHandler(IVenueRepository venues, IBookingRepository b
                 {
                     ["bookingId"] = booking.Id,
                     ["clientId"] = booking.ClientId,
+                    ["ownerId"] = venue.OwnerId,
                     ["folio"] = booking.Folio,
                     ["date"] = booking.Date
                 },

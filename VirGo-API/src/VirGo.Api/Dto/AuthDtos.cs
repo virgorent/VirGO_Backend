@@ -2,6 +2,8 @@ namespace VirGo.Api.Dto;
 
 public sealed record LoginRequest(string? Email, string? Password);
 
+public sealed record RefreshRequest(string? RefreshToken);
+
 /// <summary>`Role` es opcional: `client` (por omisión), `owner` o `provider`. Nunca `admin`.</summary>
 public sealed record RegisterRequest(string? Name, string? Email, string? Password, string? Phone, string? Role = null);
 

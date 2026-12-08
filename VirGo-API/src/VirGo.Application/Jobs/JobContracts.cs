@@ -10,6 +10,11 @@ public static class JobTypes
     public const string BookingCreated = "booking.created";
     public const string EmailSend = "email.send";
     public const string QuotesExpire = "quotes.expire";
+    public const string QuoteCreated = "quote.created";
+    public const string QuoteAnswered = "quote.answered";
+    public const string PushSend = "push.send";
+    public const string BookingConfirmed = "booking.confirmed";
+    public const string BookingCancelled = "booking.cancelled";
 }
 
 public sealed record JobMessage(
