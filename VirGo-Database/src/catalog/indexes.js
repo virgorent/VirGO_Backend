@@ -10,8 +10,13 @@ export const INDEXES = {
   ],
   sessions: [
     index('tokenHash_1_unique', { tokenHash: 1 }, { unique: true }),
+    index('usedTokenHashes_1', { usedTokenHashes: 1 }),
     index('userId_1', { userId: 1 }),
     index('purgeAt_ttl', { purgeAt: 1 }, { expireAfterSeconds: 0 })
+  ],
+  devices: [
+    index('token_1_unique', { token: 1 }, { unique: true }),
+    index('userId_1_updatedAt_-1', { userId: 1, updatedAt: -1 })
   ],
   paymentCards: [
     index('userId_1', { userId: 1 }),

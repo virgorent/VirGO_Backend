@@ -9,7 +9,7 @@
 | Fecha | 2026-11-05 |
 | Grupo | Cancelar reservación |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.9 |
-| Consumido por Móvil | `010-reservaciones` |
+| Consumido por Móvil | PR #54 `BookingsApi` no declara cancelación; requiere coordinación móvil |
 | Plan | [plan.md](plan.md) · Tareas: [task.md](task.md) · Verificación: [check.md](check.md) |
 
 ## 1. Contexto y objetivo
@@ -21,7 +21,7 @@ Cancelar una reservación según la política. Este spec cubre solo `POST /api/v
 | ID | Requerimiento |
 |---|---|
 | RF-01 | Cancelar reservación: cancelar según la política. |
-| RF-02 | Con 30 días o más se reembolsa el 50% del anticipo; con menos, nada. |
+| RF-02 | La API no calcula ni declara reembolso monetario sin una política aprobada; cancelar no implica que se haya reembolsado un monto. |
 | RF-03 | Elimina `venueDates` por `venueId`, `date` y `bookingId`; si no coincide, aborta. |
 | RF-04 | Es una transacción. |
 
@@ -36,6 +36,8 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 | CA-01 | **Dado** una persona autenticada con permiso, **cuando** llama a `POST /api/v1/bookings/:id/cancel` con datos válidos, **entonces** recibe 200. |
 | CA-02 | **Dado** una solicitud sin token o con uno inválido, **cuando** llega, **entonces** recibe 401 en Problem Details. |
 | CA-03 | **Dado** un recurso de otra persona o inexistente, **cuando** se solicita, **entonces** recibe 403 o 404, sin revelar datos. |
+| CA-04 | **Dado** que la app del PR #54 no declara una operación de cancelación en `BookingsApi`, **cuando** se actualiza este endpoint, **entonces** no se lo presenta como integrado en Móvil ni se cambia su ruta sin una actualización coordinada del cliente. |
+| CA-05 | **Dado** que no hay política aprobada, **cuando** la reservación se cancela, **entonces** la respuesta no promete ni emite un reembolso calculado. |
 
 ## 5. Fuera de alcance
 
@@ -47,3 +49,4 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 | # | Pregunta | Responsable |
 |---|---|---|
 | P-01 | Reprogramar (C33): `VirGo-Database` lo marca pendiente y no tiene endpoint. | Equipo |
+| P-02 | La política de cancelación/reembolso no está aprobada. ¿Qué estados, actor, ventana temporal y montos de reembolso aplican? Hasta resolverla, no fijar porcentaje ni automatizar un reembolso. | Equipo |

@@ -519,7 +519,15 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
   - `065`: `/expire` exige el rol `admin`, que **no existe**; nadie puede llamarlo. Las cotizaciones vencen con el worker.
 - **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
 - **Costo:** $0.
-- **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.
+- **Pendiente al abrir el hallazgo:** retirar `/expire` e implementar RF-04 y RF-05 de `063` (seguimiento registrado abajo).
+
+### 2026-12-02 · Idempotencia y vigencia de respuestas de cotización (specs 063/065/905)
+
+- **Qué se hizo:** `/accept` requiere `Idempotency-Key` (1–128 caracteres); el mismo key repite el 200 y otro key sobre la misma cotización responde 409. La aceptación y la reserva respetan `response.validUntil` (15 días después de la respuesta del propietario).
+- **Vencimiento:** worker `quotes.expire` expira respuestas vencidas o cotizaciones cuya fecha de evento ya pasó; se retiró el endpoint HTTP `/expire`.
+- **Persistencia:** `acceptanceIdempotencyKey` opcional, máximo 128 caracteres, en `quotes`.
+- **Evidencia local:** build sin advertencias; Integration 189/189 (+3 omitidas sin Redis), Unit 61/61, Database 101/101, Contract 24/24, Security 38/38, Performance 3/3; export de esquema 22/22 y validador 0 diferencias.
+- **Pendiente:** revisión, CI, merge y prueba tras despliegue.
 
 ### 2026-12-02 · Salones cercanos a la ubicación (spec 111)
 
@@ -619,3 +627,12 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Qué se hizo:** `POST /api/v1/contact` con o sin sesión (con sesión guarda `userId`); valida nombre, correo y mensaje (10–1000) y aplica el filtro de texto; límite de 5 envíos por IP y 3 por correo por hora (429), con llaves en hash. Lo consume la pantalla de Ayuda de Móvil (`047`).
 - **Evidencia:** `ContactTests` (8 casos); Unit 163, Integration 299 (+3 omitidas sin Redis), Security 38, Contract 24, Database 101.
 - **Costo:** $0.
+
+### 2026-12-07 · Notificaciones push con FCM (spec 105)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** («sí, programa las notificaciones push», 2026-12-07).
+- **Qué se hizo:** `POST /api/v1/devices` y `DELETE /api/v1/devices/{deviceId}`; colección `devices` (token único, máximo 10 por persona). Push asíncrono por la cola: cotización creada (dueño), cotización respondida (cliente), reserva creada (cliente y dueño), reserva confirmada o cancelada por el dueño (cliente, RF-14) y mensaje de chat (otro participante, RF-13). Cada evento crea también su aviso interno.
+- **FCM HTTP v1 sin SDK:** el worker firma un JWT RS256 con la cuenta de servicio de SSM, guarda el token de acceso ~50 min y borra los tokens rechazados (`UNREGISTERED`). Sin cuenta configurada, el envío se apaga sin fallar.
+- **Privacidad:** el cuerpo visible es genérico; nunca lleva nombres, montos ni el texto del mensaje.
+- **Evidencia:** Unit 178, Integration 324 (+3 omitidas sin Redis), Security 38, Contract 28, Database 106.
+- **Pendiente:** el cliente Android (PR de Móvil); desplegar y crear la colección `devices` en producción; prueba con un teléfono real.

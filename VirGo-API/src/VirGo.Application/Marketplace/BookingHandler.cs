@@ -45,7 +45,7 @@ public sealed class BookingHandler(IVenueRepository venues, IBookingRepository b
         if (!string.IsNullOrWhiteSpace(command.QuoteId))
         {
             quote = await quotes.FindVisibleAsync(command.QuoteId, command.ClientId, [], cancellationToken);
-            if (!IsBookable(quote, command, venue.Id))
+            if (!IsBookable(quote, command, venue.Id, now))
             {
                 return new(null, true);
             }
@@ -114,6 +114,7 @@ public sealed class BookingHandler(IVenueRepository venues, IBookingRepository b
                 {
                     ["bookingId"] = booking.Id,
                     ["clientId"] = booking.ClientId,
+                    ["ownerId"] = venue.OwnerId,
                     ["folio"] = booking.Folio,
                     ["date"] = booking.Date
                 },
@@ -123,11 +124,12 @@ public sealed class BookingHandler(IVenueRepository venues, IBookingRepository b
         return new(booking, false);
     }
 
-    private static bool IsBookable(Quote? quote, CreateBookingCommand command, string venueId) =>
+    private static bool IsBookable(Quote? quote, CreateBookingCommand command, string venueId, DateTime now) =>
         quote is not null
         && quote.ClientId == command.ClientId
         && quote.Status == "answered"
         && quote.Response is not null
+        && (quote.Response.ValidUntil ?? quote.UpdatedAt.AddDays(15)) > now
         && string.Equals(quote.TargetType, "venue", StringComparison.OrdinalIgnoreCase)
         && quote.TargetId == venueId
         && quote.EventDate == command.Date;

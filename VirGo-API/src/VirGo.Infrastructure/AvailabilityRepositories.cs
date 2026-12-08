@@ -41,6 +41,11 @@ public sealed class InMemoryVenueAvailabilityRepository : IVenueAvailabilityRepo
         }
     }
 
+    internal void RemoveFutureBlocks(string venueId, DateOnly after)
+    {
+        lock (dates) dates.RemoveAll(item => item.Record.VenueId == venueId && item.Record.Kind == "blocked" && item.Record.Date > after);
+    }
+
     public Task<IReadOnlyList<VenueDateRecord>> ListAsync(
         string venueId,
         DateOnly from,

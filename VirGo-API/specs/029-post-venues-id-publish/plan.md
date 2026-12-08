@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `029-post-venues-id-publish` |
-| Endpoint | `POST /api/v1/venues/:id/publish` |
+| Endpoint | `POST /api/v1/venues/:id/publish` y `POST /api/v1/venues/:id/unpublish` |
 | Versión | 1.0.0 |
-| Estado | Borrador; **requiere decisión** |
+| Estado | Aprobado por Móvil/producto; implementación en curso |
 | Fecha | 2026-11-05 |
 | Grupo | Gestión de salones |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.5 |
@@ -16,13 +16,19 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/venues/:id/publish` | Sí | 200 | 401, 404, 429, 500 |
+| `POST` | `/api/v1/venues/:id/publish` | Rol owner | 200 | 401, 404, 409, 429, 500 |
+| `POST` | `/api/v1/venues/:id/unpublish` | Rol owner | 200 | 401, 404, 409, 429, 500 |
 
 El cuerpo exacto se toma de `API-HANDOFF.md` §9.5. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
 
 ## 2. Reglas
 
 - Solo el rol `owner` y solo sobre sus salones.
+- `unpublish` hace la transición `published → draft`; llamar sobre un salón que no está publicado devuelve 409.
+- Ni `publish` ni `unpublish` aceptan `status=deleted`.
+- Publicar fija `publishedAt` UTC; despublicar conserva `publishedAt`. `GET /venues/mine` lo devuelve para que Móvil distinga `draft` nuevo de salón pausado.
+- Despublicar no toca cotizaciones abiertas.
+- Ambas transiciones invalidan la lista del dueño, detalle y versión del catálogo.
 
 ## 3. Datos
 
@@ -51,7 +57,9 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 | `categories` | array | ✅ | — |
 | `rating` | object | ✅ | — |
 | `verified` | bool | ✅ | — |
-| `status` | string, enum: draft, review, published | ✅ | — |
+| `status` | string, enum: draft, review, published, deleted | ✅ | — |
+| `publishedAt` | date | ➖ | — |
+| `deletedAt` | date | ➖ | — |
 | `allies` | array | ✅ | — |
 | `createdAt` | date | ✅ | — |
 | `updatedAt` | date | ✅ | — |

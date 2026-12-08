@@ -18,6 +18,8 @@
 | CA-01 | Prueba | ⏳ |
 | CA-02 | Prueba | ⏳ |
 | CA-03 | Prueba | ⏳ |
+| CA-04 | `BookingsApi` de PR #54 no declara cancelación; integración coordinada pendiente | ⏳ |
+| CA-05 | Sin política aprobada no se promete ni se emite reembolso | ⏳ |
 
 ## 3. Pruebas
 
@@ -28,6 +30,7 @@
 | Seguridad | Totales: — | ⏳ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
+| Política de cancelación/reembolso | P-02 aprobada antes de aplicar reembolsos | ⛔ P-02 abierta |
 | Validación de longitudes | ➖ Sin cuerpo | ➖ |
 
 ## 4. PR y despliegue

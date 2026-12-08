@@ -117,13 +117,14 @@ Cada consulta se resuelve con **una** lectura que usa un índice.
 | `_id` | UUID | Es el `sid` del JWT (spec `003`) |
 | `userId` | UUID | Dueño de la sesión |
 | `tokenHash` | string | SHA-256 del token de sesión; **índice único** |
+| `usedTokenHashes` | [string] | Hashes SHA-256 de refresh tokens rotados; detectar reuse y revocar la sesión |
 | `device` | string | «Android 14 · Pixel 7» |
 | `expiresAt` | Date | 30 días |
 | `revokedAt` | Date | ➖ Al cerrar sesión (spec `004`) |
 | `purgeAt` | Date | `expiresAt` + 7 días; **índice TTL** |
 | `createdAt` | Date | |
 
-**Índices:** `{ tokenHash: 1 }` único · `{ userId: 1 }` · `{ purgeAt: 1 }` TTL.
+**Índices:** `{ tokenHash: 1 }` único · `{ usedTokenHashes: 1 }` · `{ userId: 1 }` · `{ purgeAt: 1 }` TTL.
 
 #### `paymentCards`
 
@@ -160,7 +161,9 @@ Es un **documento completo**: las fotos, los servicios, las categorías, los mon
 | `floorPlanUrl` / `tour360Url` | string | ➖ | Plano y tour 360° |
 | `allies` | [objeto] | ➖ | `[{ providerId, name, category }]`: aliados activos (desnormalizado) |
 | `verified` | bool | ✅ | Insignia |
-| `status` | string | ✅ | `draft`, `review` o `published` |
+| `status` | string | ✅ | `draft`, `review`, `published` o `deleted` (baja lógica terminal) |
+| `publishedAt` | Date | ➖ | Última publicación UTC; se conserva cuando se pausa (`status=draft`) |
+| `deletedAt` | Date | ➖ | Fecha UTC de la baja lógica |
 | `rating` | objeto | ✅ | `{ average, count }`: se actualiza al publicar cada reseña |
 | `createdAt` / `updatedAt` | Date | ✅ | |
 
@@ -371,7 +374,7 @@ Las preguntas frecuentes (C40), las ideas de decoración por tema (C17) y los ca
 | Campo | Valores |
 |---|---|
 | `role` | client, owner, provider |
-| `venues.status` / `providers.status` | draft, review, published / draft, published |
+| `venues.status` / `providers.status` | draft, review, published, deleted / draft, published |
 | `zone` | Juriquilla, Centro, El Refugio, Santa Fe, Antea, Jurica, Corregidora, El Marqués |
 | `categories` (salón) | Jardines, Alberca, Elegante, Haciendas, Infantil |
 | `amenities` | Parking, Pista, A/C, Planta, Pet friendly, Alberca, Área infantil, Cocina |

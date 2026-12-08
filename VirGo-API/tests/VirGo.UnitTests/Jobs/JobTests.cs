@@ -6,9 +6,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using VirGo.Application.Abstractions;
 using VirGo.Application.Email;
 using VirGo.Application.Jobs;
+using VirGo.Application.Push;
 using VirGo.Domain.Marketplace;
 using VirGo.Infrastructure;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Infrastructure.Push;
 using VirGo.Worker;
 
 namespace VirGo.UnitTests.Jobs;
@@ -51,7 +53,7 @@ public sealed class JobTests
     public async Task BookingCreatedCreatesAnUnreadNoticeFor90Days()
     {
         var notices = new InMemoryNoticeRepository();
-        await new BookingCreatedHandler(notices, new FixedClock(Now)).HandleAsync(BookingCreated());
+        await new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now)).HandleAsync(BookingCreated());
 
         var notice = Assert.Single(notices.Notices);
         Assert.Equal("238b0bd9-52c0-5976-86f0-b2b4a220b44a", notice.Id);
@@ -66,7 +68,7 @@ public sealed class JobTests
     public async Task BookingCreatedTwiceKeepsASingleNotice()
     {
         var notices = new InMemoryNoticeRepository();
-        var handler = new BookingCreatedHandler(notices, new FixedClock(Now));
+        var handler = new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now));
 
         await handler.HandleAsync(BookingCreated());
         await handler.HandleAsync(BookingCreated());
@@ -78,7 +80,7 @@ public sealed class JobTests
     public async Task RepeatedBookingCreatedEventKeepsOneDeterministicNotice()
     {
         var notices = new InMemoryNoticeRepository();
-        var handler = new BookingCreatedHandler(notices, new FixedClock(Now));
+        var handler = new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now));
         var expectedId = DeterministicNoticeIds.ForBookingCreated(ValidBookingId).ToString("D");
 
         await handler.HandleAsync(BookingCreated());
@@ -173,14 +175,15 @@ public sealed class JobTests
             QuotesExpireHandler.MexicoCityToday(DateTime.Parse(utc, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal)));
 
     [Fact]
-    public async Task QuotesExpireOnlyTouchesOpenQuotesWithAPastEventDate()
+    public async Task QuotesExpireOpenQuotesWithPastEventsOrOlderThanFifteenDays()
     {
         var quotes = new InMemoryQuoteRepository();
         await quotes.AddAsync(Quote("past-sent", "sent", "2026-11-10"));
         await quotes.AddAsync(Quote("past-answered", "answered", "2026-11-01"));
         await quotes.AddAsync(Quote("past-accepted", "accepted", "2026-11-10"));
         await quotes.AddAsync(Quote("today-sent", "sent", "2026-11-11"));
-        await quotes.AddAsync(Quote("future-sent", "sent", "2027-01-01"));
+        await quotes.AddAsync(Quote("future-sent", "sent", "2027-01-01", 1));
+        await quotes.AddAsync(Quote("stale-future-answered", "answered", "2027-01-01", 16));
         var handler = new QuotesExpireHandler(quotes, new FixedClock(Now), NullLogger<QuotesExpireHandler>.Instance);
 
         await handler.HandleAsync(new JobMessage(JobTypes.QuotesExpire));
@@ -191,6 +194,7 @@ public sealed class JobTests
         Assert.Equal("accepted", status["past-accepted"]);
         Assert.Equal("sent", status["today-sent"]);
         Assert.Equal("sent", status["future-sent"]);
+        Assert.Equal("expired", status["stale-future-answered"]);
         Assert.Equal(0, await quotes.ExpireBeforeAsync(QuotesExpireHandler.MexicoCityToday(Now), Now));
     }
 
@@ -243,8 +247,11 @@ public sealed class JobTests
         Assert.Single(services.GetRequiredService<InMemoryNoticeRepository>().Notices);
     }
 
+    private static PushDispatcher NoPush() =>
+        new(new InMemoryDeviceRepository(), new DisabledPushSender(NullLogger<DisabledPushSender>.Instance), NullLogger<PushDispatcher>.Instance);
+
     private static JobDispatcher Dispatcher(InMemoryNoticeRepository notices) => new(
-        [new BookingCreatedHandler(notices, new FixedClock(Now))],
+        [new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now))],
         NullLogger<JobDispatcher>.Instance);
 
     private static JobMessage EmailSend(string template = EmailTemplates.PasswordReset) => new(
@@ -258,7 +265,7 @@ public sealed class JobTests
         },
         "corr-2");
 
-    private static Quote Quote(string id, string status, string eventDate) => new()
+    private static Quote Quote(string id, string status, string eventDate, int createdDaysAgo = 1) => new()
     {
         Id = id,
         ClientId = "client-1",
@@ -270,9 +277,14 @@ public sealed class JobTests
         EventDate = eventDate,
         Guests = 100,
         RequestedServices = [],
+        Response = status == "answered" ? new QuoteResponse
+        {
+            Total = 1000m,
+            ValidUntil = Now.AddDays(-createdDaysAgo).AddDays(15)
+        } : null,
         Status = status,
-        CreatedAt = Now.AddDays(-30),
-        UpdatedAt = Now.AddDays(-30)
+        CreatedAt = Now.AddDays(-createdDaysAgo),
+        UpdatedAt = Now.AddDays(-createdDaysAgo)
     };
 
     private static ServiceProvider WorkerServices(IEmailSender sender)

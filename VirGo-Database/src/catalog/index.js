@@ -1,5 +1,6 @@
 import { INDEXES } from './indexes.js';
 import {
+  devicesValidator,
   passwordResetsValidator,
   paymentCardsValidator,
   sessionsValidator,
@@ -42,6 +43,7 @@ const definitions = [
   ['users', usersValidator],
   ['passwordResets', passwordResetsValidator],
   ['sessions', sessionsValidator],
+  ['devices', devicesValidator],
   ['paymentCards', paymentCardsValidator],
   ['venues', venuesValidator],
   ['venueDates', venueDatesValidator],

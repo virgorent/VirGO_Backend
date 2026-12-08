@@ -16,6 +16,11 @@ public sealed class InMemoryFavoriteRepository : IFavoriteRepository
         lock (gate) favorites.RemoveAll(favorite => favorite.UserId == userId || targetIds.Contains(favorite.TargetId, StringComparer.Ordinal));
     }
 
+    internal void RemoveVenue(string venueId)
+    {
+        lock (gate) favorites.RemoveAll(favorite => favorite.TargetType == "venue" && favorite.TargetId == venueId);
+    }
+
     public Task<IReadOnlyList<Favorite>> ListAsync(string userId, PageRequest page, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

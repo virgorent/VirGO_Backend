@@ -6,6 +6,7 @@ using VirGo.Application.Abstractions;
 using VirGo.Application.Auth;
 using VirGo.Application.Common;
 using VirGo.Application.Jobs;
+using VirGo.Application.Push;
 using VirGo.Application.Messaging;
 using VirGo.Application.Moderation;
 using VirGo.Domain.Messaging;
@@ -23,6 +24,7 @@ public sealed class ConversationsController(
     IConversationTargetResolver targets,
     IUserRepository users,
     INoticeRepository notices,
+    IJobPublisher jobs,
     IClock clock) : ControllerBase
 {
     public const int MaxTextLength = 1000;
@@ -165,6 +167,9 @@ public sealed class ConversationsController(
             CreatedAt = now,
             PurgeAt = now.Add(NoticeRetention)
         }, cancellationToken);
+
+        // 105 RF-13: push al otro participante, sin el texto del mensaje (pantalla de bloqueo).
+        await jobs.PublishAsync(PushJobs.Create(recipient, PushMessages.MessageCreated(conversation.Id)), cancellationToken);
         return message;
     }
 

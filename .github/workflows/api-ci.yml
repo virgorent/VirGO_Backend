@@ -48,6 +48,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - "127.0.0.1:6379:6379"
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     defaults:
       run:
         working-directory: VirGo-API
@@ -64,8 +74,18 @@ jobs:
         run: dotnet build VirGo.slnx -c Release --no-restore -warnaserror
       - name: Unit tests
         run: dotnet test tests/VirGo.UnitTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
+      - name: Prepare Integration results
+        shell: bash
+        run: |
+          rm -rf tests/VirGo.IntegrationTests/TestResults/current
+          mkdir -p tests/VirGo.IntegrationTests/TestResults/current
       - name: Integration tests
-        run: dotnet test tests/VirGo.IntegrationTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
+        env:
+          VIRGO_TEST_REDIS: "127.0.0.1:6379"
+        run: dotnet test tests/VirGo.IntegrationTests -c Release --no-build --results-directory tests/VirGo.IntegrationTests/TestResults/current --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
+      - name: Assert Redis tests passed
+        if: always()
+        run: python tools/assert_redis_tests.py tests/VirGo.IntegrationTests/TestResults/current
       - name: Security tests
         run: dotnet test tests/VirGo.SecurityTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
       - name: Contract tests

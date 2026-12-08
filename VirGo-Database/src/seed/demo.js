@@ -36,6 +36,7 @@ export const DEMO_IDS = {
   event: demoId('event:boda'),
   conversation: demoId('conversation:venue'),
   session: demoId('session:client'),
+  device: demoId('device:client'),
   card: demoId('card:client'),
   passwordReset: demoId('password-reset:client'),
   favorite: demoId('favorite:venue'),
@@ -378,6 +379,17 @@ const buildDocuments = () => ({
       purgeAt: EXPIRES_AT,
       device: 'Demo Android',
       revokedAt: null
+    }
+  ],
+  devices: [
+    {
+      _id: DEMO_IDS.device,
+      userId: DEMO_IDS.client,
+      token: 'demo-fcm-token-no-real',
+      platform: 'android',
+      appVersion: '0.3.1',
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT
     }
   ],
   paymentCards: [

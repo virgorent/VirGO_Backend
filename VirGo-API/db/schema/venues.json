@@ -258,8 +258,15 @@
           "enum": [
             "draft",
             "review",
-            "published"
+            "published",
+            "deleted"
           ]
+        },
+        "publishedAt": {
+          "bsonType": "date"
+        },
+        "deletedAt": {
+          "bsonType": "date"
         },
         "allies": {
           "bsonType": "array",

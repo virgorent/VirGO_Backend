@@ -13,6 +13,7 @@ namespace VirGo.Api.Controllers;
 [Route("api/v1/auth")]
 public sealed class AuthController(
     LoginHandler loginHandler,
+    RefreshHandler refreshHandler,
     RegisterHandler registerHandler,
     LogoutHandler logoutHandler,
     PasswordRecoveryHandler recoveryHandler) : ControllerBase
@@ -104,21 +105,24 @@ public sealed class AuthController(
         }
 
         var result = outcome.Result!;
-        return Ok(new
+        return Ok(TokenResponse(result));
+    }
+
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Refresh(RefreshRequest? request, CancellationToken cancellationToken)
+    {
+        var token = request?.RefreshToken;
+        if (string.IsNullOrWhiteSpace(token) || token.Length > RefreshHandler.MaxRefreshTokenLength)
         {
-            accessToken = result.AccessToken,
-            tokenType = "Bearer",
-            expiresIn = 900,
-            refreshToken = result.RefreshToken,
-            refreshTokenExpiresAt = result.RefreshTokenExpiresAt,
-            user = new
+            return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
-                id = result.User.Id,
-                name = result.User.Name,
-                email = result.User.Email,
-                role = result.User.Role.ToString().ToLowerInvariant()
-            }
-        });
+                ["refreshToken"] = [$"refreshToken es obligatorio y no puede superar {RefreshHandler.MaxRefreshTokenLength} caracteres."]
+            });
+        }
+
+        var result = await refreshHandler.HandleAsync(token, cancellationToken);
+        return result is null ? InvalidRefreshToken() : Ok(TokenResponse(result));
     }
 
     [HttpPost("logout")]
@@ -237,6 +241,38 @@ public sealed class AuthController(
             ContentTypes = ["application/problem+json"]
         };
     }
+
+    private ObjectResult InvalidRefreshToken()
+    {
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status401Unauthorized,
+            Title = "El token de renovación no es válido o ya expiró.",
+            Instance = Request.Path
+        };
+        problem.Extensions["traceId"] = HttpContext.TraceIdentifier;
+        return new ObjectResult(problem)
+        {
+            StatusCode = StatusCodes.Status401Unauthorized,
+            ContentTypes = ["application/problem+json"]
+        };
+    }
+
+    private static object TokenResponse(LoginResult result) => new
+    {
+        accessToken = result.AccessToken,
+        tokenType = "Bearer",
+        expiresIn = 900,
+        refreshToken = result.RefreshToken,
+        refreshTokenExpiresAt = result.RefreshTokenExpiresAt,
+        user = new
+        {
+            id = result.User.Id,
+            name = result.User.Name,
+            email = result.User.Email,
+            role = result.User.Role.ToString().ToLowerInvariant()
+        }
+    };
 
     /// <summary>Roles que una persona puede elegir al registrarse; sin rol es `client`.</summary>
     private static bool TryParsePublicRole(string? value, out UserRole role)

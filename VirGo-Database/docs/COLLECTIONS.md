@@ -48,10 +48,10 @@ Todas las colecciones usan validacion estricta. Los importes monetarios son `Dec
 
 ### sessions
 
-- `_id`, `userId`, `tokenHash`, `createdAt`, `expiresAt`, `purgeAt`, `device`, `revokedAt`.
-- `device` y `revokedAt` son opcionales; `revokedAt` acepta `Date` o `null`.
+- `_id`, `userId`, `tokenHash`, `usedTokenHashes`, `createdAt`, `expiresAt`, `purgeAt`, `device`, `revokedAt`.
+- `device`, `revokedAt` y `usedTokenHashes` son opcionales; `revokedAt` acepta `Date` o `null`.
 - TTL sobre `purgeAt`.
-- Indices: `tokenHash_1_unique`, `userId_1`, `purgeAt_ttl`.
+- Indices: `tokenHash_1_unique`, `usedTokenHashes_1`, `userId_1`, `purgeAt_ttl`.
 
 ### paymentCards
 
