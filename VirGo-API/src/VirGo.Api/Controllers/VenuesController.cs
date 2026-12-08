@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using VirGo.Application.Abstractions;
 using VirGo.Api.Dto;
 using VirGo.Api.Paging;
 using VirGo.Application.Common;
@@ -15,7 +16,8 @@ namespace VirGo.Api.Controllers;
 [Route("api/v1/venues")]
 public sealed class VenuesController(
     IVenueRepository venues,
-    IVenueAvailabilityRepository availability) : ControllerBase
+    IVenueAvailabilityRepository availability,
+    IClock clock) : ControllerBase
 {
     // Spec 031 RF-03: from y to son inclusivos y el rango cubre como máximo 366 días.
     private const int MaxAvailabilityRangeDays = 366;
@@ -133,6 +135,7 @@ public sealed class VenuesController(
                 photos = venue.Photos,
                 location = Location(venue),
                 status = venue.Status,
+                publishedAt = venue.PublishedAt,
                 rating = new { average = venue.RatingAverage, count = venue.RatingCount }
             })
         });
@@ -207,6 +210,38 @@ public sealed class VenuesController(
         return venue is null
             ? NotFound()
             : Ok(new { id = venue.Id, status = venue.Status });
+    }
+
+    [HttpPost("{id}/unpublish")]
+    [Authorize(Roles = "owner")]
+    public async Task<IActionResult> Unpublish(string id, CancellationToken cancellationToken)
+    {
+        var ownerId = User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(ownerId) || !Guid.TryParse(id, out var parsedId)) return NotFound();
+        var result = await venues.UnpublishAsync(parsedId.ToString("D"), ownerId, clock.UtcNow, cancellationToken);
+        return result switch
+        {
+            VenueUnpublishResult.Unpublished => Ok(new { id = parsedId.ToString("D"), status = "draft" }),
+            VenueUnpublishResult.NotPublished => Problem(statusCode: StatusCodes.Status409Conflict, title: "El salón no está publicado."),
+            _ => NotFound()
+        };
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "owner")]
+    public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
+    {
+        var ownerId = User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(ownerId) || !Guid.TryParse(id, out var parsedId)) return NotFound();
+        var now = clock.UtcNow;
+        var todayMexico = now.AddHours(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var result = await venues.DeleteAsync(parsedId.ToString("D"), ownerId, todayMexico, now, cancellationToken);
+        return result switch
+        {
+            VenueDeletionResult.Deleted => NoContent(),
+            VenueDeletionResult.ActiveBookings => Problem(statusCode: StatusCodes.Status409Conflict, title: "Cancela las reservaciones activas antes de eliminar el salón."),
+            _ => NotFound()
+        };
     }
 
     [HttpPatch("{id}")]

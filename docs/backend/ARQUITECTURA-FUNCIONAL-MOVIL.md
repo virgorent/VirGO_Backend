@@ -97,8 +97,8 @@ Columnas: **datos** que muestra · **acciones** · **validaciones** en la app (e
 | Pantalla | Datos | Acciones | Validaciones | Estados | Endpoints |
 |---|---|---|---|---|---|
 | Inicio | Salones, solicitudes nuevas, próximas reservaciones | Ir a secciones | — | C, E, V | `GET /venues/mine`, `GET /quotes`, `GET /bookings` |
-| Mis salones | Salones con estado (borrador, publicado) | Registrar, editar, publicar | — | C, E, V | `GET /venues/mine`, `POST /venues/:id/publish` |
-| Editar salón (asistente) | Formulario por pasos | Guardar borrador, publicar | Nombre ≥ 3 y ≤ 100; nombre corto ≤ 20; descripción 20–2000; dirección 5–200; zona requerida; capacidad 10–5000; precio > 0; servicios 1–100 caracteres | C, E (`403`, `404`, `400`, red), P (fotos) | `POST /venues`, `PATCH /venues/:id`, `POST /venues/:id/publish` |
+| Mis salones | Salones con estado (borrador, publicado) | Registrar, editar, publicar, despublicar, eliminar | — | C, E, V | `GET /venues/mine`, `POST /venues/:id/publish`, `POST /venues/:id/unpublish`, `DELETE /venues/:id` |
+| Editar salón (asistente) | Formulario por pasos | Guardar borrador, publicar/despublicar | Nombre ≥ 3 y ≤ 100; nombre corto ≤ 20; descripción 20–2000; dirección 5–200; zona requerida; capacidad 10–5000; precio > 0; servicios 1–100 caracteres | C, E (`403`, `404`, `400`, red), P (fotos) | `POST /venues`, `PATCH /venues/:id`, `POST /venues/:id/publish`, `POST /venues/:id/unpublish` |
 | Calendario | Mes con días reservados y bloqueados | Bloquear y desbloquear un día | Motivo requerido; nota ≤ 200 | C, E (día ya no libre, salón ya no existe), V | `GET /venues/mine`, `GET /bookings`, `GET /venues/:id/availability`, `POST/DELETE …/blocks` |
 | Solicitudes · Detalle | Pestañas nuevas/respondidas; datos del cliente y del evento | Responder | Total requerido > 0; anticipo ≤ total; nota ≤ 1000 | C, E (ya respondida, `403`, `404`, `400`), V | `GET /quotes`, `GET /quotes/:id`, `POST /quotes/:id/response` |
 | Precios · Montajes | Precio base, mínimos, % fin de semana y temporada, montajes | Guardar | Porcentajes 0–100 | C, E, P (plano) | `GET /venues/mine`, `PATCH /venues/:id` |
@@ -244,6 +244,10 @@ aplicación, o Amazon SES. La credencial vive **solo** en SSM Parameter Store / 
 | `POST /venues` | owner | 🟡 | Registrar salón (borrador) |
 | `PATCH /venues/:id` | owner del salón | 🟡 (incompleto) | Editar salón, Precios, Montajes |
 | `POST /venues/:id/publish` | owner del salón | 🟡 | Publicar → `{ id, status }` |
+| `POST /venues/:id/unpublish` | owner del salón | 🟡 | Despublicar publicado a draft → `{ id, status }` |
+| `DELETE /venues/:id` | owner del salón | 🟡 | Baja lógica; 409 si conserva reservas activas |
+| `POST /venues/:id/unpublish` | owner del salón | 🟡 | Despublicar `published → draft` → `{ id, status }` |
+| `DELETE /venues/:id` | owner del salón | 🟡 | Baja lógica terminal; 409 si hay reservas activas |
 
 **Respuesta del catálogo** (`VenueDto`): `id, name, shortName, zone, capacity, price { baseAmount, unit }, categories[], photos[] (URL), rating { average, count }, location { type: "Point", coordinates: [lng, lat] }`. Solo `status = published`.
 
@@ -484,7 +488,7 @@ colaboradores, verificación obligatoria de cuenta, formulario de contacto (`con
 | Pantalla | Acciones | Endpoints |
 |---|---|---|
 | Inicio | Resumen de salones, solicitudes, próximas reservas | `GET /venues/mine`, `GET /quotes`, `GET /bookings` |
-| Mis salones · Editar salón | Registrar, editar, fotos, publicar | `GET /venues/mine`, `POST /venues`, `PATCH /venues/:id`, `POST /venues/:id/publish`, `POST /uploads` |
+| Mis salones · Editar salón | Registrar, editar, fotos, publicar/despublicar, eliminar | `GET /venues/mine`, `POST /venues`, `PATCH /venues/:id`, `POST /venues/:id/publish`, `POST /venues/:id/unpublish`, `DELETE /venues/:id`, `POST /uploads` |
 | Calendario | Ver reservadas, bloquear/desbloquear | `GET /venues/:id/availability`, `POST/DELETE …/blocks` |
 | Precios · Montajes | Fin de semana, temporada, montajes, plano | `PATCH /venues/:id` |
 | Solicitudes · Detalle | Responder con total, anticipo y nota | `GET /quotes`, `GET /quotes/:id`, `POST /quotes/:id/response` |

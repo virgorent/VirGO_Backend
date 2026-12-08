@@ -53,7 +53,9 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 | `categories` | array | ✅ | — |
 | `rating` | object | ✅ | — |
 | `verified` | bool | ✅ | — |
-| `status` | string, enum: draft, review, published | ✅ | — |
+| `status` | string, enum: draft, review, published, deleted | ✅ | — |
+| `publishedAt` | date | ➖ | — |
+| `deletedAt` | date | ➖ | — |
 | `allies` | array | ✅ | — |
 | `createdAt` | date | ✅ | — |
 | `updatedAt` | date | ✅ | — |

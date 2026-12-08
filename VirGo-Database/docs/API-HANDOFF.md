@@ -482,7 +482,9 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 | `rating.average` | number | Sí, si `rating` existe | Entre 0 y 5. |
 | `rating.count` | int | Sí, si `rating` existe | Mínimo 0. |
 | `verified` | bool | Sí | Insignia de verificación. |
-| `status` | string | Sí | Enum: `draft`, `review`, `published`. |
+| `status` | string | Sí | Enum: `draft`, `review`, `published`, `deleted`. |
+| `publishedAt` | Date | No | Última publicación UTC; se conserva al pausar en `draft`. |
+| `deletedAt` | Date | No | Fecha UTC de baja lógica; solo existe con `status=deleted`. |
 | `allies` | array de object | No | Puede estar vacío. |
 | `allies[].providerId` | UUID string | Sí, si el elemento existe | Referencia a `providers._id`. |
 | `allies[].name` | string | Sí, si el elemento existe | — |
@@ -496,7 +498,7 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 
 **Referencias:** `ownerId` → `users._id`; `allies[].providerId` → `providers._id`.
 
-**Reglas:** la API debe validar propiedad, coordenadas, transiciones de estado y visibilidad pública. Solo `published` debería aparecer en catálogo público; MongoDB no lo impone. `verified` no tiene flujo definido. No hay borrado físico aprobado.
+**Reglas:** la API debe validar propiedad, coordenadas, transiciones de estado y visibilidad pública. Solo `published` debería aparecer en catálogo público; MongoDB no lo impone. `verified` no tiene flujo definido. Se aprobó baja lógica terminal con `status=deleted`; no se hace borrado físico.
 
 #### `venueDates`
 
@@ -1050,7 +1052,9 @@ La API nunca debe convertir `Decimal128` a `Number` para calcular dinero. Debe u
 
 **IMPLEMENTADO**
 
-- `venues.status`: `draft`, `review`, `published`.
+- `venues.status`: `draft`, `review`, `published`, `deleted`.
+- `venues.deletedAt`: fecha UTC opcional de baja lógica.
+- `venues.publishedAt`: fecha UTC de última publicación; se conserva en estado `draft` al pausar un salón.
 - `providers.status`: `draft`, `published`.
 - Solo `published` debería ser visible en catálogo público.
 - `verified` es un booleano independiente del estado.
@@ -1060,7 +1064,8 @@ La API nunca debe convertir `Decimal128` a `Number` para calcular dinero. Debe u
 - `draft` → `review` → `published` para venues.
 - `draft` → `published` para proveedores.
 - La publicación debe requerir campos mínimos y, si aplica, verificación administrativa.
-- Cambiar de `published` a `draft` debe ocultar el destino sin borrar datos históricos.
+- El dueño puede cambiar `published` a `draft` para ocultar temporalmente el salón; puede publicarlo de nuevo.
+- `deleted` es baja lógica terminal desde la app; no se puede republicar.
 
 **PENDIENTE**
 
@@ -1738,8 +1743,9 @@ La tokenización debe ocurrir en la pasarela o en un componente PCI. La API no d
 | `POST` | `/venues` | Sí | Crear venue en `draft`. |
 | `PATCH` | `/venues/:id` | Sí | Actualizar venue propio. |
 | `POST` | `/venues/:id/submit` | Sí | Enviar a `review`; **PENDIENTE**. |
-| `POST` | `/venues/:id/publish` | Sí | Publicar; **PENDIENTE** por aprobación. |
-| `DELETE` | `/venues/:id` | Sí | Baja lógica; **PENDIENTE**. |
+| `POST` | `/venues/:id/publish` | Sí | Publicar un salón en borrador. |
+| `POST` | `/venues/:id/unpublish` | Sí | Despublicar: `published` → `draft`. |
+| `DELETE` | `/venues/:id` | Sí | Baja lógica terminal tras comprobar bookings activos; conserva historial y fotos. |
 | `GET` | `/venues/:id/availability` | No | Días ocupados/bloqueados en un rango. |
 | `POST` | `/venues/:id/blocks` | Sí | Crear bloqueo manual. |
 | `DELETE` | `/venues/:id/blocks/:blockId` | Sí | Eliminar bloqueo manual. |
@@ -1751,6 +1757,10 @@ La tokenización debe ocurrir en la pasarela o en un componente PCI. La API no d
 **Crear venue:** aceptar los campos de la sección 4.4. Ignorar o rechazar `rating`, `verified`, `createdAt` y `updatedAt` enviados por el cliente. Calcular `rating` en servidor.
 
 **Disponibilidad:** devolver fechas `blocked` y `booked` sin exponer notas privadas ni `bookingId` a usuarios no autorizados. Para un rango, usar `venueDates` y reservaciones confirmadas.
+
+**Baja lógica de venue:** devolver 409 y no mutar nada si hay bookings `pending_payment` o `confirmed` desde hoy inclusive (hora de México). Si no existen, cambiar a `status=deleted`, fijar `deletedAt`, borrar bloqueos futuros, expirar cotizaciones abiertas y quitar favoritos en una transacción; conservar reservas/reseñas pasadas y fotos. Invalidar caché de catálogo/detalle/owner.
+
+**`GET /venues/mine`:** incluir `publishedAt` nullable. Un venue con `status=draft` y `publishedAt != null` está pausado; un borrador nunca publicado tiene `publishedAt = null`. Pausar no cambia cotizaciones abiertas.
 
 **Bloqueo manual propuesto:**
 

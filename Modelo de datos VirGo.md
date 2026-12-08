@@ -161,7 +161,9 @@ Es un **documento completo**: las fotos, los servicios, las categorías, los mon
 | `floorPlanUrl` / `tour360Url` | string | ➖ | Plano y tour 360° |
 | `allies` | [objeto] | ➖ | `[{ providerId, name, category }]`: aliados activos (desnormalizado) |
 | `verified` | bool | ✅ | Insignia |
-| `status` | string | ✅ | `draft`, `review` o `published` |
+| `status` | string | ✅ | `draft`, `review`, `published` o `deleted` (baja lógica terminal) |
+| `publishedAt` | Date | ➖ | Última publicación UTC; se conserva cuando se pausa (`status=draft`) |
+| `deletedAt` | Date | ➖ | Fecha UTC de la baja lógica |
 | `rating` | objeto | ✅ | `{ average, count }`: se actualiza al publicar cada reseña |
 | `createdAt` / `updatedAt` | Date | ✅ | |
 
@@ -372,7 +374,7 @@ Las preguntas frecuentes (C40), las ideas de decoración por tema (C17) y los ca
 | Campo | Valores |
 |---|---|
 | `role` | client, owner, provider |
-| `venues.status` / `providers.status` | draft, review, published / draft, published |
+| `venues.status` / `providers.status` | draft, review, published, deleted / draft, published |
 | `zone` | Juriquilla, Centro, El Refugio, Santa Fe, Antea, Jurica, Corregidora, El Marqués |
 | `categories` (salón) | Jardines, Alberca, Elegante, Haciendas, Infantil |
 | `amenities` | Parking, Pista, A/C, Planta, Pet friendly, Alberca, Área infantil, Cocina |
