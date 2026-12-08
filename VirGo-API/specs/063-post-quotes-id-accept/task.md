@@ -16,6 +16,6 @@
 
 | ID | Tarea | Depende de | Responsable | Verificación | Estado |
 |---|---|---|---|---|---|
-| T6301 | Implementar `POST /api/v1/quotes/:id/accept` | `000`, `010` | `dev-dotnet` | Prueba de integración: 200 (CA-01) | ⏳ |
-| T6302 | Pruebas de repositorio, integración y seguridad | T6301 | `qa` + `seguridad` | Todos los CA en verde | ⏳ |
+| T6301 | Implementar `POST /api/v1/quotes/:id/accept` con `Idempotency-Key` y vigencia de 15 días | `000`, `010` | `dev-dotnet` | Repetición idempotente, clave inválida y vencimiento probados | ✅ |
+| T6302 | Pruebas de repositorio, integración y seguridad | T6301 | `qa` + `seguridad` | Todos los CA en verde | ✅ |
 | T6303 | PR, despliegue, humo y entrega del contrato a Móvil | T6302 | `devops-aws` + `arquitecto` | Humo por HTTPS; `check.md` completo | ⏳ |

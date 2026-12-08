@@ -16,15 +16,16 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/bookings/:id/cancel` | Sí | 200 | 401, 404, 429, 500 |
+| `POST` | `/api/v1/bookings/:id/cancel` | Sí | 200 | 401, 404, 409 |
 
 El cuerpo exacto se toma de `API-HANDOFF.md` §9.9. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
 
 ## 2. Reglas
 
-- Con 30 días o más se reembolsa el 50% del anticipo; con menos, nada.
+- La app PR #54 `BookingsApi` no declara cancelación. El endpoint no se considera integrado por dicha app.
+- P-02 bloquea cualquier porcentaje/ejecución de reembolso hasta que el equipo apruebe la política; no bloquea la transición de cancelación sin reembolso.
 - Elimina `venueDates` por `venueId`, `date` y `bookingId`; si no coincide, aborta.
-- Es una transacción.
+- La transición de booking y liberación de fecha deben ser consistentes; no afirmar atomicidad si el almacenamiento/configuración no la ofrece.
 
 ## 3. Datos
 

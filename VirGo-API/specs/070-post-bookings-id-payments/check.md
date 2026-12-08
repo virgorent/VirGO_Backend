@@ -19,6 +19,7 @@
 | CA-02 | Prueba | ⏳ |
 | CA-03 | Prueba | ⏳ |
 | CA-04 | Prueba | ⏳ |
+| CA-05 | Revisar `BookingsApi` y `EventFinanceRequestDto` de PR #54; confirmar distinción entre booking payments y `externalPayments` | ⏳ |
 
 ## 3. Pruebas
 
@@ -30,6 +31,7 @@
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
 | Validación de longitudes | Límite, límite + 1 y 1500 caracteres | ⏳ |
+| Pago externo/pasarela | No se considera completado por el ledger sandbox; P-01 sigue condicionado | ⏳ |
 
 ## 4. PR y despliegue
 

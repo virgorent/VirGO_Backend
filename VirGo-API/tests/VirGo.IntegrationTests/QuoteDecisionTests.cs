@@ -5,14 +5,15 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using VirGo.Application.Abstractions;
 using VirGo.Application.Auth;
+using VirGo.Application.Marketplace;
 using VirGo.Domain.Auth;
+using VirGo.Domain.Marketplace;
 using Xunit;
 
 namespace VirGo.IntegrationTests;
 
 /// <summary>
-/// Specs 063 (aceptar), 064 (rechazar) y 065 (vencer) de cotizaciones. Solo el cliente dueño de la
-/// cotización decide, y solo cuando el propietario ya respondió (estado <c>answered</c>).
+/// Specs 063 (aceptar), 064 (rechazar) y 065 (vencimiento interno) de cotizaciones.
 /// </summary>
 public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
@@ -26,7 +27,7 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var scenario = await AnsweredQuoteAsync();
 
-        using var response = await scenario.Client.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/{action}", null);
+        using var response = await DecideAsync(scenario.Client, scenario.QuoteId, action, "decision-key-1");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -43,7 +44,7 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var scenario = await SentQuoteAsync();
 
-        using var response = await scenario.Client.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/{action}", null);
+        using var response = await DecideAsync(scenario.Client, scenario.QuoteId, action, "decision-key-1");
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("sent", await StatusAsync(scenario.Client, scenario.QuoteId));
@@ -52,14 +53,13 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
     [Theory]
     [InlineData("accept", "reject", "accepted")]
     [InlineData("reject", "accept", "rejected")]
-    [InlineData("accept", "accept", "accepted")]
     public async Task ADecisionIsFinal(string first, string second, string finalStatus)
     {
         var scenario = await AnsweredQuoteAsync();
-        using var firstResponse = await scenario.Client.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/{first}", null);
+        using var firstResponse = await DecideAsync(scenario.Client, scenario.QuoteId, first, "first-key");
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
 
-        using var secondResponse = await scenario.Client.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/{second}", null);
+        using var secondResponse = await DecideAsync(scenario.Client, scenario.QuoteId, second, "second-key");
 
         Assert.Equal(HttpStatusCode.Conflict, secondResponse.StatusCode);
         Assert.Equal(finalStatus, await StatusAsync(scenario.Client, scenario.QuoteId));
@@ -73,7 +73,7 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
         var scenario = await AnsweredQuoteAsync();
         using var stranger = await ClientAsync(UserRole.Client);
 
-        using var response = await stranger.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/{action}", null);
+        using var response = await DecideAsync(stranger, scenario.QuoteId, action, "stranger-key");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("answered", await StatusAsync(scenario.Client, scenario.QuoteId));
@@ -101,7 +101,7 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         using var client = await ClientAsync(UserRole.Client);
 
-        using var response = await client.PostAsync($"/api/v1/quotes/{Uri.EscapeDataString(quoteId)}/{action}", null);
+        using var response = await DecideAsync(client, Uri.EscapeDataString(quoteId), action, "unknown-key");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -109,7 +109,6 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
     [Theory]
     [InlineData("accept")]
     [InlineData("reject")]
-    [InlineData("expire")]
     public async Task DecisionsRequireAToken(string action)
     {
         using var anonymous = factory.CreateClient();
@@ -121,8 +120,7 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     /// <summary>
-    /// Spec 065: vencer es un proceso interno (rol <c>admin</c>). Ningún rol de la app puede llamarlo, y la
-    /// cotización queda igual. Hoy las cotizaciones vencen con el worker (<c>IQuoteExpiry</c>), no por HTTP.
+    /// Spec 065: vencimiento es interno; no hay endpoint HTTP para expiración.
     /// </summary>
     [Theory]
     [InlineData(UserRole.Client)]
@@ -139,7 +137,7 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
 
         using var response = await caller.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/expire", null);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("answered", await StatusAsync(scenario.Client, scenario.QuoteId));
     }
 
@@ -151,7 +149,7 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
     public async Task AnAcceptedQuoteCannotBeBookedAgain()
     {
         var scenario = await AnsweredQuoteAsync();
-        using var accept = await scenario.Client.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/accept", null);
+        using var accept = await DecideAsync(scenario.Client, scenario.QuoteId, "accept", "booking-conflict-key");
         Assert.Equal(HttpStatusCode.OK, accept.StatusCode);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/bookings")
@@ -163,6 +161,52 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
 
         Assert.Equal(HttpStatusCode.BadRequest, booking.StatusCode);
         Assert.Equal("accepted", await StatusAsync(scenario.Client, scenario.QuoteId));
+    }
+
+    [Fact]
+    public async Task AcceptanceIsIdempotentForTheSameKeyAndRejectsDifferentKeys()
+    {
+        var scenario = await AnsweredQuoteAsync();
+
+        using var first = await DecideAsync(scenario.Client, scenario.QuoteId, "accept", "stable-accept-key");
+        using var replay = await DecideAsync(scenario.Client, scenario.QuoteId, "accept", "stable-accept-key");
+        using var different = await DecideAsync(scenario.Client, scenario.QuoteId, "accept", "other-key");
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, different.StatusCode);
+        Assert.Equal("accepted", await StatusAsync(scenario.Client, scenario.QuoteId));
+    }
+
+    [Fact]
+    public async Task AcceptanceRequiresAnIdempotencyKey()
+    {
+        var scenario = await AnsweredQuoteAsync();
+
+        using var response = await scenario.Client.PostAsync($"/api/v1/quotes/{scenario.QuoteId}/accept", null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("answered", await StatusAsync(scenario.Client, scenario.QuoteId));
+    }
+
+    [Fact]
+    public async Task AcceptanceExpiresAfterFifteenDays()
+    {
+        var scenario = await AnsweredQuoteAsync();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IQuoteRepository>();
+            var clock = scope.ServiceProvider.GetRequiredService<IClock>();
+            var quote = await repository.FindByIdAsync(scenario.QuoteId);
+            Assert.NotNull(quote);
+            var old = CopyQuote(quote!, clock.UtcNow.AddDays(-15));
+            Assert.NotNull(await repository.UpdateAsync(old, "answered"));
+        }
+
+        using var response = await DecideAsync(scenario.Client, scenario.QuoteId, "accept", "expired-quote-key");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("answered", await StatusAsync(scenario.Client, scenario.QuoteId));
     }
 
     private async Task<QuoteScenario> AnsweredQuoteAsync()
@@ -200,6 +244,40 @@ public sealed class QuoteDecisionTests(ApiFactory factory) : IClassFixture<ApiFa
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("status").GetString()!;
     }
+
+    private static async Task<HttpResponseMessage> DecideAsync(HttpClient client, string quoteId, string action, string key)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/quotes/{quoteId}/{action}");
+        if (action == "accept") request.Headers.Add("Idempotency-Key", key);
+        return await client.SendAsync(request);
+    }
+
+    private static Quote CopyQuote(Quote quote, DateTime createdAt) => new()
+    {
+        Id = quote.Id,
+        ClientId = quote.ClientId,
+        ClientName = quote.ClientName,
+        TargetType = quote.TargetType,
+        TargetId = quote.TargetId,
+        TargetName = quote.TargetName,
+        EventId = quote.EventId,
+        EventType = quote.EventType,
+        EventDate = quote.EventDate,
+        Guests = quote.Guests,
+        RequestedServices = quote.RequestedServices,
+        Message = quote.Message,
+        Response = quote.Response is null ? null : new QuoteResponse
+        {
+            Total = quote.Response.Total,
+            Deposit = quote.Response.Deposit,
+            Message = quote.Response.Message,
+            ValidUntil = createdAt.AddDays(15)
+        },
+        Status = quote.Status,
+        AcceptanceIdempotencyKey = quote.AcceptanceIdempotencyKey,
+        CreatedAt = createdAt,
+        UpdatedAt = quote.UpdatedAt
+    };
 
     private static async Task<string> CreatePublishedVenueAsync(HttpClient owner)
     {

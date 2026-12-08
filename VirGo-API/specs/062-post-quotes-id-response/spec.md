@@ -36,6 +36,7 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 | CA-02 | **Dado** una solicitud sin token o con uno inválido, **cuando** llega, **entonces** recibe 401 en Problem Details. |
 | CA-03 | **Dado** un recurso de otra persona o inexistente, **cuando** se solicita, **entonces** recibe 403 o 404, sin revelar datos. |
 | CA-04 | **Dado** un dato inválido o un texto de 1500 caracteres, **cuando** se envía, **entonces** recibe 400 en Problem Details, nunca 500. |
+| CA-05 | **Dado** la app del PR #54, **cuando** llama al contrato de respuesta actualmente publicado, **entonces** el request se mantiene compatible (`total`, `deposit` opcional, `message` opcional) hasta que una migración coordinada a partidas sea aprobada. |
 
 ## 5. Fuera de alcance
 
@@ -46,4 +47,4 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| — | Sin preguntas abiertas | — |
+| P-01 | **Incompatibilidad confirmada:** la pantalla y `QuoteAnswerRequestDto` de PR #54 solo capturan `total`, `deposit?` y `message?`; 109 requiere `items` y `validUntil`. ¿Se aprueba migrar UI/DTO móvil a partidas y definir `validUntil`, o se mantiene el contrato scalar y 109 queda bloqueado? No sintetizar una partida única ni inventar expiración sin aprobación. | API + Móvil + Producto |

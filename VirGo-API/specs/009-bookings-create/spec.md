@@ -13,3 +13,7 @@
 - El servidor calcula total, genera folio `VG-AAAA-NNNN` y crea estado `pending_payment`.
 - Una reservación pendiente no bloquea `venueDates`, según el handoff.
 - La operación inválida devuelve `400` o `404` sin filtrar detalles internos.
+
+## Contrato móvil verificado — PR #54
+
+`BookingsApi.create` envía `venueId`, `date`, `hours` y `quoteId` opcional, además del header `Idempotency-Key`. No envía `eventId` ni `deposit`: el servidor calcula el anticipo predeterminado del 30 %. La respuesta consumida por `BookingDto` incluye `id`, folio, venue, fecha, horas, total, anticipo, estado y fecha de creación. No se requiere cambio de ruta para esta integración.

@@ -347,6 +347,40 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
         }
     }
 
+    public Task<Quote?> AcceptAsync(Quote quote, string expectedStatus, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var index = quotes.FindIndex(item => item.Id == quote.Id && item.Status == expectedStatus);
+            if (index < 0) return Task.FromResult<Quote?>(null);
+            var accepted = CopyWithAcceptanceKey(quote, idempotencyKey);
+            quotes[index] = accepted;
+            return Task.FromResult<Quote?>(accepted);
+        }
+    }
+
+    private static Quote CopyWithAcceptanceKey(Quote quote, string key) => new()
+    {
+        Id = quote.Id,
+        ClientId = quote.ClientId,
+        ClientName = quote.ClientName,
+        TargetType = quote.TargetType,
+        TargetId = quote.TargetId,
+        TargetName = quote.TargetName,
+        EventId = quote.EventId,
+        EventType = quote.EventType,
+        EventDate = quote.EventDate,
+        Guests = quote.Guests,
+        RequestedServices = quote.RequestedServices,
+        Message = quote.Message,
+        Response = quote.Response,
+        Status = quote.Status,
+        AcceptanceIdempotencyKey = key,
+        CreatedAt = quote.CreatedAt,
+        UpdatedAt = quote.UpdatedAt
+    };
+
     public IReadOnlyList<Quote> Snapshot()
     {
         lock (gate)
@@ -365,7 +399,9 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
             for (var index = 0; index < quotes.Count; index++)
             {
                 var quote = quotes[index];
-                if (quote.Status is "sent" or "answered" && string.CompareOrdinal(quote.EventDate, cutoff) < 0)
+                if ((quote.Status is "sent" or "answered")
+                    && (string.CompareOrdinal(quote.EventDate, cutoff) < 0
+                        || quote.Status == "answered" && (quote.Response?.ValidUntil ?? quote.UpdatedAt.AddDays(15)) <= now))
                 {
                     quotes[index] = new Quote
                     {
@@ -383,6 +419,7 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
                         Message = quote.Message,
                         Response = quote.Response,
                         Status = "expired",
+                        AcceptanceIdempotencyKey = quote.AcceptanceIdempotencyKey,
                         CreatedAt = quote.CreatedAt,
                         UpdatedAt = now
                     };
@@ -849,6 +886,39 @@ public sealed class MongoQuoteRepository(IMongoDatabase database) : IQuoteReposi
         return result.ModifiedCount == 0 ? null : quote;
     }
 
+    public async Task<Quote?> AcceptAsync(Quote quote, string expectedStatus, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("_id", quote.Id),
+            Builders<BsonDocument>.Filter.Eq("status", expectedStatus));
+        var update = Builders<BsonDocument>.Update
+            .Set("status", quote.Status)
+            .Set("updatedAt", new BsonDateTime(quote.UpdatedAt))
+            .Set("acceptanceIdempotencyKey", idempotencyKey);
+        var result = await quotes.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
+        if (result.ModifiedCount == 0) return null;
+        return new Quote
+        {
+            Id = quote.Id,
+            ClientId = quote.ClientId,
+            ClientName = quote.ClientName,
+            TargetType = quote.TargetType,
+            TargetId = quote.TargetId,
+            TargetName = quote.TargetName,
+            EventId = quote.EventId,
+            EventType = quote.EventType,
+            EventDate = quote.EventDate,
+            Guests = quote.Guests,
+            RequestedServices = quote.RequestedServices,
+            Message = quote.Message,
+            Response = quote.Response,
+            Status = quote.Status,
+            AcceptanceIdempotencyKey = idempotencyKey,
+            CreatedAt = quote.CreatedAt,
+            UpdatedAt = quote.UpdatedAt
+        };
+    }
+
     private static Quote Map(BsonDocument document)
     {
         var target = document.GetValue("target", new BsonDocument()).AsBsonDocument;
@@ -868,6 +938,7 @@ public sealed class MongoQuoteRepository(IMongoDatabase database) : IQuoteReposi
             Message = document.TryGetValue("message", out var message) ? message.AsString : null,
             Response = document.TryGetValue("response", out var response) && response.IsBsonDocument ? QuoteResponseDocument.To(response.AsBsonDocument) : null,
             Status = document.GetValue("status", "sent").AsString,
+            AcceptanceIdempotencyKey = document.TryGetValue("acceptanceIdempotencyKey", out var key) ? key.AsString : null,
             CreatedAt = document.GetValue("createdAt").ToUniversalTime(),
             UpdatedAt = document.GetValue("updatedAt").ToUniversalTime()
         };
