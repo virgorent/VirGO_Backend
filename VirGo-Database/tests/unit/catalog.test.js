@@ -15,6 +15,7 @@ const expectedCollections = [
   'users',
   'passwordResets',
   'sessions',
+  'devices',
   'paymentCards',
   'venues',
   'venueDates',
@@ -59,9 +60,9 @@ const findNamedProperties = (node, name, found = []) => {
   return found;
 };
 
-test('declara exactamente las 22 colecciones aprobadas', () => {
+test('declara exactamente las 23 colecciones aprobadas', () => {
   assert.deepEqual(COLLECTION_NAMES, expectedCollections);
-  assert.equal(COLLECTIONS.length, 22);
+  assert.equal(COLLECTIONS.length, 23);
 });
 
 test('no declara config, migraciones ni locks', () => {
@@ -309,10 +310,10 @@ test('monthlyStats usa _id determinista', () => {
 
 test('declara los conteos de indices aprobados', () => {
   const allIndexes = COLLECTIONS.flatMap((collection) => collection.indexes);
-  assert.equal(allIndexes.length, 38);
+  assert.equal(allIndexes.length, 40);
   assert.equal(
     allIndexes.filter((index) => index.options.unique === true).length,
-    12
+    13
   );
   assert.equal(
     allIndexes.filter((index) => index.options.partialFilterExpression).length,

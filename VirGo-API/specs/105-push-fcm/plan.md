@@ -2,7 +2,7 @@
 
 ## 1. Diseño
 
-1. Añadir la colección `pushDevices` con `deviceId`, índice único por `token` e índice por `userId`.
+1. Añadir la colección `devices` (catálogo de `VirGo-Database` → `db/schema/devices.json`) con `_id` como `deviceId`, índice único por `token` e índice por `userId` + `updatedAt`.
 2. Añadir `POST /api/v1/devices` y `DELETE /api/v1/devices/{deviceId}` en la API. El token solo viaja en el cuerpo del POST.
 3. Aplicar límites de tamaño, máximo aproximado de 10 dispositivos por usuario y rate limit en `POST /devices`.
 4. Crear contratos de job para `quote.answered`, `quote.created`, `booking.created` y `push.send`, con `{type, id}` como datos de navegación.

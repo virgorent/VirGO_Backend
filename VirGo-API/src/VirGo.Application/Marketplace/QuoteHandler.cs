@@ -1,10 +1,11 @@
 using System.Globalization;
 using VirGo.Application.Abstractions;
+using VirGo.Application.Jobs;
 using VirGo.Domain.Marketplace;
 
 namespace VirGo.Application.Marketplace;
 
-public sealed class QuoteHandler(IVenueRepository venues, IQuoteRepository quotes, IClock clock)
+public sealed class QuoteHandler(IVenueRepository venues, IQuoteRepository quotes, IClock clock, IJobPublisher jobs)
 {
     public async Task<QuoteCreationResult> HandleAsync(CreateQuoteCommand command, CancellationToken cancellationToken = default)
     {
@@ -45,6 +46,12 @@ public sealed class QuoteHandler(IVenueRepository venues, IQuoteRepository quote
             UpdatedAt = now
         };
         await quotes.AddAsync(quote, cancellationToken);
+        // 105 RF-07: aviso y push al dueño, fuera de la petición (la cola nunca lanza).
+        await jobs.PublishAsync(new JobMessage(JobTypes.QuoteCreated, new Dictionary<string, string>
+        {
+            ["quoteId"] = quote.Id,
+            ["ownerId"] = venue.OwnerId
+        }), cancellationToken);
         return new(quote, false);
     }
 

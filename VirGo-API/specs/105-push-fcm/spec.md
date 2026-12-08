@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `105-push-fcm` |
-| Versión | 0.1.0 |
-| Estado | Borrador |
+| Versión | 0.2.0 |
+| Estado | Aprobado por Karasu (2026-12-07) |
 | Fecha | 2026-11-30 |
 | Constitución | v1.3.0 (propuesta) |
 | Dependencias | `099-colas-sqs`, `902-observabilidad`, `905-tareas-programadas` |
@@ -39,6 +39,8 @@ La bandeja `notices` ya informa eventos dentro de la aplicación, pero no despie
 | RF-09 | La entrega push es asíncrona mediante `099-colas-sqs`; la petición HTTP no espera a FCM. |
 | RF-10 | El worker usa FCM HTTP v1 con una cuenta de servicio de Firebase cargada desde SSM Parameter Store SecureString. |
 | RF-11 | Si FCM falla, el worker registra el error, aplica reintento limitado y envía el mensaje a DLQ según la política de `099`. |
+| RF-13 | Cuando se envía un mensaje de chat, se crea el `notice` interno y se envía push al otro participante (`type: message`, `id` = conversación). Agregado al implementar: el chat (`084`–`089`) llegó después de este spec. |
+| RF-14 | Cuando el propietario cambia una reserva con `PATCH /api/v1/bookings/{id}/status`: `confirmed` crea un `notice` (`kind: booking`) y envía push «Reserva confirmada» al cliente; `cancelled` crea un `notice` (`kind: cancellation`) y envía push «Reserva cancelada» al cliente. Datos `{type: booking, id}`; la respuesta no espera a FCM. Pedido por Móvil y aprobado por Karasu con el push. |
 | RF-12 | `token` tiene máximo 512 caracteres, `appVersion` máximo 20 caracteres y cada usuario puede tener aproximadamente 10 dispositivos activos. `POST /devices` tiene rate limit. |
 
 ## 4. Contratos
@@ -70,6 +72,11 @@ Los jobs llevan solo identificadores y datos mínimos; nunca contraseñas, token
 | `quote.answered` | `quote.clientId` | `Cotización respondida` | `{ "type": "quote", "id": "{quoteId}" }` |
 | `quote.created` | propietario del venue | `Nueva solicitud de cotización` | `{ "type": "quote", "id": "{quoteId}" }` |
 | `booking.created` | cliente y propietario | `Reserva creada` | `{ "type": "booking", "id": "{bookingId}" }` |
+| `booking.confirmed` | cliente | `Reserva confirmada` | `{ "type": "booking", "id": "{bookingId}" }` |
+| `booking.cancelled` | cliente | `Reserva cancelada` | `{ "type": "booking", "id": "{bookingId}" }` |
+| `message.created` (`push.send`) | el otro participante | `Nuevo mensaje` | `{ "type": "message", "id": "{conversationId}" }` |
+
+El canal de Android es `virgo_avisos`. El cuerpo visible es genérico: nunca incluye nombres, montos ni el texto del mensaje.
 
 El `notice` interno sigue siendo la fuente histórica. El push es una entrega adicional y no debe impedir guardar el aviso ni completar la operación principal. La notificación no muestra datos personales en la pantalla de bloqueo; el cuerpo visible es genérico y los datos `{type, id}` se procesan solo al abrir la aplicación.
 
