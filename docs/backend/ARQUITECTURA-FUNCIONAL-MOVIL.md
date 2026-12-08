@@ -513,15 +513,16 @@ colaboradores, verificación obligatoria de cuenta, formulario de contacto (`con
 
 ## 4. Modelo de datos (MongoDB)
 
-Las 22 colecciones ya tienen esquema en `VirGo-API/db/schema/`. Resumen con lo que toca a cada módulo y los
+Las 23 colecciones ya tienen esquema en `VirGo-API/db/schema/`. Resumen con lo que toca a cada módulo y los
 **cambios necesarios** detectados al comparar con la app:
 
 | Colección | Campos clave | Índices | Cambio necesario |
 |---|---|---|---|
 | `users` | `name, email, passwordHash, role, phone, isVerified, failedLoginCount, lockoutEndsAt, unreadNotices, city, defaultGuests, providerId` | `email` (único) | — |
 | `sessions` | `userId, tokenHash, expiresAt, purgeAt, device, revokedAt` | `tokenHash`, `userId`, TTL `purgeAt` | — |
+| `devices` | `userId, token, platform, appVersion` | `token` (único), `userId + updatedAt` | Registrar token push; solo `android` |
 | `passwordResets` | `userId, codeHash, expiresAt, attempts` | `userId` (único), TTL `expiresAt` | Agregar `purpose` (`reset|verify`) si se usa para verificar correo |
-| `venues` | `ownerId, name, shortName, description, address, zone, location, capacity, price { base, unit, minHours, weekendPct, highSeasonPct, highSeasonMonths }, services[], photos[{ url, order }], setups, floorPlanUrl, categories, rating, verified, status` | `2dsphere + status`, `ownerId`, `status + zone + categories` | Guardar de verdad `price.*Pct`, `highSeasonMonths` y `setups` en `PATCH` |
+| `venues` | `ownerId, name, shortName, description, address, zone, location, capacity, price { base, unit, minHours, weekendPct, highSeasonPct, highSeasonMonths }, services[], photos[{ url, order }], setups, floorPlanUrl, categories, rating, verified, status, publishedAt, deletedAt` | `2dsphere + status`, `ownerId`, `status + zone + categories` | Guardar `price.*Pct`, `highSeasonMonths`, `setups`, `publishedAt` y `deletedAt`; baja lógica con `status=deleted` |
 | `venueDates` | `venueId, date, kind (blocked|booked), reason, note, bookingId` | `venueId + date` (único) | Devolver `_id` como `id` en `availability` |
 | `bookings` | `folio, clientId, clientName, eventId, quoteId, idempotencyKey, venue { venueId, name, photoUrl }, date, hours, total, deposit, status, payments[]` | `folio` (único), `clientId + date`, `clientId + idempotencyKey`, `venue.venueId + date` | — |
 | `counters` | `_id` (p. ej. `booking-2026`), `next` | — | Usar para el folio |
@@ -540,7 +541,7 @@ Las 22 colecciones ya tienen esquema en `VirGo-API/db/schema/`. Resumen con lo q
 | `monthlyStats` | `targetType, targetId, month, visits, requests, bookings` | `target + month` (único) | Solo si se agrega `GET /stats/me` |
 | `paymentCards` · `contactMessages` | — | — | Fuera del MVP |
 
-**Relaciones principales:** `users 1–N venues` (owner) · `users 1–1 providers` · `venues 1–N venueDates` ·
+**Relaciones principales:** `users 1–N venues` (owner) · `users 1–N devices` · `users 1–1 providers` · `venues 1–N venueDates` ·
 `users(client) 1–N quotes N–1 (venue|provider)` · `quotes 1–0..1 bookings` · `users(client) 1–N events 1–N eventGuests/eventTasks` ·
 `users 1–N favorites` · `conversations 1–N messages` · `(venue|provider) 1–N reviews` · `providers 1–N gigs`.
 

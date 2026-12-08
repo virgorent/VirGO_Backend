@@ -17,7 +17,7 @@ Mantener el contrato de datos de VirGo en MongoDB de forma versionada, verificab
 
 ### Catalogo
 
-`src/catalog` declara las 22 colecciones y sus validadores. Cada coleccion tiene:
+`src/catalog` declara las 23 colecciones y sus validadores. Cada coleccion tiene:
 
 - `name`.
 - `validator`.
@@ -25,7 +25,7 @@ Mantener el contrato de datos de VirGo en MongoDB de forma versionada, verificab
 
 Los validadores se agrupan por dominio para mantenerlos revisables:
 
-- `accounts.js`: usuarios, resets, sesiones y tarjetas.
+- `accounts.js`: usuarios, resets, sesiones, dispositivos y tarjetas.
 - `venues.js`: venues y disponibilidad.
 - `providers.js`: proveedores y gigs.
 - `planning.js`: eventos, invitados, tareas y favoritos.
@@ -67,7 +67,7 @@ Antes de escribir, `applyPlan` valida que cada accion sea `createCollection`, `c
 
 `src/export/schema.js` transforma cada coleccion del catalogo al contrato de `VirGo-API`:
 
-- `buildApiSchemas` produce los 22 documentos.
+- `buildApiSchemas` produce los 23 documentos.
 - `writeApiSchemas` escribe JSON determinista con LF y salto final.
 - `checkApiSchemas` detecta archivos faltantes, distintos o extra sin escribir.
 
@@ -75,7 +75,7 @@ Antes de escribir, `applyPlan` valida que cada accion sea `createCollection`, `c
 
 ### Seed DEMO
 
-`src/seed/demo.js` construye un conjunto ficticio y determinista para las 22
+`src/seed/demo.js` construye un conjunto ficticio y determinista para las 23
 colecciones. Los `_id` se derivan de un hash estable, de modo que `replaceOne`
 con `upsert` no duplica documentos. `src/cli/seed-demo.js` expone:
 

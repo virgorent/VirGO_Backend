@@ -8,7 +8,7 @@ npm test
 
 Verifican, sin MongoDB:
 
-- Las 22 colecciones exactas.
+- Las 23 colecciones exactas.
 - Ausencia de `config`, migraciones y locks.
 - Validadores raiz.
 - `additionalProperties: false` en `users` y `paymentCards`.
@@ -38,10 +38,10 @@ Verifican, sin MongoDB:
 - Identidad de cluster estable sin credenciales ni query.
 - `verify.ok` frente a `verify.exactMatch` con excepciones aprobadas.
 - Fallo parcial con operaciones aplicadas, accion fallida e invalidacion del plan.
-- Seed DEMO con las 22 colecciones, IDs deterministas y bloqueo en production.
+- Seed DEMO con las 23 colecciones, IDs deterministas y bloqueo en production.
 - Conteo de documentos DEMO y rechazo de la base `virgo`.
 
-Resultado verificado: 82 pruebas aprobadas.
+Resultado historico registrado: 82 pruebas aprobadas. No se reejecuto la suite para esta correccion documental.
 
 ## Integracion
 
@@ -63,9 +63,11 @@ npm run test:integration
 
 Las pruebas crean una base `virgo_test_*` y la eliminan al terminar. Nunca usan `virgo_dev` ni `virgo`.
 
+Los conteos de 23 colecciones y 40 indices que aparecen en la cobertura siguiente describen la cobertura declarada por la suite, no una ejecucion realizada en esta revision. Los resultados historicos de 82 pruebas unitarias y 29 de integracion no se reejecutaron.
+
 Cobertura:
 
-- Creacion de las 22 colecciones y 38 indices.
+- Creacion de las 23 colecciones y 40 indices.
 - Verificacion sin deriva.
 - Idempotencia de la segunda ejecucion.
 - Email unico, `maxLength` y campos extra rechazados en `users`.
@@ -90,15 +92,21 @@ Cobertura:
 - Bloqueo de un indice con el mismo nombre y distinta definicion.
 - TTL faltante en production bloqueado hasta aprobar la excepcion; luego se
   restaura el indice.
-- Seed DEMO idempotente sobre las 22 colecciones.
+- Seed DEMO idempotente sobre las 23 colecciones.
 - Limpieza DEMO selectiva que conserva documentos ajenos.
 - Repeticion del seed despues de la limpieza.
 
-Resultado verificado: 29 pruebas aprobadas contra MongoDB 8 local, incluida la
-creacion del esquema, las nuevas guardas, la aprobacion TTL y el waiver de nombre
-distinto. El MongoDB local se detuvo al terminar.
+Resultado historico registrado: 29 pruebas aprobadas contra MongoDB 8 local,
+incluida la creacion del esquema, las nuevas guardas, la aprobacion TTL y el
+waiver de nombre distinto. El MongoDB local se detuvo al terminar. No se
+reejecuto la suite para esta correccion documental.
 
-## CLI verificado
+## CLI: resultados historicos
+
+Los resultados siguientes corresponden a la ejecucion historica con 22
+colecciones y 38 indices; no se reejecutaron para esta correccion documental.
+Con el catalogo actual se espera `plan` con 23 colecciones, 40 indices y 63
+operaciones totales, pendiente de revalidacion.
 
 - `plan` sobre base vacia: 22 colecciones y 38 indices.
 - `apply --yes`: 60 operaciones y verificacion OK.
@@ -117,9 +125,11 @@ npm run db:export:api:check
 python ..\VirGo-API\db\tools\check_schema.py
 ```
 
-Resultado verificado: 22 archivos sin diferencias y `22 colecciones, 0 diferencias`.
+Resultado historico registrado: 22 archivos sin diferencias y
+`22 colecciones, 0 diferencias`. El catalogo actual espera 23 archivos; la
+reejecucion de `db:export:api:check` queda pendiente.
 
-## MongoDB Atlas DEV verificado
+## MongoDB Atlas DEV: verificación histórica
 
 Fecha de ejecución: 2026-11-09 01:08:51 -06:00.
 
@@ -135,3 +145,8 @@ Fecha de ejecución: 2026-11-09 01:08:51 -06:00.
 - Documentos: 0 antes y después; no hubo pérdida de datos.
 
 No se ejecutaron operaciones sobre la base de producción.
+
+Los resultados de esta seccion corresponden al catalogo de 22 colecciones y 38
+indices vigente el 2026-11-09. El catalogo actual declara 23 colecciones, 40
+indices secundarios, 13 unicos y 63 totales; la revalidacion de `virgo_dev` queda
+pendiente y no se afirma en este documento.

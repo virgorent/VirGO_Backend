@@ -6,13 +6,13 @@ Este repositorio no contiene la API de VirGo. No crea ni modifica `VirGo-API`, n
 
 ## Estado
 
-- 22 colecciones declaradas.
+- 23 colecciones declaradas.
 - Validadores estrictos con `validationLevel: strict` y `validationAction: error`.
-- 38 indices secundarios: 12 unicos, 2 parciales y 4 TTL.
+- 40 indices secundarios: 13 unicos, 2 parciales y 4 TTL.
 - Inicializador idempotente con modos `plan`, `validate` y `apply`.
 - Huellas de catalogo y plan, waivers por indice y aprobaciones TTL.
 - Verificador de deriva con `ok` y `exactMatch`, y exportador determinista de esquemas para `VirGo-API`.
-- 82 pruebas unitarias y 29 de integracion verificadas contra MongoDB 8 local.
+- Resultado historico registrado: 82 pruebas unitarias y 29 de integracion contra MongoDB 8 local; no reejecutadas despues de la actualizacion del catalogo a 23/40.
 - Seed DEMO idempotente con IDs deterministas y limpieza selectiva; nunca se ejecuta en production.
 - TLS obligatorio para Atlas; el override inseguro solo se permite en development/test local.
 - Sin credenciales ni secretos en el repositorio.
@@ -148,7 +148,7 @@ src/
     enums.js           Valores permitidos
     helpers.js         Helpers de $jsonSchema
     indexes.js         Indices declarados
-    index.js           Catalogo de las 22 colecciones
+    index.js           Catalogo de las 23 colecciones
   cli/                 plan/apply/verify/inspect/export
   config/              Carga y validacion de entorno
   connection/          Cliente MongoDB

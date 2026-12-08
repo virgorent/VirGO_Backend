@@ -5,7 +5,7 @@
 ### Alcance
 
 - Proyecto independiente de base de datos; no se modifica ni duplica `VirGo-API`.
-- 22 colecciones aprobadas.
+- 23 colecciones aprobadas.
 - Sin `config`, migraciones ni locks.
 - Sin datos reales de negocio; el seed DEMO es ficticio y opcional.
 - El inicializador no ejecuta operaciones destructivas; el purge DEMO solo elimina sus propios `_id`.
@@ -26,6 +26,9 @@
 ### Esquema
 
 - `quotes.updatedAt` obligatorio y BSON `Date`.
+- `devices` almacena tokens push; `token` es unico, `platform` solo acepta `android` y `appVersion` es opcional.
+- `venues.status` incluye `deleted` como baja logica terminal; `deletedAt` es opcional.
+- `venues.publishedAt` conserva la ultima publicacion al pausar en `draft`.
 - Todos los strings libres tienen `maxLength`.
 - `passwordResets` usa `codeHash` y `attempts`; `userId` es unico.
 - `providers` usa `pricing` y `responseTime`; `basePrice` no existe.
@@ -71,7 +74,7 @@
 - `sessions.purgeAt`.
 - `notices.purgeAt` a 90 dias.
 - `assistantMessages.purgeAt` a 30 dias.
-- Sin TTL para `venueDates`, `gigs` ni `contactMessages`.
+- Sin TTL para `venueDates`, `gigs`, `devices` ni `contactMessages`.
 
 ### Operacion
 

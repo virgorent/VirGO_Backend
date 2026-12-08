@@ -23,15 +23,22 @@ al ejecutar el CLI con una credencial autorizada.
 
 El catalogo local declara, como objetivo:
 
-- 22 colecciones.
-- 38 indices secundarios.
-- 60 indices totales incluido `_id_`.
-- 12 indices unicos.
+- 23 colecciones.
+- 40 indices secundarios.
+- 63 indices totales incluido `_id_`.
+- 13 indices unicos.
 - 2 indices parciales.
 - 4 indices TTL.
 - 1 indice geoespacial.
 
 Este es el contrato esperado, no el inventario real de `virgo`.
+
+Si `db:plan:prod` confirma que `virgo` sigue en 22 colecciones y 38 indices, el
+delta esperado es: crear `devices`, crear `devices.token_1_unique`, crear
+`devices.userId_1_updatedAt_-1` y ejecutar `collMod` sobre `venues` para aplicar
+el validador vigente. Estas operaciones son una inferencia condicional; el plan
+real, sus huellas y el inventario inspeccionado son la unica fuente para el
+apply.
 
 ## Autorizacion necesaria
 
@@ -89,8 +96,8 @@ base `virgo`; su limpieza es selectiva por `_id`.
 
 | Control | Criterio |
 | --- | --- |
-| Colecciones | 22 esperadas; cualquier diferencia requiere explicacion |
-| Indices secundarios | 38 esperados; conflictos de clave u opciones bloquean el apply |
+| Colecciones | 23 esperadas; cualquier diferencia requiere explicacion |
+| Indices secundarios | 40 esperados; conflictos de clave u opciones bloquean el apply |
 | Indices extra o nombres distintos | Bloquean hasta contar con waiver por indice; no se renombran ni eliminan |
 | TTL faltante o adicional | En produccion requiere aprobacion especifica con `maxDeletion` suficiente |
 | Huellas | `catalogFingerprint` y `planFingerprint` deben coincidir con el estado actual |

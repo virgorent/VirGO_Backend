@@ -9,6 +9,7 @@ Todas las colecciones usan validacion estricta. Los importes monetarios son `Dec
 | `users` | Cuentas y roles | `email` unico | No |
 | `passwordResets` | Codigos de recuperacion | `userId` unico; `expiresAt` | `expiresAt` |
 | `sessions` | Sesiones activas | `tokenHash` unico; `userId`; `purgeAt` | `purgeAt` |
+| `devices` | Dispositivos para notificaciones push | `token` unico; `userId + updatedAt` | No |
 | `paymentCards` | Tarjetas tokenizadas | `userId`; `userId` unico parcial | No |
 | `venues` | Catalogo de venues | geo + estado; `ownerId`; estado/zona/categorias | No |
 | `venueDates` | Fechas bloqueadas o reservadas | `venueId + date` unico | No |
@@ -53,6 +54,14 @@ Todas las colecciones usan validacion estricta. Los importes monetarios son `Dec
 - TTL sobre `purgeAt`.
 - Indices: `tokenHash_1_unique`, `userId_1`, `purgeAt_ttl`.
 
+### devices
+
+- `_id`, `userId`, `token`, `platform`, `appVersion`, `createdAt`, `updatedAt`.
+- `userId` referencia a `users._id`; `token` es unico y de maximo 512 caracteres.
+- `platform` solo acepta `android`; `appVersion` es opcional y de maximo 20 caracteres.
+- Indices: `token_1_unique`, `userId_1_updatedAt_-1`.
+- No tiene TTL.
+
 ### paymentCards
 
 - `_id`, `userId`, `brand`, `last4`, `expMonth`, `expYear`, `gatewayToken`, `isDefault`.
@@ -62,6 +71,8 @@ Todas las colecciones usan validacion estricta. Los importes monetarios son `Dec
 ### venues
 
 - Incluye `ownerId`, datos de catalogo, `location` GeoJSON, capacidad, precio, servicios, fotos, categorias, rating, estado y aliados.
+- `status` acepta `draft`, `review`, `published` y `deleted`; la baja es logica.
+- `publishedAt` y `deletedAt` son opcionales; `publishedAt` conserva la ultima publicacion al pausar en `draft`.
 - `amenities` y `allies` son opcionales. `allies[].category` usa `PROVIDER_CATEGORIES`; `zone` usa `ZONES`.
 - `price.base` es `Decimal128`.
 - Indices: `location_2dsphere_status_1`, `ownerId_1`, `status_1_zone_1_categories_1`.
