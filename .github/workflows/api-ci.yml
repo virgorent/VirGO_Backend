@@ -70,10 +70,67 @@ jobs:
         run: dotnet test tests/VirGo.SecurityTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
       - name: Contract tests
         run: dotnet test tests/VirGo.ContractTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
+      - name: Report tool unit tests
+        run: python -m unittest discover -s tools/tests -p "test_*.py"
+      - name: Start MongoDB replica set
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker rm -f virgo-mongo-rs >/dev/null 2>&1 || true
+
+          docker run -d --name virgo-mongo-rs \
+            -p 127.0.0.1:27018:27018 \
+            mongo:8.0.38 --replSet rs0 --bind_ip_all --port 27018
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if docker exec virgo-mongo-rs mongosh --port 27018 --quiet \
+              --eval 'db.runCommand({ ping: 1 }).ok' 2>/dev/null | grep -q 1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            echo "MongoDB no respondio al ping."
+            docker logs virgo-mongo-rs
+            exit 1
+          fi
+
+          if ! docker exec virgo-mongo-rs mongosh --port 27018 --quiet \
+            --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27018"}]})'; then
+            echo "No se pudo iniciar el replica set."
+            docker logs virgo-mongo-rs
+            exit 1
+          fi
+
+          primary=false
+          for attempt in $(seq 1 30); do
+            if docker exec virgo-mongo-rs mongosh --port 27018 --quiet \
+              --eval 'db.hello().isWritablePrimary' 2>/dev/null | grep -q true; then
+              primary=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$primary" != true ]; then
+            echo "MongoDB no alcanzo el estado primary."
+            docker logs virgo-mongo-rs
+            exit 1
+          fi
+      - name: Prepare Database results
+        shell: bash
+        run: |
+          rm -rf tests/VirGo.DatabaseTests/TestResults/current
+          mkdir -p tests/VirGo.DatabaseTests/TestResults/current
       - name: Database tests
         env:
-          VIRGO_MONGO_REPLICA_URI: ${{ secrets.VIRGO_MONGO_REPLICA_URI }}
-        run: dotnet test tests/VirGo.DatabaseTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
+          VIRGO_MONGO_REPLICA_URI: mongodb://127.0.0.1:27018/?replicaSet=rs0
+        run: dotnet test tests/VirGo.DatabaseTests -c Release --no-build --results-directory tests/VirGo.DatabaseTests/TestResults/current --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
+      - name: Assert Mongo replica test passed
+        if: always()
+        run: python tools/assert_mongo_test.py tests/VirGo.DatabaseTests/TestResults/current
       - name: Performance baseline
         run: dotnet test tests/VirGo.PerformanceTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
       - name: Test report
@@ -88,6 +145,10 @@ jobs:
             VirGo-API/**/TestResults/**/*.trx
             VirGo-API/**/TestResults/**/coverage.cobertura.xml
             VirGo-API/test-report.md
+      - name: Stop MongoDB replica set
+        if: always()
+        shell: bash
+        run: docker rm -f virgo-mongo-rs >/dev/null 2>&1 || true
 
   api-iac:
     needs: changes
