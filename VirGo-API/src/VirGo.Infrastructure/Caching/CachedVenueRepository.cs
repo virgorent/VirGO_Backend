@@ -92,6 +92,22 @@ public sealed class CachedVenueRepository(IVenueRepository inner, ICacheService 
         return venue;
     }
 
+    public async Task<VenueDeletionResult> DeleteAsync(string venueId, string ownerId, string todayMexico, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var result = await inner.DeleteAsync(venueId, ownerId, todayMexico, now, cancellationToken);
+        if (result == VenueDeletionResult.Deleted)
+            await InvalidateOwnerAsync(cache, ownerId, [venueId], cancellationToken);
+        return result;
+    }
+
+    public async Task<VenueUnpublishResult> UnpublishAsync(string venueId, string ownerId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var result = await inner.UnpublishAsync(venueId, ownerId, now, cancellationToken);
+        if (result == VenueUnpublishResult.Unpublished)
+            await InvalidateOwnerAsync(cache, ownerId, [venueId], cancellationToken);
+        return result;
+    }
+
     /// <summary>Quita del caché los salones de un dueño que ya no existen (borrado de cuenta, spec 018).</summary>
     public static async Task InvalidateOwnerAsync(ICacheService cache, string ownerId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken)
     {

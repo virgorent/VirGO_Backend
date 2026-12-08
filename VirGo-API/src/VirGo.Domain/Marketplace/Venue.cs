@@ -19,6 +19,8 @@ public sealed class Venue
     public required string Status { get; init; }
     public required decimal RatingAverage { get; init; }
     public required int RatingCount { get; init; }
+    public DateTime? DeletedAt { get; init; }
+    public DateTime? PublishedAt { get; init; }
 
     /// <summary>Punto del salón en orden GeoJSON: <c>[lng, lat]</c>. Nulo si el dueño no lo capturó.</summary>
     public double[]? Coordinates { get; init; }

@@ -58,6 +58,7 @@ La columna «Máx. propuesto» está pendiente de `001-contrato-con-api` P-05.
 | `_id` | string | ✅ | — |
 | `userId` | string | ✅ | — |
 | `tokenHash` | string | ✅ | 88 |
+| `usedTokenHashes` | array de string | ➖ | cada hash 88 |
 | `createdAt` | date | ✅ | — |
 | `expiresAt` | date | ✅ | — |
 | `purgeAt` | date | ✅ | — |
@@ -65,6 +66,7 @@ La columna «Máx. propuesto» está pendiente de `001-contrato-con-api` P-05.
 | Índice | Llave | Opciones |
 |---|---|---|
 | `tokenHash_1_unique` | `{"tokenHash": 1}` | `{"unique": true}` |
+| `usedTokenHashes_1` | `{"usedTokenHashes": 1}` | — |
 | `userId_1` | `{"userId": 1}` | — |
 | `purgeAt_ttl` | `{"purgeAt": 1}` | `{"expireAfterSeconds": 0}` |
 ### `paymentCards`

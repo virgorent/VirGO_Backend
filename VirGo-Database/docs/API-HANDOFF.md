@@ -7,7 +7,7 @@
 | Proyecto de datos | `VirGo-Database` |
 | Base de datos de desarrollo | `virgo_dev` |
 | Base de datos de producción prevista | `virgo` |
-| Estado de datos en desarrollo | 22 colecciones, 38 índices secundarios, 4 TTL, 0 documentos de negocio |
+| Estado de datos en desarrollo | 23 colecciones, 41 índices secundarios, 4 TTL, 0 documentos de negocio |
 | Estado de la API | No existe implementación de `VirGo-API` |
 | Fecha del documento | 2026-11-09 |
 | Audiencia | Desarrollador o equipo responsable de diseñar e implementar el backend |
@@ -90,9 +90,9 @@ Mantener de forma versionada, verificable e idempotente:
 
 **IMPLEMENTADO**
 
-- 22 colecciones.
+- 23 colecciones.
 - Validadores estrictos con `validationLevel: strict` y `validationAction: error`.
-- 38 índices secundarios, incluidos 12 únicos, 4 TTL, 1 geoespacial y 2 parciales.
+- 41 índices secundarios, incluidos 13 únicos, 4 TTL, 1 geoespacial y 2 parciales.
 - Inicializador idempotente con modos `plan`, `validate` y `apply`.
 - Verificador de deriva.
 - CLI de administración y exportación.
@@ -283,7 +283,7 @@ La API debe generar UUIDs para todos los `_id`, excepto en `counters` y `monthly
 | --- | --- | ---: | --- |
 | `users` | Cuentas y roles. | 1 | No |
 | `passwordResets` | Códigos de recuperación. | 2 | Sí |
-| `sessions` | Sesiones activas. | 3 | Sí |
+| `sessions` | Sesiones activas. | 4 | Sí |
 | `paymentCards` | Tarjetas tokenizadas. | 2 | No |
 | `venues` | Catálogo de venues. | 3 | No |
 | `venueDates` | Días bloqueados o reservados. | 1 | No |
@@ -304,7 +304,7 @@ La API debe generar UUIDs para todos los `_id`, excepto en `counters` y `monthly
 | `assistantMessages` | Historial del asistente. | 2 | Sí |
 | `contactMessages` | Formulario de contacto. | 1 | No |
 
-Total: **22 colecciones, 38 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 22 en total. El número total de definiciones de índice es 60.
+Total: **23 colecciones, 41 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 23 en total. El número total de definiciones de índice es 64.
 
 ### 4.3 Diagrama lógico simplificado
 
@@ -401,19 +401,20 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 | `_id` | UUID string | Sí | Patrón UUID. |
 | `userId` | UUID string | Sí | Referencia lógica a `users._id`. |
 | `tokenHash` | string | Sí | Hash del token de sesión; índice único. |
+| `usedTokenHashes` | array de string | No | Hashes de los refresh tokens ya rotados; permite detectar replay y revocar la sesión. |
 | `createdAt` | Date | Sí | UTC. |
 | `expiresAt` | Date | Sí | Expiración lógica de la sesión. |
 | `purgeAt` | Date | Sí | Fecha de purga; TTL. |
 | `device` | string | No | `maxLength: 100`. |
 | `revokedAt` | Date o null | No | Marca de revocación lógica. |
 
-**Validaciones adicionales:** los cinco campos base son obligatorios; `device` y `revokedAt` son opcionales.
+**Validaciones adicionales:** los cinco campos base son obligatorios; `device`, `revokedAt` y `usedTokenHashes` son opcionales.
 
-**Índices:** `sessions.tokenHash_1_unique` (`{ tokenHash: 1 }`, único); `sessions.userId_1` (`{ userId: 1 }`); `sessions.purgeAt_ttl` (`{ purgeAt: 1 }`, TTL con `expireAfterSeconds: 0`).
+**Índices:** `sessions.tokenHash_1_unique` (`{ tokenHash: 1 }`, único); `sessions.usedTokenHashes_1` (`{ usedTokenHashes: 1 }`); `sessions.userId_1` (`{ userId: 1 }`); `sessions.purgeAt_ttl` (`{ purgeAt: 1 }`, TTL con `expireAfterSeconds: 0`).
 
 **Referencias:** `userId` → `users._id`.
 
-**Reglas:** la API debe almacenar únicamente el hash del token, verificar expiración y permitir revocación. Puede usar `revokedAt` o eliminar el documento al cerrar sesión. La duración de sesión y la política de renovación no están definidas en el repositorio.
+**Reglas:** la API almacena únicamente hashes; logout y borrado de cuenta eliminan la sesión. Refresh rota el hash, desliza la expiración 30 días y elimina la sesión si detecta reutilización de un hash anterior.
 
 #### `paymentCards`
 
@@ -481,7 +482,9 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 | `rating.average` | number | Sí, si `rating` existe | Entre 0 y 5. |
 | `rating.count` | int | Sí, si `rating` existe | Mínimo 0. |
 | `verified` | bool | Sí | Insignia de verificación. |
-| `status` | string | Sí | Enum: `draft`, `review`, `published`. |
+| `status` | string | Sí | Enum: `draft`, `review`, `published`, `deleted`. |
+| `publishedAt` | Date | No | Última publicación UTC; se conserva al pausar en `draft`. |
+| `deletedAt` | Date | No | Fecha UTC de baja lógica; solo existe con `status=deleted`. |
 | `allies` | array de object | No | Puede estar vacío. |
 | `allies[].providerId` | UUID string | Sí, si el elemento existe | Referencia a `providers._id`. |
 | `allies[].name` | string | Sí, si el elemento existe | — |
@@ -495,7 +498,7 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 
 **Referencias:** `ownerId` → `users._id`; `allies[].providerId` → `providers._id`.
 
-**Reglas:** la API debe validar propiedad, coordenadas, transiciones de estado y visibilidad pública. Solo `published` debería aparecer en catálogo público; MongoDB no lo impone. `verified` no tiene flujo definido. No hay borrado físico aprobado.
+**Reglas:** la API debe validar propiedad, coordenadas, transiciones de estado y visibilidad pública. Solo `published` debería aparecer en catálogo público; MongoDB no lo impone. `verified` no tiene flujo definido. Se aprobó baja lógica terminal con `status=deleted`; no se hace borrado físico.
 
 #### `venueDates`
 
@@ -1049,7 +1052,9 @@ La API nunca debe convertir `Decimal128` a `Number` para calcular dinero. Debe u
 
 **IMPLEMENTADO**
 
-- `venues.status`: `draft`, `review`, `published`.
+- `venues.status`: `draft`, `review`, `published`, `deleted`.
+- `venues.deletedAt`: fecha UTC opcional de baja lógica.
+- `venues.publishedAt`: fecha UTC de última publicación; se conserva en estado `draft` al pausar un salón.
 - `providers.status`: `draft`, `published`.
 - Solo `published` debería ser visible en catálogo público.
 - `verified` es un booleano independiente del estado.
@@ -1059,7 +1064,8 @@ La API nunca debe convertir `Decimal128` a `Number` para calcular dinero. Debe u
 - `draft` → `review` → `published` para venues.
 - `draft` → `published` para proveedores.
 - La publicación debe requerir campos mínimos y, si aplica, verificación administrativa.
-- Cambiar de `published` a `draft` debe ocultar el destino sin borrar datos históricos.
+- El dueño puede cambiar `published` a `draft` para ocultar temporalmente el salón; puede publicarlo de nuevo.
+- `deleted` es baja lógica terminal desde la app; no se puede republicar.
 
 **PENDIENTE**
 
@@ -1486,7 +1492,7 @@ La API debe verificar pertenencia con consultas a las colecciones correspondient
 | --- | ---: | --- |
 | `users` | 1 | `email_1_unique`: `{ email: 1 }`, único. |
 | `passwordResets` | 2 | `userId_1_unique`: `{ userId: 1 }`, único; `expiresAt_ttl`: `{ expiresAt: 1 }`, TTL. |
-| `sessions` | 3 | `tokenHash_1_unique`: `{ tokenHash: 1 }`, único; `userId_1`: `{ userId: 1 }`; `purgeAt_ttl`: `{ purgeAt: 1 }`, TTL. |
+| `sessions` | 4 | `tokenHash_1_unique`: `{ tokenHash: 1 }`, único; `usedTokenHashes_1`: `{ usedTokenHashes: 1 }`; `userId_1`: `{ userId: 1 }`; `purgeAt_ttl`: `{ purgeAt: 1 }`, TTL. |
 | `paymentCards` | 2 | `userId_1`: `{ userId: 1 }`; `userId_1_default_unique`: `{ userId: 1 }`, único parcial con `isDefault: true`. |
 | `venues` | 3 | `location_2dsphere_status_1`: `{ location: "2dsphere", status: 1 }`; `ownerId_1`: `{ ownerId: 1 }`; `status_1_zone_1_categories_1`: `{ status: 1, zone: 1, categories: 1 }`. |
 | `venueDates` | 1 | `venueId_1_date_1_unique`: `{ venueId: 1, date: 1 }`, único. |
@@ -1662,7 +1668,9 @@ Códigos sugeridos:
 | `POST` | `/auth/password/forgot` | No | Solicitar recuperación. |
 | `POST` | `/auth/password/reset` | No | Cambiar contraseña con token. |
 | `POST` | `/auth/email/verify` | No | Verificar correo, si se aprueba. |
-| `POST` | `/auth/refresh` | Sesión | Renovar token, si se usa refresh. |
+| `POST` | `/auth/refresh` | No (refresh token en body) | Rotar refresh token, renovar access token y deslizar sesión 30 días. |
+
+El cuerpo es `{ "refreshToken": "…" }` (1–128 caracteres). La respuesta es la misma forma que login, con refresh token nuevo. Hashes usados se conservan para detectar replay; si se reutiliza uno, se revoca la sesión completa. Cada renovación extiende la sesión 30 días desde ahora.
 
 **Registro propuesto**
 
@@ -1735,8 +1743,9 @@ La tokenización debe ocurrir en la pasarela o en un componente PCI. La API no d
 | `POST` | `/venues` | Sí | Crear venue en `draft`. |
 | `PATCH` | `/venues/:id` | Sí | Actualizar venue propio. |
 | `POST` | `/venues/:id/submit` | Sí | Enviar a `review`; **PENDIENTE**. |
-| `POST` | `/venues/:id/publish` | Sí | Publicar; **PENDIENTE** por aprobación. |
-| `DELETE` | `/venues/:id` | Sí | Baja lógica; **PENDIENTE**. |
+| `POST` | `/venues/:id/publish` | Sí | Publicar un salón en borrador. |
+| `POST` | `/venues/:id/unpublish` | Sí | Despublicar: `published` → `draft`. |
+| `DELETE` | `/venues/:id` | Sí | Baja lógica terminal tras comprobar bookings activos; conserva historial y fotos. |
 | `GET` | `/venues/:id/availability` | No | Días ocupados/bloqueados en un rango. |
 | `POST` | `/venues/:id/blocks` | Sí | Crear bloqueo manual. |
 | `DELETE` | `/venues/:id/blocks/:blockId` | Sí | Eliminar bloqueo manual. |
@@ -1748,6 +1757,10 @@ La tokenización debe ocurrir en la pasarela o en un componente PCI. La API no d
 **Crear venue:** aceptar los campos de la sección 4.4. Ignorar o rechazar `rating`, `verified`, `createdAt` y `updatedAt` enviados por el cliente. Calcular `rating` en servidor.
 
 **Disponibilidad:** devolver fechas `blocked` y `booked` sin exponer notas privadas ni `bookingId` a usuarios no autorizados. Para un rango, usar `venueDates` y reservaciones confirmadas.
+
+**Baja lógica de venue:** devolver 409 y no mutar nada si hay bookings `pending_payment` o `confirmed` desde hoy inclusive (hora de México). Si no existen, cambiar a `status=deleted`, fijar `deletedAt`, borrar bloqueos futuros, expirar cotizaciones abiertas y quitar favoritos en una transacción; conservar reservas/reseñas pasadas y fotos. Invalidar caché de catálogo/detalle/owner.
+
+**`GET /venues/mine`:** incluir `publishedAt` nullable. Un venue con `status=draft` y `publishedAt != null` está pausado; un borrador nunca publicado tiene `publishedAt = null`. Pausar no cambia cotizaciones abiertas.
 
 **Bloqueo manual propuesto:**
 
@@ -2322,7 +2335,7 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 | Fuente | Uso |
 | --- | --- |
 | `src/catalog/validators/*.js` | Campos, tipos, obligatoriedad y reglas `$jsonSchema`. |
-| `src/catalog/indexes.js` | Nombres, claves y opciones de los 38 índices. |
+| `src/catalog/indexes.js` | Nombres, claves y opciones de los 41 índices. |
 | `src/catalog/enums.js` | Valores permitidos. |
 | `src/catalog/helpers.js` | Patrones UUID, email, fecha, folio y dinero. |
 | `src/config/env.js` | Variables y guardas de entorno/base. |
@@ -2346,8 +2359,8 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 
 **IMPLEMENTADO**
 
-- `virgo_dev` contiene 22 colecciones.
-- 38 índices secundarios.
+- `virgo_dev` contiene 23 colecciones.
+- 41 índices secundarios.
 - 22 índices `_id_`.
 - 12 índices únicos.
 - 4 índices TTL.
@@ -2365,7 +2378,7 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 
 | Área | Cobertura |
 | --- | --- |
-| Modelo de datos | 22 colecciones con campos, tipos y reglas. |
+| Modelo de datos | 23 colecciones con campos, tipos y reglas. |
 | Índices | 38 secundarios, 4 TTL, 12 únicos, 1 geoespacial, 2 parciales. |
 | Reglas de negocio | Implementadas, aprobadas, propuestas y pendientes separadas. |
 | Transacciones | Confirmación, cancelación, folios y ratings. |

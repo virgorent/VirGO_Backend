@@ -39,7 +39,14 @@ public interface IVenueRepository
     Task<Venue> CreateAsync(CreateVenueCommand command, CancellationToken cancellationToken = default);
     Task<Venue?> UpdateAsync(PatchVenueCommand command, CancellationToken cancellationToken = default);
     Task<Venue?> PublishAsync(string venueId, string ownerId, CancellationToken cancellationToken = default);
+    Task<VenueDeletionResult> DeleteAsync(string venueId, string ownerId, string todayMexico, DateTime now, CancellationToken cancellationToken = default) =>
+        Task.FromResult(VenueDeletionResult.NotFound);
+    Task<VenueUnpublishResult> UnpublishAsync(string venueId, string ownerId, DateTime now, CancellationToken cancellationToken = default) =>
+        Task.FromResult(VenueUnpublishResult.NotFound);
 }
+
+public enum VenueDeletionResult { Deleted, ActiveBookings, NotFound }
+public enum VenueUnpublishResult { Unpublished, NotFound, NotPublished }
 
 public interface IFavoriteRepository
 {
