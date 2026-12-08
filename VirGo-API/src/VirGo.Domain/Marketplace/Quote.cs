@@ -16,6 +16,7 @@ public sealed class Quote
     public string? Message { get; init; }
     public QuoteResponse? Response { get; init; }
     public required string Status { get; init; }
+    public string? AcceptanceIdempotencyKey { get; init; }
     public required DateTime CreatedAt { get; init; }
     public required DateTime UpdatedAt { get; init; }
 }
@@ -25,4 +26,5 @@ public sealed class QuoteResponse
     public required decimal Total { get; init; }
     public decimal? Deposit { get; init; }
     public string? Message { get; init; }
+    public DateTime? ValidUntil { get; init; }
 }

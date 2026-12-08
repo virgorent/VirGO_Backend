@@ -519,7 +519,15 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
   - `065`: `/expire` exige el rol `admin`, que **no existe**; nadie puede llamarlo. Las cotizaciones vencen con el worker.
 - **Evidencia:** Integration 129/129 (+3 omitidas sin Redis); demás suites en verde.
 - **Costo:** $0.
-- **Pendiente:** decidir qué hacer con `/expire` e implementar RF-04 y RF-05 de `063`.
+- **Pendiente al abrir el hallazgo:** retirar `/expire` e implementar RF-04 y RF-05 de `063` (seguimiento registrado abajo).
+
+### 2026-12-02 · Idempotencia y vigencia de respuestas de cotización (specs 063/065/905)
+
+- **Qué se hizo:** `/accept` requiere `Idempotency-Key` (1–128 caracteres); el mismo key repite el 200 y otro key sobre la misma cotización responde 409. La aceptación y la reserva respetan `response.validUntil` (15 días después de la respuesta del propietario).
+- **Vencimiento:** worker `quotes.expire` expira respuestas vencidas o cotizaciones cuya fecha de evento ya pasó; se retiró el endpoint HTTP `/expire`.
+- **Persistencia:** `acceptanceIdempotencyKey` opcional, máximo 128 caracteres, en `quotes`.
+- **Evidencia local:** build sin advertencias; Integration 189/189 (+3 omitidas sin Redis), Unit 61/61, Database 101/101, Contract 24/24, Security 38/38, Performance 3/3; export de esquema 22/22 y validador 0 diferencias.
+- **Pendiente:** revisión, CI, merge y prueba tras despliegue.
 
 ### 2026-12-02 · Salones cercanos a la ubicación (spec 111)
 

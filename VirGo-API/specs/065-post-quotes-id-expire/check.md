@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `065-post-quotes-id-expire` |
-| Estado del spec | Borrador |
+| Estado del spec | Retirado; proceso interno cubierto por spec 905 |
 | Revisó | — |
 
 ## 1. Especificación
@@ -15,15 +15,15 @@
 
 | CA | Evidencia | Estado |
 |---|---|---|
-| CA-01 | ❌ Ningún proceso puede llamarlo: el endpoint exige el rol `admin`, que no existe en `UserRole` (solo `Client`, `Owner`, `Provider`) | ❌ |
+| CA-01 | `QuoteDecisionTests.NoAppRoleCanExpireAQuote` confirma 404; el worker se prueba en `JobTests.QuotesExpireOpenQuotesWithPastEventsOrOlderThanFifteenDays` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
 | Unitarias | Totales: — | ⏳ |
-| Integración | `QuoteDecisionTests.NoAppRoleCanExpireAQuote` (cliente, propietario y proveedor → 403; la cotización no cambia) | ✅ |
-| Seguridad | `DecisionsRequireAToken(expire)` → 401 | ✅ |
+| Integración | Endpoint HTTP retirado (404); worker probado en suite unitaria | ✅ |
+| Seguridad | Sin endpoint HTTP; no hay ruta de administración expuesta | ✅ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
 | Validación de longitudes | ➖ Sin cuerpo | ➖ |
@@ -40,6 +40,4 @@
 
 ## 6. Hallazgo de la prueba (2026-11-29)
 
-El endpoint no se puede usar: `[Authorize(Roles = "admin")]` y ningún usuario tiene ese rol. Las cotizaciones vencen con el worker (`IQuoteExpiry`, tarea programada de `905`), no por HTTP.
-
-**Decisión pendiente del equipo:** quitar el endpoint del spec (lo cubre el worker) o crear un rol/servicio interno que lo llame.
+Decisión del equipo: retirar `/expire`; las cotizaciones vencen mediante el worker `quotes.expire` de spec 905.

@@ -99,6 +99,10 @@
             "expired"
           ]
         },
+        "acceptanceIdempotencyKey": {
+          "bsonType": "string",
+          "maxLength": 128
+        },
         "response": {
           "bsonType": "object",
           "properties": {
