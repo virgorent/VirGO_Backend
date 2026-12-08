@@ -18,4 +18,6 @@ public sealed class Booking
     public required string Status { get; init; }
     public required DateTime CreatedAt { get; init; }
     public required DateTime UpdatedAt { get; init; }
+    public DateTime? CancellationAt { get; init; }
+    public decimal? CancellationRefund { get; init; }
 }

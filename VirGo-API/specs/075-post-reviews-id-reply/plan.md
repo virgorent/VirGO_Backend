@@ -5,7 +5,7 @@
 | Módulo | `075-post-reviews-id-reply` |
 | Endpoint | `POST /api/v1/reviews/:id/reply` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por usuario (2026-12-07) |
 | Fecha | 2026-11-05 |
 | Grupo | Reseñas |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.10 |
@@ -16,13 +16,26 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/reviews/:id/reply` | Sí | 200 | 400, 401, 404, 429, 500 |
+| `POST` | `/api/v1/reviews/:id/reply` | Sí (`owner` para venue; `provider` para provider) | 200 | 400, 401, 403, 404, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.10. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Contrato cotejado con PR #54 `OwnerToolsApi.reply()`/`ReplyReviewDto`: body `{ "text": "¡Gracias!" }`; response `ReviewDto` con `reply: { "text": "¡Gracias!", "at": "2027-05-21T12:00:00Z" }`. `text` máximo 1000 chars. Owner responde solo a su venue; provider responde solo a su perfil y únicamente a reseñas `targetType=provider`, según la aclaración de Cesar. La acción crea o reemplaza `reply`, con timestamp UTC. Errores RFC9457/Problem Details, 403/404 para destino ajeno/inexistente y 400 por campo.
+
+## Constitution Check
+
+| Artículo | Estado | Evidencia de diseño |
+|---|---|---|
+| IV Contrato | ✅ | Body/ReviewDto cotejado con Móvil; errores Problem Details |
+| V Seguridad | ✅ | Roles owner/provider y propiedad por `targetType`/destino |
+| VI Pruebas | ✅ | Unit/integration/security/contract/schema/mutation/smoke |
+| VII Costo | ✅ | MongoDB existente, sin proveedor externo |
+| X Persistencia | ✅ | Actualiza el subdocumento `reviews.reply`; sin DDL |
 
 ## 2. Reglas
 
-- Sin reglas adicionales a las del Art. IV.
+- Venue review: actor `owner`, dueño del salón referenciado por la reseña.
+- Provider review: actor `provider`, dueño del perfil referenciado; el target debe ser de tipo `provider`.
+- Guardar `reply.text` y `reply.at` en el documento de reseña; no modificar `stars`, `text` o rating agregado.
+- Una segunda respuesta reemplaza la anterior y retorna 200.
 
 ## 3. Datos
 
@@ -97,6 +110,6 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 | Unitarias | Reglas de la sección 2 |
 | Integración | Éxito y cada error |
 | Repositorio | Testcontainers con los validadores reales (`010`) |
-| Seguridad | Autorización, longitud (límite, límite + 1 y 1500 caracteres) e inyección de operadores |
+| Seguridad | Owner/provider correcto, destino ajeno, texto 1000/1001/1500 e inyección de operadores |
 | Mutación | Stryker sobre el caso de uso |
 | Humo | Un caso por HTTPS tras el despliegue |

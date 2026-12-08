@@ -22,3 +22,4 @@
 | T1804 | 🧑 Aprobar las reglas de borrado definitivo (P-01) | — | Karasu | Aprobación en `memoria.md` | ✅ |
 | T1805 | Borrado definitivo: `IAccountEraser` en MongoDB y en memoria, 409 con reservas activas | T1804 | `dev-dotnet` | CA-01 … CA-08 | ✅ |
 | T1806 | Humo en producción con una cuenta de prueba: borrar y volver a registrar el correo | T1805, despliegue | `qa` | CA-05 en producción | ⏳ |
+| T1807 | Borrar fotos en S3 al eliminar la cuenta: `IMediaStorage.DeletePrefixAsync`, `DeleteAccountHandler` y permiso en `infra/template.yaml` (RF-07, v1.2.0 propuesta) | T1805 | `dev-dotnet` | CA-09 | ✅ |

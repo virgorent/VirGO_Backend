@@ -24,7 +24,8 @@
 | CA-06 historial anónimo para el dueño | `AccountDeletionTests.ClientDeletionRemovesPersonalDataAndKeepsAnonymousHistoryForTheOwner` | ✅ |
 | CA-07 409 con reservas activas | `ClientWithUpcomingBookingGets409AndKeepsTheAccount`, `OwnerWithUpcomingBookingAtTheirVenueGets409` | ✅ |
 | CA-08 salones fuera del catálogo | `AccountDeletionTests.OwnerDeletionRemovesVenuesFromTheCatalogAndExpiresOpenQuotes` | ✅ |
-| Transacción en MongoDB (RF-05) | Humo en producción (T1806) | ⏳ |
+| CA-09 fotos borradas en S3 | `AccountDeletionTests.DeletionRemovesTheOwnersPhotosAndKeepsOthers` (almacenamiento en memoria; S3 real pendiente de despliegue) | ✅ |
+| Transacción MongoDB (RF-05) y recálculo de rating tras purga | `MongoAccountEraserReplicaSetTests.ErasingReviewAuthorUsesReplicaSetTransactionAndRecalculatesRating` (MongoDB 8.0, rs0 local) | ✅ |
 
 ## 3. Pruebas
 

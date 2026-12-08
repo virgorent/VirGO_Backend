@@ -17,6 +17,8 @@ using VirGo.Application.Email;
 using VirGo.Application.Jobs;
 using VirGo.Infrastructure.Email;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Application.Contact;
+using VirGo.Infrastructure.Contact;
 using VirGo.Application.Ai;
 using VirGo.Infrastructure.Ai;
 using VirGo.Application.Messaging;
@@ -54,6 +56,8 @@ public static class DependencyInjection
         services.AddScoped<DeleteAccountHandler>();
         services.AddScoped<QuoteHandler>();
         services.AddScoped<BookingHandler>();
+        services.AddScoped<CreateReviewHandler>();
+        services.AddScoped<ReplyReviewHandler>();
 
         if (!string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
         {
@@ -125,6 +129,7 @@ public static class DependencyInjection
         }
 
         AddConversations(services, configuration);
+        AddContact(services, configuration);
         AddCaching(services, configuration);
         AddJobs(services, configuration);
         AddAssistant(services, configuration);
@@ -235,7 +240,9 @@ public static class DependencyInjection
         {
             services.AddSingleton<IProviderRepository, MongoProviderRepository>();
             services.AddSingleton<IGigRepository, MongoGigRepository>();
-            services.AddSingleton<IReviewReader, MongoReviewReader>();
+            services.AddSingleton<MongoReviewRepository>();
+            services.AddSingleton<IReviewReader>(serviceProvider => serviceProvider.GetRequiredService<MongoReviewRepository>());
+            services.AddSingleton<IReviewRepository>(serviceProvider => serviceProvider.GetRequiredService<MongoReviewRepository>());
         }
         else
         {
@@ -243,7 +250,9 @@ public static class DependencyInjection
             services.AddSingleton<IProviderRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryProviderRepository>());
             services.AddSingleton<InMemoryGigRepository>();
             services.AddSingleton<IGigRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryGigRepository>());
-            services.AddSingleton<IReviewReader, InMemoryReviewReader>();
+            services.AddSingleton<InMemoryReviewReader>();
+            services.AddSingleton<IReviewReader>(serviceProvider => serviceProvider.GetRequiredService<InMemoryReviewReader>());
+            services.AddSingleton<IReviewRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryReviewReader>());
         }
     }
 
@@ -268,6 +277,23 @@ public static class DependencyInjection
         }
 
         services.AddScoped<UploadHandler>();
+    }
+
+    /// <summary>Formulario de contacto (spec 096).</summary>
+    private static void AddContact(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IContactRepository, MongoContactRepository>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryContactRepository>();
+            services.AddSingleton<IContactRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryContactRepository>());
+        }
+
+        services.AddSingleton<IContactRateLimiter, DistributedContactRateLimiter>();
+        services.AddScoped<ContactHandler>();
     }
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)

@@ -18,6 +18,9 @@ public interface IMediaStorage
 
     Task DeleteAsync(string key, CancellationToken cancellationToken = default);
 
+    /// <summary>Borra todos los archivos cuya llave empieza con <paramref name="prefix"/> (spec 018 RF-07).</summary>
+    Task DeletePrefixAsync(string prefix, CancellationToken cancellationToken = default);
+
     /// <summary>Mueve un archivo validado de <c>pending/</c> a su ruta pública.</summary>
     Task PromoteAsync(string pendingKey, string finalKey, CancellationToken cancellationToken = default);
 
@@ -125,6 +128,16 @@ public sealed partial class UploadHandler(IMediaStorage storage, IClock clock)
     public const string PublicPrefix = "uploads/";
 
     public static string FinalKey(string pendingKey) => PublicPrefix + pendingKey[PendingPrefix.Length..];
+
+    /// <summary>Carpetas con las fotos de una persona, subidas o pendientes (spec 018 RF-07).</summary>
+    public static IEnumerable<string> OwnerPrefixes(string userId)
+    {
+        var owner = Owner(userId);
+        foreach (var root in new[] { PendingPrefix, PublicPrefix })
+        {
+            foreach (var folder in Folders.Values) yield return $"{root}{folder}/{owner}/";
+        }
+    }
 
     // El id interno no aparece en la URL pública: se usa un hash corto.
     public static string Owner(string userId) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(userId)))[..24];
