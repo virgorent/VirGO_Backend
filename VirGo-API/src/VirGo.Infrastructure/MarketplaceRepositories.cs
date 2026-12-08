@@ -5,16 +5,19 @@ using VirGo.Application.Common;
 using VirGo.Application.Jobs;
 using VirGo.Application.Marketplace;
 using VirGo.Domain.Marketplace;
+using VirGo.Infrastructure.Caching;
 
 namespace VirGo.Infrastructure;
 
 public sealed class InMemoryVenueRepository : IVenueRepository
 {
+    public const string DemoVenueId = "11111111-1111-4111-8111-111111111111";
+
     private readonly List<Venue> venues =
     [
         new Venue
         {
-            Id = "11111111-1111-4111-8111-111111111111",
+            Id = DemoVenueId,
             OwnerId = "22222222-2222-4222-8222-222222222222",
             Name = "VirGo Demo Venue",
             ShortName = "Demo Venue",
@@ -30,9 +33,25 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Photos = [],
             Status = "published",
             RatingAverage = 5m,
-            RatingCount = 1
+            RatingCount = 1,
+            Coordinates = [-100.3899, 20.5888]
         }
     ];
+
+    internal string[] OwnedIds(string ownerId)
+    {
+        lock (venues) return venues.Where(venue => venue.OwnerId == ownerId).Select(venue => venue.Id).ToArray();
+    }
+
+    internal string[] RemoveOwned(string ownerId)
+    {
+        lock (venues)
+        {
+            var ids = venues.Where(venue => venue.OwnerId == ownerId).Select(venue => venue.Id).ToArray();
+            venues.RemoveAll(venue => venue.OwnerId == ownerId);
+            return ids;
+        }
+    }
 
     public Task<IReadOnlyList<Venue>> ListPublishedAsync(string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
@@ -49,6 +68,24 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         return Task.FromResult<IReadOnlyList<Venue>>(result);
     }
 
+    public Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        page ??= PageRequest.First;
+        var result = venues
+            .Where(venue => venue.Status == "published" && venue.Coordinates is { Length: 2 }
+                && (string.IsNullOrWhiteSpace(zone) || string.Equals(zone, venue.Zone, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrWhiteSpace(category) || venue.Categories.Contains(category, StringComparer.OrdinalIgnoreCase)))
+            .Select(venue => new NearbyVenue(venue, near.DistanceKmTo(venue.Coordinates!)))
+            .Where(nearby => nearby.DistanceKm <= near.RadiusKm)
+            .OrderBy(nearby => nearby.DistanceKm)
+            .ThenBy(nearby => nearby.Venue.Id, StringComparer.Ordinal)
+            .Skip(page.Skip)
+            .Take(page.Fetch)
+            .ToArray();
+        return Task.FromResult<IReadOnlyList<NearbyVenue>>(result);
+    }
+
     public Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -59,6 +96,73 @@ public sealed class InMemoryVenueRepository : IVenueRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult<IReadOnlyList<Venue>>(venues.Where(venue => venue.OwnerId == ownerId).ToArray());
+    }
+
+    internal Venue? AddReviewRating(string venueId, int stars)
+    {
+        lock (venues)
+        {
+            var index = venues.FindIndex(venue => venue.Id == venueId);
+            if (index < 0) return null;
+            var current = venues[index];
+            var count = current.RatingCount + 1;
+            var updated = new Venue
+            {
+                Id = current.Id,
+                OwnerId = current.OwnerId,
+                Name = current.Name,
+                ShortName = current.ShortName,
+                Description = current.Description,
+                Address = current.Address,
+                Zone = current.Zone,
+                Capacity = current.Capacity,
+                BasePrice = current.BasePrice,
+                PriceUnit = current.PriceUnit,
+                MinimumHours = current.MinimumHours,
+                Categories = current.Categories,
+                Amenities = current.Amenities,
+                Photos = current.Photos,
+                Status = current.Status,
+                RatingAverage = ((current.RatingAverage * current.RatingCount) + stars) / count,
+                RatingCount = count,
+                Coordinates = current.Coordinates
+            };
+            venues[index] = updated;
+            return updated;
+        }
+    }
+
+    internal Venue? SetReviewRating(string venueId, decimal average, int count)
+    {
+        lock (venues)
+        {
+            var index = venues.FindIndex(venue => venue.Id == venueId);
+            if (index < 0) return null;
+            var current = venues[index];
+            var updated = new Venue
+            {
+                Id = current.Id,
+                OwnerId = current.OwnerId,
+                Name = current.Name,
+                ShortName = current.ShortName,
+                Description = current.Description,
+                Address = current.Address,
+                Zone = current.Zone,
+                Capacity = current.Capacity,
+                BasePrice = current.BasePrice,
+                PriceUnit = current.PriceUnit,
+                MinimumHours = current.MinimumHours,
+                Categories = current.Categories,
+                Amenities = current.Amenities,
+                Photos = current.Photos,
+                Status = current.Status,
+                RatingAverage = average,
+                RatingCount = count,
+                Coordinates = current.Coordinates
+            };
+            venues[index] = updated;
+            return updated;
+        }
     }
 
     public Task<Venue> CreateAsync(CreateVenueCommand command, CancellationToken cancellationToken = default)
@@ -94,7 +198,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Photos = command.Photos?.Select(photo => photo.Url).ToArray() ?? current.Photos,
             Status = current.Status,
             RatingAverage = current.RatingAverage,
-            RatingCount = current.RatingCount
+            RatingCount = current.RatingCount,
+            Coordinates = command.Coordinates ?? current.Coordinates
         };
         venues[index] = updated;
         return Task.FromResult<Venue?>(updated);
@@ -125,7 +230,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             Photos = current.Photos,
             Status = "published",
             RatingAverage = current.RatingAverage,
-            RatingCount = current.RatingCount
+            RatingCount = current.RatingCount,
+            Coordinates = current.Coordinates
         };
         venues[index] = published;
         return Task.FromResult<Venue?>(published);
@@ -149,7 +255,8 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         Photos = command.Photos.Select(photo => photo.Url).ToArray(),
         Status = "draft",
         RatingAverage = 0m,
-        RatingCount = 0
+        RatingCount = 0,
+        Coordinates = command.Coordinates
     };
 }
 
@@ -157,6 +264,40 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
 {
     private readonly List<Quote> quotes = [];
     private readonly Lock gate = new();
+
+    // Las cotizaciones del cliente se conservan para el dueño, sin datos personales; las abiertas vencen.
+    internal void EraseClient(string clientId, string tombstone, IReadOnlyCollection<string> targetIds, DateTime now)
+    {
+        lock (gate)
+        {
+            for (var index = 0; index < quotes.Count; index++)
+            {
+                var quote = quotes[index];
+                var mine = quote.ClientId == clientId;
+                var open = quote.Status is "sent" or "answered";
+                if (!mine && !(open && targetIds.Contains(quote.TargetId, StringComparer.Ordinal))) continue;
+                quotes[index] = new Quote
+                {
+                    Id = quote.Id,
+                    ClientId = mine ? tombstone : quote.ClientId,
+                    ClientName = mine ? VirGo.Application.Auth.DeletedAccount.DisplayName : quote.ClientName,
+                    TargetType = quote.TargetType,
+                    TargetId = quote.TargetId,
+                    TargetName = quote.TargetName,
+                    EventId = quote.EventId,
+                    EventType = quote.EventType,
+                    EventDate = quote.EventDate,
+                    Guests = quote.Guests,
+                    RequestedServices = quote.RequestedServices,
+                    Message = mine ? null : quote.Message,
+                    Response = quote.Response,
+                    Status = open ? "expired" : quote.Status,
+                    CreatedAt = quote.CreatedAt,
+                    UpdatedAt = now
+                };
+            }
+        }
+    }
 
     public Task AddAsync(Quote quote, CancellationToken cancellationToken = default)
     {
@@ -293,10 +434,57 @@ public sealed class InMemoryQuoteRepository : IQuoteRepository, IQuoteExpiry
 
 public sealed class InMemoryBookingRepository : IBookingRepository
 {
+    private readonly InMemoryVenueAvailabilityRepository availability;
     private readonly List<Booking> bookings = [];
     private readonly Dictionary<int, int> folios = [];
     private readonly Dictionary<string, Booking> idempotentBookings = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
+
+    public InMemoryBookingRepository(InMemoryVenueAvailabilityRepository availability) => this.availability = availability;
+
+    internal bool HasActive(string clientId, IReadOnlyCollection<string> venueIds, string today)
+    {
+        lock (gate)
+        {
+            return bookings.Any(booking =>
+                (booking.ClientId == clientId || venueIds.Contains(booking.VenueId, StringComparer.Ordinal))
+                && booking.Status is "pending_payment" or "confirmed"
+                && string.CompareOrdinal(booking.Date, today) >= 0);
+        }
+    }
+
+    // Las reservas se conservan para el dueño del salón, sin datos de quien borró su cuenta.
+    internal void AnonymizeClient(string clientId, string tombstone, DateTime now)
+    {
+        lock (gate)
+        {
+            foreach (var key in idempotentBookings.Where(pair => pair.Value.ClientId == clientId).Select(pair => pair.Key).ToArray()) idempotentBookings.Remove(key);
+            for (var index = 0; index < bookings.Count; index++)
+            {
+                var booking = bookings[index];
+                if (booking.ClientId != clientId) continue;
+                bookings[index] = new Booking
+                {
+                    Id = booking.Id,
+                    ClientId = tombstone,
+                    IdempotencyKey = string.Empty,
+                    ClientName = VirGo.Application.Auth.DeletedAccount.DisplayName,
+                    QuoteId = booking.QuoteId,
+                    EventId = booking.EventId,
+                    VenueId = booking.VenueId,
+                    VenueName = booking.VenueName,
+                    Date = booking.Date,
+                    Hours = booking.Hours,
+                    Total = booking.Total,
+                    Deposit = booking.Deposit,
+                    Folio = booking.Folio,
+                    Status = booking.Status,
+                    CreatedAt = booking.CreatedAt,
+                    UpdatedAt = now
+                };
+            }
+        }
+    }
 
     public Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
@@ -314,6 +502,12 @@ public sealed class InMemoryBookingRepository : IBookingRepository
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate) return Task.FromResult(bookings.FirstOrDefault(booking => booking.Id == id && (booking.ClientId == userId || venueIds.Contains(booking.VenueId, StringComparer.Ordinal))));
+    }
+
+    public Task<Booking?> FindByIdAsync(string id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate) return Task.FromResult(bookings.FirstOrDefault(booking => booking.Id == id));
     }
 
     public Task<Booking?> FindByFolioVisibleAsync(string folio, string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default)
@@ -359,6 +553,41 @@ public sealed class InMemoryBookingRepository : IBookingRepository
         return Task.CompletedTask;
     }
 
+    public Task<BookingStatusUpdateResult> UpdateStatusAsync(string id, IReadOnlyCollection<string> ownedVenueIds, string status, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var index = bookings.FindIndex(item => item.Id == id);
+            if (index < 0) return Task.FromResult(BookingStatusUpdateResult.NotFound);
+            var booking = bookings[index];
+            if (!ownedVenueIds.Contains(booking.VenueId, StringComparer.Ordinal)) return Task.FromResult(BookingStatusUpdateResult.Forbidden);
+            var refund = 0m;
+            if (booking.Status == "pending_payment" && status == "confirmed")
+            {
+                if (!DateOnly.TryParseExact(booking.Date, "yyyy-MM-dd", out var date) || !availability.TryBook(booking.VenueId, date, booking.Id)) return Task.FromResult(BookingStatusUpdateResult.DateUnavailable);
+            }
+            else if (booking.Status == "pending_payment" && status == "cancelled") { }
+            else if (booking.Status == "confirmed" && status == "cancelled")
+            {
+                if (!DateOnly.TryParseExact(booking.Date, "yyyy-MM-dd", out var date) || !availability.RemoveBooking(booking.VenueId, date, booking.Id)) return Task.FromResult(BookingStatusUpdateResult.DateMismatch);
+                refund = booking.Deposit;
+            }
+            else return Task.FromResult(BookingStatusUpdateResult.InvalidTransition);
+            bookings[index] = CopyWithStatus(booking, status, now, status == "cancelled" ? now : null, status == "cancelled" ? refund : null);
+            idempotentBookings[Key(booking.ClientId, booking.IdempotencyKey)] = bookings[index];
+            return Task.FromResult(BookingStatusUpdateResult.Updated);
+        }
+    }
+
+    private static Booking CopyWithStatus(Booking booking, string status, DateTime now, DateTime? cancellationAt, decimal? cancellationRefund) => new()
+    {
+        Id = booking.Id, ClientId = booking.ClientId, IdempotencyKey = booking.IdempotencyKey, ClientName = booking.ClientName,
+        QuoteId = booking.QuoteId, EventId = booking.EventId, VenueId = booking.VenueId, VenueName = booking.VenueName,
+        Date = booking.Date, Hours = booking.Hours, Total = booking.Total, Deposit = booking.Deposit, Folio = booking.Folio,
+        Status = status, CreatedAt = booking.CreatedAt, UpdatedAt = now, CancellationAt = cancellationAt, CancellationRefund = cancellationRefund
+    };
+
     private static string Key(string clientId, string idempotencyKey) => $"{clientId}\u001f{idempotencyKey}";
 }
 
@@ -388,6 +617,32 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
             .Limit(page.Fetch)
             .ToListAsync(cancellationToken);
         return documents.Select(Map).ToArray();
+    }
+
+    public async Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default)
+    {
+        page ??= PageRequest.First;
+        var query = new BsonDocument("status", "published");
+        if (!string.IsNullOrWhiteSpace(zone)) query["zone"] = zone;
+        if (!string.IsNullOrWhiteSpace(category)) query["categories"] = category;
+        var pipeline = new[]
+        {
+            new BsonDocument("$geoNear", new BsonDocument
+            {
+                ["near"] = new BsonDocument { ["type"] = "Point", ["coordinates"] = new BsonArray { near.Longitude, near.Latitude } },
+                ["distanceField"] = "distanceKm",
+                ["distanceMultiplier"] = 0.001,
+                ["maxDistance"] = near.RadiusKm * 1000,
+                ["spherical"] = true,
+                ["key"] = "location",
+                ["query"] = query
+            }),
+            new BsonDocument("$sort", new BsonDocument { ["distanceKm"] = 1, ["_id"] = 1 }),
+            new BsonDocument("$skip", page.Skip),
+            new BsonDocument("$limit", page.Fetch)
+        };
+        var documents = await venues.Aggregate<BsonDocument>(pipeline, cancellationToken: cancellationToken).ToListAsync(cancellationToken);
+        return documents.Select(document => new NearbyVenue(Map(document), document["distanceKm"].ToDouble())).ToArray();
     }
 
     public async Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default)
@@ -534,8 +789,18 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
         Photos = document["photos"].AsBsonArray.Select(value => value.AsBsonDocument["url"].AsString).ToArray(),
         Status = document.GetValue("status").AsString,
         RatingAverage = document["rating"].AsBsonDocument["average"].ToDecimal(),
-        RatingCount = document["rating"].AsBsonDocument["count"].ToInt32()
+        RatingCount = document["rating"].AsBsonDocument["count"].ToInt32(),
+        Coordinates = ReadCoordinates(document)
     };
+
+    private static double[]? ReadCoordinates(BsonDocument document) =>
+        document.TryGetValue("location", out var location)
+        && location.IsBsonDocument
+        && location.AsBsonDocument.TryGetValue("coordinates", out var coordinates)
+        && coordinates.IsBsonArray
+        && coordinates.AsBsonArray.Count == 2
+            ? coordinates.AsBsonArray.Select(value => value.ToDouble()).ToArray()
+            : null;
 }
 
 public sealed class MongoQuoteRepository(IMongoDatabase database) : IQuoteRepository
@@ -685,6 +950,9 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
 {
     private readonly IMongoCollection<BsonDocument> bookings = database.GetCollection<BsonDocument>("bookings");
     private readonly IMongoCollection<BsonDocument> counters = database.GetCollection<BsonDocument>("counters");
+    private readonly IMongoCollection<BsonDocument> venues = database.GetCollection<BsonDocument>("venues");
+    private readonly IMongoCollection<BsonDocument> venueDates = database.GetCollection<BsonDocument>("venueDates");
+    private readonly IMongoClient client = database.Client;
 
     public async Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
@@ -705,6 +973,12 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
         if (venueIds.Count > 0) visibility = Builders<BsonDocument>.Filter.Or(visibility, Builders<BsonDocument>.Filter.In("venue.venueId", venueIds));
         var filter = Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("_id", id), visibility);
         var document = await bookings.Find(filter).FirstOrDefaultAsync(cancellationToken);
+        return document is null ? null : Map(document);
+    }
+
+    public async Task<Booking?> FindByIdAsync(string id, CancellationToken cancellationToken = default)
+    {
+        var document = await bookings.Find(Builders<BsonDocument>.Filter.Eq("_id", id)).FirstOrDefaultAsync(cancellationToken);
         return document is null ? null : Map(document);
     }
 
@@ -783,6 +1057,58 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
         }
     }
 
+    public async Task<BookingStatusUpdateResult> UpdateStatusAsync(string id, IReadOnlyCollection<string> ownedVenueIds, string status, DateTime now, CancellationToken cancellationToken = default)
+    {
+        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
+        try
+        {
+            return await session.WithTransactionAsync(async (transaction, token) =>
+            {
+                var booking = await bookings.Find(transaction, Builders<BsonDocument>.Filter.Eq("_id", id)).FirstOrDefaultAsync(token);
+                if (booking is null) return BookingStatusUpdateResult.NotFound;
+                var venueId = booking["venue"].AsBsonDocument["venueId"].AsString;
+                if (!ownedVenueIds.Contains(venueId, StringComparer.Ordinal)) return BookingStatusUpdateResult.Forbidden;
+                var currentStatus = booking["status"].AsString;
+                var date = booking["date"].AsString;
+                var dateFilter = Builders<BsonDocument>.Filter.And(
+                    Builders<BsonDocument>.Filter.Eq("venueId", venueId),
+                    Builders<BsonDocument>.Filter.Eq("date", date),
+                    Builders<BsonDocument>.Filter.Eq("bookingId", id));
+                decimal refund;
+                if (currentStatus == "pending_payment" && status == "confirmed")
+                {
+                    var occupied = await venueDates.Find(transaction, Builders<BsonDocument>.Filter.And(
+                        Builders<BsonDocument>.Filter.Eq("venueId", venueId), Builders<BsonDocument>.Filter.Eq("date", date))).AnyAsync(token);
+                    if (occupied) return BookingStatusUpdateResult.DateUnavailable;
+                    await venueDates.InsertOneAsync(transaction, new BsonDocument
+                    {
+                        ["_id"] = Guid.NewGuid().ToString("D"), ["venueId"] = venueId, ["date"] = date,
+                        ["kind"] = "booked", ["bookingId"] = id
+                    }, cancellationToken: token);
+                    refund = 0;
+                }
+                else if (currentStatus == "pending_payment" && status == "cancelled") refund = 0;
+                else if (currentStatus == "confirmed" && status == "cancelled")
+                {
+                    var removed = await venueDates.DeleteOneAsync(transaction, dateFilter, cancellationToken: token);
+                    if (removed.DeletedCount != 1) return BookingStatusUpdateResult.DateMismatch;
+                    refund = booking.GetValue("deposit", 0).ToDecimal();
+                }
+                else return BookingStatusUpdateResult.InvalidTransition;
+
+                var filter = Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("_id", id), Builders<BsonDocument>.Filter.Eq("status", currentStatus));
+                var update = Builders<BsonDocument>.Update.Set("status", status).Set("updatedAt", new BsonDateTime(now));
+                if (status == "cancelled") update = update.Set("cancellation", new BsonDocument { ["at"] = new BsonDateTime(now), ["refund"] = new Decimal128(refund) });
+                var updated = await bookings.UpdateOneAsync(transaction, filter, update, cancellationToken: token);
+                return updated.ModifiedCount == 1 ? BookingStatusUpdateResult.Updated : BookingStatusUpdateResult.InvalidTransition;
+            }, cancellationToken: cancellationToken);
+        }
+        catch (MongoWriteException exception) when (exception.WriteError?.Code == 11000)
+        {
+            return BookingStatusUpdateResult.DateUnavailable;
+        }
+    }
+
     private static Booking Map(BsonDocument document) => new()
     {
         Id = document.GetValue("_id").AsString,
@@ -800,6 +1126,8 @@ public sealed class MongoBookingRepository(IMongoDatabase database) : IBookingRe
         Folio = document.GetValue("folio").AsString,
         Status = document.GetValue("status").AsString,
         CreatedAt = document.GetValue("createdAt").AsBsonDateTime.ToUniversalTime(),
-        UpdatedAt = document.GetValue("updatedAt").AsBsonDateTime.ToUniversalTime()
+        UpdatedAt = document.GetValue("updatedAt").AsBsonDateTime.ToUniversalTime(),
+        CancellationAt = document.TryGetValue("cancellation", out var cancellation) && cancellation.IsBsonDocument && cancellation.AsBsonDocument.TryGetValue("at", out var at) ? at.AsBsonDateTime.ToUniversalTime() : null,
+        CancellationRefund = document.TryGetValue("cancellation", out cancellation) && cancellation.IsBsonDocument && cancellation.AsBsonDocument.TryGetValue("refund", out var refund) ? refund.ToDecimal() : null
     };
 }

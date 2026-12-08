@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using VirGo.Application.Common;
 using VirGo.Domain.Notifications;
 
 namespace VirGo.Application.Jobs;
@@ -69,6 +70,9 @@ public interface INoticeRepository
 {
     /// <summary>Inserts the notice; returns false when a notice with the same id already exists.</summary>
     Task<bool> AddIfAbsentAsync(Notice notice, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Notice>> ListAsync(string userId, PageRequest page, CancellationToken cancellationToken = default);
+    Task<Notice?> MarkReadAsync(string userId, string noticeId, DateTime readAt, CancellationToken cancellationToken = default);
+    Task<long> MarkAllReadAsync(string userId, DateTime readAt, CancellationToken cancellationToken = default);
 }
 
 public interface IQuoteExpiry

@@ -26,6 +26,16 @@ public sealed class InMemoryEventRepository : IEventRepository
         }
     ];
 
+    internal string[] RemoveOwned(string ownerId)
+    {
+        lock (events)
+        {
+            var ids = events.Where(item => item.OwnerId == ownerId).Select(item => item.Id).ToArray();
+            events.RemoveAll(item => item.OwnerId == ownerId);
+            return ids;
+        }
+    }
+
     public Task<IReadOnlyList<VirGoEvent>> ListForOwnerAsync(string ownerId, PageRequest? page = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

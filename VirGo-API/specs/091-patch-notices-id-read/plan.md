@@ -5,7 +5,7 @@
 | Módulo | `091-patch-notices-id-read` |
 | Endpoint | `PATCH /api/v1/notices/:id/read` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Notificaciones |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.14 |
@@ -16,13 +16,15 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `PATCH` | `/api/v1/notices/:id/read` | Sí | 200 | 401, 404, 429, 500 |
+| `PATCH` | `/api/v1/notices/{id}/read` | Bearer JWT, roles `client`, `owner`, `provider` | 200 | 401, 404, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.14. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Sin cuerpo de solicitud. Responde `{ "id", "type", "title", "body", "readAt", "createdAt" }`; el cliente móvil determina lectura por `readAt != null`. Repetir la operación conserva el `readAt` original. Los errores siguen Problem Details.
 
 ## 2. Reglas
 
-- Sin reglas adicionales a las del Art. IV.
+- Solo roles `client`, `owner` y `provider`; el filtro combina `id` con el claim `sub`.
+- El primer marcado fija `read=true` y `readAt=UTC now`; no se reemplaza en llamadas repetidas.
+- `readAt` se guarda como propiedad opcional del documento (el validador actual permite propiedades adicionales); para avisos históricos con `read=true` y sin `readAt`, la respuesta usa `createdAt` como respaldo para conservar el estado leído en Móvil.
 
 ## 3. Datos
 
@@ -41,6 +43,7 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 | `read` | bool | ✅ | — |
 | `createdAt` | date | ✅ | — |
 | `purgeAt` | date | ✅ | — |
+| `readAt` | date, opcional | — | Se fija al marcar leído; compatible con `NoticeDto`. |
 
 ## 4. Estrategia de pruebas
 

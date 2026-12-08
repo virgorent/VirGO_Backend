@@ -5,7 +5,7 @@
 | Módulo | `081-get-favorites` |
 | Endpoint | `GET /api/v1/favorites` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Favoritos |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.12 |
@@ -16,13 +16,15 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `GET` | `/api/v1/favorites` | Sí | 200 | 401, 429, 500 |
+| `GET` | `/api/v1/favorites` | Bearer JWT, rol `client` | 200 | 400, 401, 403, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.12. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+La respuesta es `{ "data": [{ "targetType": "venue|provider", "targetId": "<uuid>", "name": "...", "photoUrl": "...", "rating": 4.5 }], "page": { "number": 1, "size": 100, "hasMore": false } }`. `data` coincide con `FavoritesResponseDto`; la app ignora el campo adicional `page`. Los errores siguen el Art. IV.3 (Problem Details).
 
 ## 2. Reglas
 
-- Sin reglas adicionales a las del Art. IV.
+- Solo el rol `client` puede listar favoritos; el filtro siempre usa el `sub` del token.
+- Solo existen `targetType=venue` y `targetType=provider`.
+- Aplicar spec 103: `page` 1–500 (predeterminado 1), `pageSize` 1–100 (predeterminado 100), orden `createdAt` descendente y `_id` ascendente como desempate; leer `pageSize + 1` para `hasMore`.
 
 ## 3. Datos
 

@@ -5,7 +5,7 @@
 | Módulo | `083-delete-favorites-targettype-targetid` |
 | Endpoint | `DELETE /api/v1/favorites/:targetType/:targetId` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Favoritos |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.12 |
@@ -16,13 +16,14 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `DELETE` | `/api/v1/favorites/:targetType/:targetId` | Sí | 204 | 401, 404, 429, 500 |
+| `DELETE` | `/api/v1/favorites/{targetType}/{targetId}` | Bearer JWT, rol `client` | 204 | 401, 403, 404, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.12. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Sin cuerpo en la respuesta 204. La ruta `{targetType}/{targetId}` coincide con `FavoritesApi`; solo se aceptan `venue` y `provider`. Los errores siguen Problem Details.
 
 ## 2. Reglas
 
-- Sin reglas adicionales a las del Art. IV.
+- Solo rol `client`; el usuario se obtiene del claim `sub` y el borrado filtra por `{ userId, targetType, targetId }`.
+- Solo `targetType=venue` o `targetType=provider`; inválidos, inexistentes y ajenos responden 404 para no filtrar datos.
 
 ## 3. Datos
 

@@ -4,9 +4,9 @@
 |---|---|
 | Módulo | `018-delete-users-me` |
 | Endpoint | `DELETE /api/v1/users/me` |
-| Versión | 1.0.0 |
-| Estado | En implementación |
-| Fecha | 2026-11-05 |
+| Versión | 1.1.0 |
+| Estado | Aprobado por Karasu (2026-12-03): borrado definitivo |
+| Fecha | 2026-12-03 |
 | Grupo | Perfil de usuario |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.3 |
 | Consumido por Móvil | `021-favoritos-perfil` |
@@ -16,18 +16,17 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `DELETE` | `/api/v1/users/me` | Sí | 204 | 401, 429, 500 |
+| `DELETE` | `/api/v1/users/me` | Sí | 204 | 401, 409, 429, 500 |
 
 El cuerpo exacto se toma de `API-HANDOFF.md` §9.3. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
 
-## 2. Reglas
+## 2. Diseño
 
-- Anonimizar `name`, `email`, `phone` y `passwordHash`.
-- Usar un correo determinista `deleted+<userId>@invalid.virgo` para conservar la unicidad.
-- Reemplazar el teléfono por un valor neutro válido para el schema.
-- Desactivar verificación y preferencias personales; conservar `id`, `role` y fechas históricas.
-- Revocar todas las sesiones antes de devolver 204.
-- No borrar reservas ni reseñas que necesiten conservar referencias históricas.
+- `DeleteAccountHandler` (Application): busca al usuario, revisa reservas activas y llama a `IAccountEraser`.
+- `MongoAccountEraser` (Infrastructure): reúne los ids de salones, proveedor, eventos, cotizaciones y chats; luego, en una transacción, vence y anonimiza cotizaciones y reservas, borra los datos propios y al final el usuario. Después invalida el caché del catálogo.
+- `InMemoryAccountEraser`: las mismas reglas sobre los repositorios en memoria.
+- Se quitó `IUserRepository.AnonymizeAsync`, que ya no se usa.
+- El id de reemplazo es un UUID nuevo por cada borrado: conserva los índices únicos sin permitir ligar los registros a la persona.
 
 ## 3. Datos
 

@@ -26,7 +26,9 @@ public sealed record BookingResponse(
     decimal Deposit,
     string Status,
     DateTime CreatedAt,
-    DateTime UpdatedAt)
+    DateTime UpdatedAt,
+    DateTime? CancellationAt,
+    decimal? CancellationRefund)
 {
     public static BookingResponse From(VirGo.Domain.Marketplace.Booking booking) => new(
         booking.Id,
@@ -42,5 +44,9 @@ public sealed record BookingResponse(
         booking.Deposit,
         booking.Status,
         booking.CreatedAt,
-        booking.UpdatedAt);
+        booking.UpdatedAt,
+        booking.CancellationAt,
+        booking.CancellationRefund);
 }
+
+public sealed record PatchBookingStatusRequest(string? Status);

@@ -71,6 +71,10 @@ coverage*.xml
 StrykerOutput/
 mutation-report*/
 
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+
 # ---------- AWS SAM / CloudFormation ----------
 .aws-sam/
 packaged*.yaml

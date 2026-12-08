@@ -5,7 +5,7 @@
 | Módulo | `090-get-notices` |
 | Endpoint | `GET /api/v1/notices` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-02) |
 | Fecha | 2026-11-05 |
 | Grupo | Notificaciones |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.14 |
@@ -16,13 +16,16 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `GET` | `/api/v1/notices` | Sí | 200 | 401, 429, 500 |
+| `GET` | `/api/v1/notices` | Bearer JWT, roles `client`, `owner`, `provider` | 200 | 400, 401, 429, 500 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.14. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+Respuesta: `{ "data": [{ "id": "<uuid>", "type": "booking", "title": "...", "body": "...", "readAt": null, "createdAt": "<UTC ISO-8601>" }], "page": { "number": 1, "size": 100, "hasMore": false } }`. `data` coincide con `NoticesResponseDto`; `kind` se serializa como `type`, y `readAt` nulo indica no leído. La app ignora `page`. Los errores siguen Problem Details.
 
 ## 2. Reglas
 
-- Se borran solos a los 90 días.
+- Acceso para `client`, `owner` y `provider`; `userId` siempre se limita al claim `sub`.
+- Paginación del spec 103: `page` 1–500 (predeterminado 1), `pageSize` 1–100 (predeterminado 100), orden `createdAt` descendente y `_id` ascendente como desempate; leer `pageSize + 1` para `hasMore`.
+- `kind` del documento se mapea a `type` del DTO móvil. `readAt` es ISO-8601 UTC o `null`; al marcar un aviso, se persiste el instante de lectura como propiedad opcional del documento (el validador actual permite propiedades adicionales). Para documentos históricos con `read=true` sin `readAt`, se serializa `createdAt` como respaldo para que la app no los muestre como no leídos.
+- Se borran solos a los 90 días mediante TTL.
 
 ## 3. Datos
 
@@ -41,6 +44,7 @@ Campos vigentes en `VirGo-Database/src/catalog`. La columna «Máx. propuesto» 
 | `read` | bool | ✅ | — |
 | `createdAt` | date | ✅ | — |
 | `purgeAt` | date | ✅ | — |
+| `readAt` | date, opcional | — | Se agrega al marcar leído; compatible con `NoticeDto`. |
 
 ## 4. Estrategia de pruebas
 
