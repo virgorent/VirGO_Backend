@@ -13,6 +13,10 @@ export const INDEXES = {
     index('userId_1', { userId: 1 }),
     index('purgeAt_ttl', { purgeAt: 1 }, { expireAfterSeconds: 0 })
   ],
+  devices: [
+    index('token_1_unique', { token: 1 }, { unique: true }),
+    index('userId_1_updatedAt_-1', { userId: 1, updatedAt: -1 })
+  ],
   paymentCards: [
     index('userId_1', { userId: 1 }),
     index('userId_1_default_unique', { userId: 1 }, {

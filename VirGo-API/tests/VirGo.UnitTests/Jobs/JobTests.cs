@@ -6,9 +6,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using VirGo.Application.Abstractions;
 using VirGo.Application.Email;
 using VirGo.Application.Jobs;
+using VirGo.Application.Push;
 using VirGo.Domain.Marketplace;
 using VirGo.Infrastructure;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Infrastructure.Push;
 using VirGo.Worker;
 
 namespace VirGo.UnitTests.Jobs;
@@ -51,7 +53,7 @@ public sealed class JobTests
     public async Task BookingCreatedCreatesAnUnreadNoticeFor90Days()
     {
         var notices = new InMemoryNoticeRepository();
-        await new BookingCreatedHandler(notices, new FixedClock(Now)).HandleAsync(BookingCreated());
+        await new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now)).HandleAsync(BookingCreated());
 
         var notice = Assert.Single(notices.Notices);
         Assert.Equal("238b0bd9-52c0-5976-86f0-b2b4a220b44a", notice.Id);
@@ -66,7 +68,7 @@ public sealed class JobTests
     public async Task BookingCreatedTwiceKeepsASingleNotice()
     {
         var notices = new InMemoryNoticeRepository();
-        var handler = new BookingCreatedHandler(notices, new FixedClock(Now));
+        var handler = new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now));
 
         await handler.HandleAsync(BookingCreated());
         await handler.HandleAsync(BookingCreated());
@@ -78,7 +80,7 @@ public sealed class JobTests
     public async Task RepeatedBookingCreatedEventKeepsOneDeterministicNotice()
     {
         var notices = new InMemoryNoticeRepository();
-        var handler = new BookingCreatedHandler(notices, new FixedClock(Now));
+        var handler = new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now));
         var expectedId = DeterministicNoticeIds.ForBookingCreated(ValidBookingId).ToString("D");
 
         await handler.HandleAsync(BookingCreated());
@@ -245,8 +247,11 @@ public sealed class JobTests
         Assert.Single(services.GetRequiredService<InMemoryNoticeRepository>().Notices);
     }
 
+    private static PushDispatcher NoPush() =>
+        new(new InMemoryDeviceRepository(), new DisabledPushSender(NullLogger<DisabledPushSender>.Instance), NullLogger<PushDispatcher>.Instance);
+
     private static JobDispatcher Dispatcher(InMemoryNoticeRepository notices) => new(
-        [new BookingCreatedHandler(notices, new FixedClock(Now))],
+        [new BookingCreatedHandler(notices, NoPush(), new FixedClock(Now))],
         NullLogger<JobDispatcher>.Instance);
 
     private static JobMessage EmailSend(string template = EmailTemplates.PasswordReset) => new(
