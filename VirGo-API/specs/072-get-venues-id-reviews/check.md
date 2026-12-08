@@ -3,8 +3,8 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `072-get-venues-id-reviews` |
-| Estado del spec | Borrador |
-| Revisó | — |
+| Estado del spec | Aprobado por usuario (2026-12-07) |
+| Revisó | Aprobación del responsable, chat 2026-12-07 |
 
 ## 1. Especificación
 
@@ -13,21 +13,23 @@
 
 ## 2. Criterios de aceptación
 
-| CA | Evidencia | Estado |
-|---|---|---|
-| CA-01 | Prueba | ⏳ |
-| CA-02 | Response `{rating,count,data}` y DTO móvil | ⏳ |
-| CA-03 | UUID/venue inexistente o no publicado -> 404 | ⏳ |
-| CA-04 | Reply nullable y fecha UTC | ⏳ |
-| CA-05 | ReviewDto sin `authorId`; respuesta incluida o ausencia según DTO | ⏳ |
+| CA | Criterio | Evidencia | Estado |
+|---|---|---|---|
+| CA-01 | GET público sin token | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply` | ✅ |
+| CA-02 | Summary y ReviewDto | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply` | ✅ |
+| CA-03 | ID inválido/no publicado -> 404 | `ReviewsTests.PublicReviewsReturnNotFoundForInvalidOrUnpublishedVenues` | ✅ |
+| CA-04 | Reply con texto y fecha UTC | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply` | ✅ |
+| CA-05 | DTO público no expone `authorId` | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply` | ✅ |
+| CA-06 | Default móvil y metadata de página | `ReviewsTests.ClientCanCreateReviewAndVenueOwnerCanReply`; límites en `PagingTests` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
-| Unitarias | Totales: — | ⏳ |
-| Integración | Totales: — | ⏳ |
-| Seguridad | Totales: — | ⏳ |
+| Unitarias | ➖ Mapping trivial cubierto por integración | ➖ |
+| Integración | `ReviewsTests` | ✅ |
+| Seguridad | Ruta pública solo venue publicado; no expone `authorId` (`ReviewsTests`) | ✅ |
+| Contrato/OpenAPI | `MobileContractTests.OpenApiPublishesEveryEndpoint` (GET reviews) | ✅ |
 | Mutación | Puntaje: — % | ⏳ |
 | Humo | `smoke.sh` | ⏳ |
 | Validación de longitudes | ➖ Sin cuerpo | ➖ |

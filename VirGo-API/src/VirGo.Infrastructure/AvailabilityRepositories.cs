@@ -18,6 +18,29 @@ public sealed class InMemoryVenueAvailabilityRepository : IVenueAvailabilityRepo
             null))
     ];
 
+    internal void RemoveForVenues(IReadOnlyCollection<string> venueIds)
+    {
+        lock (dates) dates.RemoveAll(date => venueIds.Contains(date.Record.VenueId, StringComparer.Ordinal));
+    }
+
+    internal bool TryBook(string venueId, DateOnly date, string bookingId)
+    {
+        lock (dates)
+        {
+            if (dates.Any(item => item.Record.VenueId == venueId && item.Record.Date == date)) return false;
+            dates.Add((bookingId, new VenueDateRecord(venueId, date, "booked", null, null, bookingId) { Id = bookingId }));
+            return true;
+        }
+    }
+
+    internal bool RemoveBooking(string venueId, DateOnly date, string bookingId)
+    {
+        lock (dates)
+        {
+            return dates.RemoveAll(item => item.Record.VenueId == venueId && item.Record.Date == date && item.Record.BookingId == bookingId && item.Record.Kind == "booked") == 1;
+        }
+    }
+
     public Task<IReadOnlyList<VenueDateRecord>> ListAsync(
         string venueId,
         DateOnly from,

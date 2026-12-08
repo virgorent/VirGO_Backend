@@ -53,7 +53,11 @@ Este repositorio es el **backend**. La app móvil vive en [`virgorent/VirGO_Movi
 - **Sin duplicidad**: la bitácora canónica es `Memoria.md` (global) o `memoria.md` (proyecto).
 - **Sin funcionalidad**: no crear código de negocio sin spec aprobado.
 
-**Ramas:** `main` se protege con el ruleset de `.github/rulesets/main-protection.json` (aplicación manual pendiente). `rama-backend` integra por PR. Las ramas de trabajo usan `feat/NNN-modulo` o `fix/…`.
+**Ramas (desde 2026-12-02):** flujo obligatorio `develop → release → main`.
+- `develop` (predeterminada): integración diaria. Las ramas de trabajo (`feat/NNN-modulo`, `fix/…`) entran por PR con una aprobación y CI en verde.
+- `release`: candidata a liberar y QA. Solo acepta PRs desde `develop`; las correcciones de QA se hacen en `develop` y se vuelven a promover.
+- `main`: producción. Solo acepta PRs desde `release`; desde aquí se despliega la API (`api-deploy.yml`).
+- Rulesets en `.github/rulesets/{develop,release,main}-protection.json`: PR obligatorio, una aprobación, checks requeridos, sin force push ni borrado. `release` y `main` exigen además `branch-flow` (valida el origen del PR) y solo merge commit, para que las tres ramas compartan historial.
 
 ## 5. Sub-agentes
 

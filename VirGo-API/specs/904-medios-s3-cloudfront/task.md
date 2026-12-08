@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `904-medios-s3-cloudfront` |
-| Versión | 0.1.0 |
-| Estado | Borrador. **Las tareas no se ejecutan hasta aprobar este archivo.** |
-| Fecha | 2026-11-11 |
+| Versión | 0.2.0 |
+| Estado | Aprobado por Karasu (2026-12-03) |
+| Fecha | 2026-12-03 |
 | Spec / Plan / Check | [spec.md](spec.md) · [plan.md](plan.md) · [check.md](check.md) |
 | Constitución | v1.3.0 (propuesta) |
 
@@ -17,6 +17,8 @@
 | T90402 | Justificar en `.checkov.yaml` las reglas de la sección 6.1 del plan | T90401 | `seguridad` | Checkov sin fallas | ✅ local |
 | T90403 | 🧑 Desplegar y probar con una imagen: CloudFront 200, S3 directo 403, HTTP → HTTPS | T90402 | `devops-aws` | CA-01 a CA-03 | ✅ 2026-11-13 |
 | T90404 | Registrar el costo y completar `check.md` | T90403 | `qa` | `check.md` sin ⏳ | ⏳ |
+| T90405 | `POST /uploads` y `/uploads/confirm`, `IMediaStorage` (S3 y memoria), `Media__Bucket` y permiso solo sobre `uploads/*` | — | `dev-dotnet` | CA-05, CA-06 (`UploadTests`) | ✅ |
+| T90406 | 🧑 Desplegar el stack (Esau) y probar una subida real desde el teléfono | T90405 | `devops-aws` | CA-07 | ⏳ |
 
 ## Matriz de trazabilidad
 

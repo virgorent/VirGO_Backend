@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | `096-post-contact` |
 | Endpoint | `POST /api/v1/contact` |
-| Versión | 1.0.0 |
-| Estado | Borrador |
+| Versión | 1.1.0 |
+| Estado | Aprobado por Karasu (2026-12-03) |
 | Fecha | 2026-11-05 |
 | Grupo | Contacto |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.16 |
@@ -20,8 +20,8 @@ Recibir mensajes de ayuda. Este spec cubre solo `POST /api/v1/contact`.
 
 | ID | Requerimiento |
 |---|---|
-| RF-01 | Contacto: enviar un mensaje de contacto. |
-| RF-02 | Tiene límite de solicitudes. |
+| RF-01 | Contacto: `{name (1–100), email (válido, ≤150), message (10–1000)}` con o sin sesión; con sesión guarda `userId`. Responde `201 {id, createdAt}`. Aplica el filtro de texto inapropiado (`104`) a `name` y `message`. |
+| RF-02 | Límite por hora: 5 envíos por IP y 3 por correo; al superarlo responde 429. Las llaves del contador usan hash. |
 
 ## 3. Requerimientos no funcionales
 

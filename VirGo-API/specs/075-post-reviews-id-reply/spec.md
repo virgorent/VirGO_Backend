@@ -5,7 +5,7 @@
 | Módulo | `075-post-reviews-id-reply` |
 | Endpoint | `POST /api/v1/reviews/:id/reply` |
 | Versión | 1.0.0 |
-| Estado | Borrador; contrato móvil cotejado, pendiente aprobación |
+| Estado | Aprobado por usuario (2026-12-07) |
 | Fecha | 2026-11-05 |
 | Grupo | Reseñas |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.10 |
@@ -21,7 +21,7 @@ Permitir que la persona propietaria del salón, o el proveedor dueño del perfil
 | ID | Requerimiento |
 |---|---|
 | RF-01 | El rol `owner` responde reseñas de salones propios; el rol `provider` responde reseñas asociadas a su propio perfil. El target type debe coincidir con el rol y recurso. |
-| RF-02 | El cuerpo es `{ "text": "…" }`, con texto de hasta 1000 caracteres; crea o reemplaza `reply.text` y `reply.at` UTC. |
+| RF-02 | El cuerpo es `{ "text": "…" }`, con texto de 1 a 1000 caracteres; crea o reemplaza `reply.text` y `reply.at` UTC. |
 | RF-03 | La respuesta HTTP 200 contiene el `Review` DTO de Móvil, incluyendo `reply: { text, at }`. |
 
 ## 3. Requerimientos no funcionales

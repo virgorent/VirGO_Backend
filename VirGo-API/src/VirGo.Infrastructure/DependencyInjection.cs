@@ -17,6 +17,15 @@ using VirGo.Application.Email;
 using VirGo.Application.Jobs;
 using VirGo.Infrastructure.Email;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Application.Contact;
+using VirGo.Infrastructure.Contact;
+using VirGo.Application.Ai;
+using VirGo.Infrastructure.Ai;
+using VirGo.Application.Messaging;
+using VirGo.Application.Providers;
+using Amazon.S3;
+using VirGo.Application.Media;
+using VirGo.Infrastructure.Media;
 
 namespace VirGo.Infrastructure;
 
@@ -47,22 +56,38 @@ public static class DependencyInjection
         services.AddScoped<DeleteAccountHandler>();
         services.AddScoped<QuoteHandler>();
         services.AddScoped<BookingHandler>();
+        services.AddScoped<CreateReviewHandler>();
+        services.AddScoped<ReplyReviewHandler>();
 
         if (!string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddSingleton<IUserRepository, InMemoryUserRepository>();
+            services.AddSingleton<InMemoryUserRepository>();
+            services.AddSingleton<IUserRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryUserRepository>());
             services.AddSingleton<ISessionRepository, InMemorySessionRepository>();
-            services.AddSingleton<IPasswordResetRepository, InMemoryPasswordResetRepository>();
-            services.AddSingleton<IVenueRepository, InMemoryVenueRepository>();
-            services.AddSingleton<IVenueAvailabilityRepository, InMemoryVenueAvailabilityRepository>();
+            services.AddSingleton<InMemoryPasswordResetRepository>();
+            services.AddSingleton<IPasswordResetRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryPasswordResetRepository>());
+            services.AddSingleton<InMemoryVenueRepository>();
+            services.AddSingleton<IVenueRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryVenueRepository>());
+            services.AddSingleton<InMemoryVenueAvailabilityRepository>();
+            services.AddSingleton<IVenueAvailabilityRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryVenueAvailabilityRepository>());
             services.AddSingleton<InMemoryQuoteRepository>();
             services.AddSingleton<IQuoteRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryQuoteRepository>());
             services.AddSingleton<IQuoteExpiry>(serviceProvider => serviceProvider.GetRequiredService<InMemoryQuoteRepository>());
-            services.AddSingleton<INoticeRepository, InMemoryNoticeRepository>();
-            services.AddSingleton<IBookingRepository, InMemoryBookingRepository>();
-            services.AddSingleton<IEventRepository, InMemoryEventRepository>();
-            services.AddSingleton<IEventGuestRepository, InMemoryEventGuestRepository>();
-            services.AddSingleton<IEventTaskRepository, InMemoryEventTaskRepository>();
+            services.AddSingleton<InMemoryNoticeRepository>();
+            services.AddSingleton<INoticeRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryNoticeRepository>());
+            services.AddSingleton<InMemoryBookingRepository>();
+            services.AddSingleton<IBookingRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryBookingRepository>());
+            services.AddSingleton<InMemoryEventRepository>();
+            services.AddSingleton<IEventRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryEventRepository>());
+            services.AddSingleton<InMemoryEventGuestRepository>();
+            services.AddSingleton<IEventGuestRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryEventGuestRepository>());
+            services.AddSingleton<InMemoryEventTaskRepository>();
+            services.AddSingleton<IEventTaskRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryEventTaskRepository>());
+            services.AddSingleton<IAccountEraser, InMemoryAccountEraser>();
+            services.AddSingleton<InMemoryFavoriteRepository>();
+            services.AddSingleton<IFavoriteRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryFavoriteRepository>());
+            services.AddSingleton<InMemoryFavoriteProviderLookup>();
+            services.AddSingleton<IFavoriteProviderLookup>(serviceProvider => serviceProvider.GetRequiredService<InMemoryFavoriteProviderLookup>());
         }
         else
         {
@@ -74,10 +99,13 @@ public static class DependencyInjection
             services.AddSingleton<IQuoteRepository, MongoQuoteRepository>();
             services.AddSingleton<IQuoteExpiry, MongoQuoteExpiry>();
             services.AddSingleton<INoticeRepository, MongoNoticeRepository>();
+            services.AddSingleton<IFavoriteRepository, MongoFavoriteRepository>();
+            services.AddSingleton<IFavoriteProviderLookup, MongoFavoriteProviderLookup>();
             services.AddSingleton<IBookingRepository, MongoBookingRepository>();
             services.AddSingleton<IEventRepository, MongoEventRepository>();
             services.AddSingleton<IEventGuestRepository, MongoEventGuestRepository>();
             services.AddSingleton<IEventTaskRepository, MongoEventTaskRepository>();
+            services.AddSingleton<IAccountEraser, MongoAccountEraser>();
         }
 
         if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
@@ -100,8 +128,13 @@ public static class DependencyInjection
             services.AddSingleton<IMongoRepositoryFactory, MongoRepositoryFactory>();
         }
 
+        AddConversations(services, configuration);
+        AddContact(services, configuration);
         AddCaching(services, configuration);
         AddJobs(services, configuration);
+        AddAssistant(services, configuration);
+        AddProviders(services, configuration);
+        AddMedia(services, configuration);
 
         return services;
     }
@@ -150,6 +183,117 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, EmailSendHandler>();
         services.AddScoped<IJobHandler, QuotesExpireHandler>();
         services.AddScoped<JobDispatcher>();
+    }
+
+    /// <summary>Asistente con Gemini (spec 906). Sin clave usa un generador apagado; nunca registra la clave.</summary>
+    private static void AddAssistant(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<AssistantOptions>()
+            .Bind(configuration.GetSection("Assistant"))
+            .Validate(options => options.MaxOutputTokens is > 0 and <= 2048 && options.DailyLimitPerUser > 0 && options.GlobalDailyLimit > 0,
+                "Assistant limits must be positive.")
+            .ValidateOnStart();
+
+        var apiKey = configuration["Gemini:ApiKey"];
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            services.AddSingleton<IAiTextGenerator, DisabledAiTextGenerator>();
+        }
+        else
+        {
+            services.AddSingleton<IAiTextGenerator>(serviceProvider => new GeminiTextGenerator(
+                new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+                {
+                    BaseAddress = new Uri("https://generativelanguage.googleapis.com/"),
+                    Timeout = TimeSpan.FromSeconds(15)
+                },
+                apiKey.Trim(),
+                serviceProvider.GetRequiredService<IOptions<AssistantOptions>>().Value.ModelId,
+                serviceProvider.GetRequiredService<ILogger<GeminiTextGenerator>>()));
+        }
+
+        services.AddSingleton<IAiUsageLimiter, DistributedAiUsageLimiter>();
+        services.AddScoped<AiIdeasHandler>();
+        services.AddScoped<AssistantHandler>();
+    }
+
+    /// <summary>Chat entre cliente y salón o proveedor (specs 084–089).</summary>
+    private static void AddConversations(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IConversationRepository, MongoConversationRepository>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryConversationRepository>();
+            services.AddSingleton<IConversationRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryConversationRepository>());
+        }
+
+        services.AddSingleton<IConversationTargetResolver, ConversationTargetResolver>();
+    }
+
+    /// <summary>Proveedores, agenda y lectura de reseñas (specs 034–041).</summary>
+    private static void AddProviders(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IProviderRepository, MongoProviderRepository>();
+            services.AddSingleton<IGigRepository, MongoGigRepository>();
+            services.AddSingleton<MongoReviewRepository>();
+            services.AddSingleton<IReviewReader>(serviceProvider => serviceProvider.GetRequiredService<MongoReviewRepository>());
+            services.AddSingleton<IReviewRepository>(serviceProvider => serviceProvider.GetRequiredService<MongoReviewRepository>());
+        }
+        else
+        {
+            services.AddSingleton<InMemoryProviderRepository>();
+            services.AddSingleton<IProviderRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryProviderRepository>());
+            services.AddSingleton<InMemoryGigRepository>();
+            services.AddSingleton<IGigRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryGigRepository>());
+            services.AddSingleton<InMemoryReviewReader>();
+            services.AddSingleton<IReviewReader>(serviceProvider => serviceProvider.GetRequiredService<InMemoryReviewReader>());
+            services.AddSingleton<IReviewRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryReviewReader>());
+        }
+    }
+
+    /// <summary>Fotos en S3 (spec 904). Sin bucket: en memoria para desarrollo local; en producción con MongoDB, apagado (503).</summary>
+    private static void AddMedia(IServiceCollection services, IConfiguration configuration)
+    {
+        var bucket = configuration["Media:Bucket"];
+        var baseUrl = configuration["Media:BaseUrl"];
+        if (!string.IsNullOrWhiteSpace(bucket) && !string.IsNullOrWhiteSpace(baseUrl))
+        {
+            services.AddSingleton<IAmazonS3, AmazonS3Client>();
+            services.AddSingleton<IMediaStorage>(serviceProvider => new S3MediaStorage(serviceProvider.GetRequiredService<IAmazonS3>(), bucket, baseUrl));
+        }
+        else if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IMediaStorage, UnconfiguredMediaStorage>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryMediaStorage>();
+            services.AddSingleton<IMediaStorage>(serviceProvider => serviceProvider.GetRequiredService<InMemoryMediaStorage>());
+        }
+
+        services.AddScoped<UploadHandler>();
+    }
+
+    /// <summary>Formulario de contacto (spec 096).</summary>
+    private static void AddContact(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IContactRepository, MongoContactRepository>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryContactRepository>();
+            services.AddSingleton<IContactRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryContactRepository>());
+        }
+
+        services.AddSingleton<IContactRateLimiter, DistributedContactRateLimiter>();
+        services.AddScoped<ContactHandler>();
     }
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)

@@ -25,31 +25,84 @@ public sealed class VenuesController(
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> List([FromQuery] string? zone, [FromQuery] string? category, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] string? zone,
+        [FromQuery] string? category,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromQuery] double? lat,
+        [FromQuery] double? lng,
+        [FromQuery] double? radiusKm,
+        CancellationToken cancellationToken)
     {
-        var pageErrors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
-        if (pageErrors.Count > 0) return ValidationProblem(pageErrors);
+        var errors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
+        var near = ValidateNear(lat, lng, radiusKm, errors);
+        if (errors.Count > 0) return ValidationProblem(errors);
+
+        if (near is not null)
+        {
+            var nearby = PagedList.From(await venues.ListNearbyAsync(near, zone, category, pageRequest, cancellationToken), pageRequest);
+            return Ok(new
+            {
+                data = nearby.Items.Select(item => CatalogItem(item.Venue, Math.Round(item.DistanceKm, 1))),
+                page = PageQuery.Meta(nearby)
+            });
+        }
+
         var paged = PagedList.From(await venues.ListPublishedAsync(zone, category, pageRequest, cancellationToken), pageRequest);
         return Ok(new
         {
-            data = paged.Items.Select(venue => new
-            {
-                id = venue.Id,
-                name = venue.Name,
-                shortName = venue.ShortName,
-                description = venue.Description,
-                address = venue.Address,
-                zone = venue.Zone,
-                capacity = venue.Capacity,
-                price = new { baseAmount = venue.BasePrice, unit = venue.PriceUnit },
-                categories = venue.Categories,
-                amenities = venue.Amenities,
-                photos = venue.Photos,
-                rating = new { average = venue.RatingAverage, count = venue.RatingCount }
-            }),
+            data = paged.Items.Select(venue => CatalogItem(venue, null)),
             page = PageQuery.Meta(paged)
         });
     }
+
+    // Spec 111: lat y lng van juntos; radio de 0.5 a 50 km (10 por defecto).
+    private static GeoQuery? ValidateNear(double? lat, double? lng, double? radiusKm, Dictionary<string, string[]> errors)
+    {
+        if (lat is null && lng is null)
+        {
+            if (radiusKm is not null) errors["radiusKm"] = ["radiusKm solo se usa junto con lat y lng."];
+            return null;
+        }
+
+        if (lat is null or < -90 or > 90 || double.IsNaN(lat.Value)) errors["lat"] = ["lat debe estar entre -90 y 90."];
+        if (lng is null or < -180 or > 180 || double.IsNaN(lng.Value)) errors["lng"] = ["lng debe estar entre -180 y 180."];
+        var radius = radiusKm ?? GeoQuery.DefaultRadiusKm;
+        if (double.IsNaN(radius) || radius < GeoQuery.MinRadiusKm || radius > GeoQuery.MaxRadiusKm)
+        {
+            errors["radiusKm"] = [$"radiusKm debe estar entre {GeoQuery.MinRadiusKm} y {GeoQuery.MaxRadiusKm}."];
+        }
+
+        return errors.Count > 0 ? null : new GeoQuery(lat!.Value, lng!.Value, radius);
+    }
+
+    private static object? Location(Venue venue) =>
+        venue.Coordinates is { Length: 2 } point ? new { type = "Point", coordinates = point } : null;
+
+    private static Dictionary<string, object?> CatalogItem(Venue venue, double? distanceKm)
+    {
+        var item = new Dictionary<string, object?>
+        {
+            ["id"] = venue.Id,
+            ["name"] = venue.Name,
+            ["shortName"] = venue.ShortName,
+            ["description"] = venue.Description,
+            ["address"] = venue.Address,
+            ["zone"] = venue.Zone,
+            ["capacity"] = venue.Capacity,
+            ["price"] = new { baseAmount = venue.BasePrice, unit = venue.PriceUnit },
+            ["categories"] = venue.Categories,
+            ["amenities"] = venue.Amenities,
+            ["photos"] = venue.Photos,
+            ["rating"] = new { average = venue.RatingAverage, count = venue.RatingCount }
+        };
+        if (Location(venue) is { } location) item["location"] = location;
+        if (distanceKm is not null) item["distanceKm"] = distanceKm;
+        return item;
+    }
+
+
 
     [HttpGet("mine")]
     [Authorize(Roles = "owner")]
@@ -78,6 +131,7 @@ public sealed class VenuesController(
                 categories = venue.Categories,
                 amenities = venue.Amenities,
                 photos = venue.Photos,
+                location = Location(venue),
                 status = venue.Status,
                 rating = new { average = venue.RatingAverage, count = venue.RatingCount }
             })
@@ -133,6 +187,7 @@ public sealed class VenuesController(
             categories = venue.Categories,
             amenities = venue.Amenities,
             photos = venue.Photos,
+            location = Location(venue),
             status = venue.Status,
             rating = new { average = venue.RatingAverage, count = venue.RatingCount }
         });
@@ -213,6 +268,7 @@ public sealed class VenuesController(
             categories = venue.Categories,
             amenities = venue.Amenities,
             photos = venue.Photos,
+            location = Location(venue),
             status = venue.Status,
             rating = new { average = venue.RatingAverage, count = venue.RatingCount }
         });
@@ -248,6 +304,7 @@ public sealed class VenuesController(
             ["photos"] = venue.Photos,
             ["rating"] = new { average = venue.RatingAverage, count = venue.RatingCount }
         };
+        if (Location(venue) is { } location) response["location"] = location;
         if (User.Identity?.IsAuthenticated == true)
         {
             response["price"] = new { baseAmount = venue.BasePrice, unit = venue.PriceUnit };

@@ -5,7 +5,7 @@
 | Módulo | `075-post-reviews-id-reply` |
 | Endpoint | `POST /api/v1/reviews/:id/reply` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por usuario (2026-12-07) |
 | Fecha | 2026-11-05 |
 | Grupo | Reseñas |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.10 |
@@ -19,6 +19,16 @@
 | `POST` | `/api/v1/reviews/:id/reply` | Sí (`owner` para venue; `provider` para provider) | 200 | 400, 401, 403, 404, 429, 500 |
 
 Contrato cotejado con PR #54 `OwnerToolsApi.reply()`/`ReplyReviewDto`: body `{ "text": "¡Gracias!" }`; response `ReviewDto` con `reply: { "text": "¡Gracias!", "at": "2027-05-21T12:00:00Z" }`. `text` máximo 1000 chars. Owner responde solo a su venue; provider responde solo a su perfil y únicamente a reseñas `targetType=provider`, según la aclaración de Cesar. La acción crea o reemplaza `reply`, con timestamp UTC. Errores RFC9457/Problem Details, 403/404 para destino ajeno/inexistente y 400 por campo.
+
+## Constitution Check
+
+| Artículo | Estado | Evidencia de diseño |
+|---|---|---|
+| IV Contrato | ✅ | Body/ReviewDto cotejado con Móvil; errores Problem Details |
+| V Seguridad | ✅ | Roles owner/provider y propiedad por `targetType`/destino |
+| VI Pruebas | ✅ | Unit/integration/security/contract/schema/mutation/smoke |
+| VII Costo | ✅ | MongoDB existente, sin proveedor externo |
+| X Persistencia | ✅ | Actualiza el subdocumento `reviews.reply`; sin DDL |
 
 ## 2. Reglas
 

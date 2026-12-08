@@ -35,6 +35,10 @@ public sealed class CachedVenueRepository(IVenueRepository inner, ICacheService 
         return venues;
     }
 
+    // Spec 111 (ADR-111-3): las búsquedas por cercanía no se guardan en caché para no almacenar ubicaciones.
+    public Task<IReadOnlyList<NearbyVenue>> ListNearbyAsync(GeoQuery near, string? zone, string? category, PageRequest? page = null, CancellationToken cancellationToken = default) =>
+        inner.ListNearbyAsync(near, zone, category, page, cancellationToken);
+
     public async Task<Venue?> FindPublishedAsync(string id, CancellationToken cancellationToken = default)
     {
         var entry = await cache.GetOrCreateAsync(
@@ -86,6 +90,15 @@ public sealed class CachedVenueRepository(IVenueRepository inner, ICacheService 
         }
 
         return venue;
+    }
+
+    /// <summary>Quita del caché los salones de un dueño que ya no existen (borrado de cuenta, spec 018).</summary>
+    public static async Task InvalidateOwnerAsync(ICacheService cache, string ownerId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken)
+    {
+        if (venueIds.Count == 0) return;
+        await cache.RemoveAsync(OwnedKey(ownerId), cancellationToken);
+        foreach (var venueId in venueIds) await cache.RemoveAsync(DetailKey(venueId), cancellationToken);
+        await cache.RemoveAsync(CatalogVersionKey, cancellationToken);
     }
 
     public static string ListKey(string? zone, string? category, string version = "", string page = "") =>
