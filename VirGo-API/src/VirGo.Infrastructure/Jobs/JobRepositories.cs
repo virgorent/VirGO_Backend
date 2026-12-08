@@ -171,7 +171,15 @@ public sealed class MongoQuoteExpiry(IMongoDatabase database) : IQuoteExpiry
     {
         var filter = Builders<BsonDocument>.Filter.And(
             Builders<BsonDocument>.Filter.In("status", ExpirableStatuses),
-            Builders<BsonDocument>.Filter.Lt("eventDate", today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+            Builders<BsonDocument>.Filter.Or(
+                Builders<BsonDocument>.Filter.Lt("eventDate", today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                Builders<BsonDocument>.Filter.And(
+                    Builders<BsonDocument>.Filter.Eq("status", "answered"),
+                    Builders<BsonDocument>.Filter.Or(
+                        Builders<BsonDocument>.Filter.Lte("response.validUntil", now),
+                        Builders<BsonDocument>.Filter.And(
+                            Builders<BsonDocument>.Filter.Exists("response.validUntil", false),
+                            Builders<BsonDocument>.Filter.Lte("updatedAt", now.AddDays(-15)))))));
         var update = Builders<BsonDocument>.Update
             .Set("status", "expired")
             .Set("updatedAt", now);

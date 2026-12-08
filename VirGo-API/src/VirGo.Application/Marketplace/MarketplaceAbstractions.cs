@@ -61,6 +61,7 @@ public interface IQuoteRepository
     Task<Quote?> FindVisibleAsync(string id, string clientId, IReadOnlyCollection<string> targetIds, CancellationToken cancellationToken = default);
     Task<Quote?> FindByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<Quote?> UpdateAsync(Quote quote, string expectedStatus, CancellationToken cancellationToken = default);
+    Task<Quote?> AcceptAsync(Quote quote, string expectedStatus, string idempotencyKey, CancellationToken cancellationToken = default);
 }
 
 public interface IBookingRepository

@@ -25,7 +25,7 @@ Algunas reglas dependen del tiempo y nadie las dispara con una petición: una co
 | ID | Requerimiento |
 |---|---|
 | RF-01 | El horario `virgo-quotes-expire` se ejecuta todos los días a las 00:00 de la Ciudad de México y envía a `virgo-jobs` un mensaje `quotes.expire`. |
-| RF-02 | El worker, al procesar `quotes.expire`, cambia a `expired` las cotizaciones en `sent` o `answered` cuya `eventDate` es anterior a la fecha actual de la Ciudad de México, y actualiza `updatedAt`. |
+| RF-02 | El worker, al procesar `quotes.expire`, cambia a `expired` las cotizaciones abiertas cuya `eventDate` ya pasó o cuya respuesta llegó a `response.validUntil`, y actualiza `updatedAt`. |
 | RF-03 | La tarea es idempotente: correrla dos veces el mismo día no cambia más documentos. |
 | RF-04 | El worker registra cuántas cotizaciones venció. |
 | RF-05 | Si el envío a la cola falla, Scheduler reintenta hasta 3 veces en 1 hora. |
@@ -47,6 +47,7 @@ Algunas reglas dependen del tiempo y nadie las dispara con una petición: una co
 | CA-02 | **Dado** una cotización `accepted` con fecha pasada, **cuando** corre la tarea, **entonces** no cambia. |
 | CA-03 | **Dado** una cotización `sent` con fecha de hoy o futura, **cuando** corre la tarea, **entonces** no cambia. |
 | CA-04 | **Dado** el stack desplegado, **cuando** abro EventBridge → Programaciones, **entonces** existe `virgo-quotes-expire` con la zona `America/Mexico_City`. |
+| CA-05 | **Dado** una cotización `answered` cuya `response.validUntil` ya pasó, aunque su evento sea futuro, **cuando** corre `quotes.expire`, **entonces** queda `expired`. |
 
 ## 6. Seguridad y privacidad
 

@@ -51,6 +51,13 @@ such as `ownerId` and `status` are not exposed.
 The server resolves the published venue and its name. The client cannot make
 `target.name` authoritative. Event dates cannot be in the past.
 
+`POST /api/v1/quotes/{id}/accept` requires an authenticated client and an
+`Idempotency-Key` header (1–128 characters). Repeating the same key for the same
+quote returns the accepted quote; a different key after acceptance returns
+409. An answered quote may be accepted until `response.validUntil` (15 days
+after the owner answers); the scheduled worker expires it after that window or
+when the event date passes.
+
 ## 9.9 Bookings
 
 `POST /api/v1/bookings` requires authentication and the `Idempotency-Key`

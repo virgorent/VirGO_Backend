@@ -26,11 +26,12 @@ Cada casilla lleva evidencia. El módulo se marca *Cerrado* solo con todo en ✅
 | CA-02 No toca `accepted` | Prueba | ⏳ |
 | CA-03 No toca fechas de hoy o futuras | Prueba | ⏳ |
 | CA-04 Horario creado | Captura de EventBridge | ⏳ |
+| CA-05 Expira `answered` cuando vence `response.validUntil` | `JobTests.QuotesExpireOpenQuotesWithPastEventsOrOlderThanFifteenDays` | ✅ |
 
 ## 3. Pruebas
 
 | Tipo | Evidencia | Estado |
 |---|---|---|
-| Unitarias | `dotnet test tests/VirGo.UnitTests` | ⏳ |
+| Unitarias | `JobTests`: expiración por fecha de evento y vigencia de respuesta | ✅ |
 | IaC | cfn-lint, Checkov | ⏳ |
 | Humo | T90504 | ⏳ |

@@ -23,8 +23,8 @@ Responder una cotización y decidir sobre ella. Este spec cubre solo `POST /api/
 | RF-01 | Respuesta de cotizaciones: aceptar como cliente. |
 | RF-02 | Solo el destino responde y solo el cliente acepta o rechaza. |
 | RF-03 | Un estado incompatible responde 409. |
-| RF-04 | La aceptación usa `Idempotency-Key`. |
-| RF-05 | Vigencia de 15 días (C7). |
+| RF-04 | La aceptación requiere `Idempotency-Key` de 1 a 128 caracteres. La misma clave para la misma cotización devuelve el resultado aceptado; otra clave después de aceptar responde 409. |
+| RF-05 | Una cotización respondida se puede aceptar hasta `response.validUntil`, 15 días después de que el propietario responde. Después, el worker la marca `expired`; también la vence si pasa la fecha del evento. |
 
 ## 3. Requerimientos no funcionales
 
@@ -34,9 +34,12 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | ID | Criterio |
 |---|---|
-| CA-01 | **Dado** una persona autenticada con permiso, **cuando** llama a `POST /api/v1/quotes/:id/accept` con datos válidos, **entonces** recibe 200. |
+| CA-01 | **Dado** una persona cliente autenticada con cotización `answered` y `Idempotency-Key` válido, **cuando** llama a `POST /api/v1/quotes/:id/accept`, **entonces** recibe 200. |
 | CA-02 | **Dado** una solicitud sin token o con uno inválido, **cuando** llega, **entonces** recibe 401 en Problem Details. |
 | CA-03 | **Dado** un recurso de otra persona o inexistente, **cuando** se solicita, **entonces** recibe 403 o 404, sin revelar datos. |
+| CA-04 | **Dado** una clave repetida para la misma aceptación, **cuando** se reintenta, **entonces** devuelve 200 sin transición adicional; una clave distinta responde 409. |
+| CA-05 | **Dado** una cotización cuya respuesta cumplió `response.validUntil`, **cuando** se intenta aceptar, **entonces** responde 409; el worker la expira. |
+| CA-06 | **Dado** que falta `Idempotency-Key` o excede 128 caracteres, **cuando** se intenta aceptar, **entonces** responde 400 y no modifica la cotización. |
 
 ## 5. Fuera de alcance
 

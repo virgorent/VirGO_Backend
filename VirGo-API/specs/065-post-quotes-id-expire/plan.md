@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `065-post-quotes-id-expire` |
-| Endpoint | `POST /api/v1/quotes/:id/expire` |
+| Endpoint | Retirado; proceso interno cubierto por spec 905 |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Retirado: sin endpoint HTTP |
 | Fecha | 2026-11-05 |
 | Grupo | Respuesta de cotizaciones |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.8 |
@@ -16,13 +16,13 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/quotes/:id/expire` | Interno | 200 | 404, 429, 500 |
+| — | No hay endpoint HTTP | El worker `quotes.expire` procesa la expiración | — | — |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.8. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+El worker del spec 905 maneja el vencimiento; las rutas HTTP no exponen esta operación.
 
 ## 2. Reglas
 
-- Vigencia de 15 días (C7).
+- La respuesta del propietario vence a los 15 días (`response.validUntil`, C7).
 
 ## 3. Datos
 
