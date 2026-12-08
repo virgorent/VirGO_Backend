@@ -3,18 +3,18 @@
 | Campo | Valor |
 |---|---|
 | Base | Prompts de evaluación v2 (18/11/2026), sección 1 |
-| Código auditado | `develop` / `main` en `c2a5858` (desplegado como `9d92fd8` en `main`) |
-| Fecha | 2026-12-03 |
+| Código auditado | `main` en `f6b6060` (desplegado en producción con `API Deploy`) |
+| Fecha | 2026-12-08 (actualizada; primera versión 2026-12-03) |
 | Elaboró | Karasu + Claude |
 
-> **Nota para quien audite (opencode u otra herramienta):** cada fila indica la evidencia y cómo comprobarla. Los conteos de pruebas son de la corrida local del 2026-12-03 sobre `c2a5858` y del CI del PR #80 (todos los checks en verde). Si el último run de `API CI` en `develop` sigue en verde, puedes citarlo en vez de repetir las suites. Lo marcado como **No** o **Parcial** está pendiente de verdad.
+> **Nota para quien audite (opencode u otra herramienta):** cada fila indica la evidencia y cómo comprobarla. Los conteos de pruebas son de la corrida local del 2026-12-08 sobre `f6b6060` (`main`) y del CI de los PRs fusionados (todos los checks en verde). Si el último run de `API CI` en `develop` sigue en verde, puedes citarlo en vez de repetir las suites. Lo marcado como **No** o **Parcial** está pendiente de verdad.
 
 ## 1. Infraestructura y despliegue
 
 | # | Pregunta | Respuesta | Evidencia |
 |---|---|---|---|
 | 1 | Nube | **AWS** (cuenta `us-east-1`) | `VirGo-API/infra/template.yaml` |
-| 2 | ¿Se despliega en la nube? | **Sí.** API .NET 10 en **AWS Lambda** detrás de **API Gateway HTTP**: `https://rcof55a3c9.execute-api.us-east-1.amazonaws.com` | Workflow `API Deploy` en verde sobre `main` (03/12/2026); `GET /health` → 200 |
+| 2 | ¿Se despliega en la nube? | **Sí.** API .NET 10 en **AWS Lambda** detrás de **API Gateway HTTP**: `https://rcof55a3c9.execute-api.us-east-1.amazonaws.com` | Workflow `API Deploy` en verde sobre `main` (run 47984491731); `GET /health` → 200 |
 | 3 | Servicios externos fuera de la nube principal | **MongoDB Atlas** (base de datos), **Upstash Redis** (caché y contadores), **Gmail SMTP** (correos), **Google Gemini API** (asistente con IA; se quitan correos, teléfonos y tarjetas antes de enviar) | `memoria.md`; parámetros SSM `/virgo/prod/*`; `src/VirGo.Infrastructure/Ai/GeminiTextGenerator.cs` |
 | 19 | Instancias de despliegue | **1 función Lambda** para la API + **1 función Lambda** worker (cola SQS). Escala automática; sin servidores fijos | `template.yaml` |
 | 26 | ¿Load Balancer? | **No hay ALB/ELB.** API Gateway reparte las peticiones a Lambda | `template.yaml` |
@@ -39,10 +39,10 @@
 | IaC | **cfn-lint** y **Checkov** | job `api-iac` |
 | Validación de entradas | Validación por campo con Problem Details (400), longitudes máximas en cada campo, `$jsonSchema` en MongoDB, filtro de texto inapropiado (spec `104`) | controladores; `db/schema/*.json` |
 | AuthN / AuthZ | JWT con expiración, refresh tokens con *hash*, roles (`client`, `owner`, `provider`), 404 para recursos ajenos, bloqueo tras intentos fallidos | `AuthController`, `LoginHandler` |
-| Rate limiting | Límite global por IP + límites propios (IA 20/día por persona, contacto 5/h por IP) | `Program.cs`; specs `906`, `096` |
+| Rate limiting | Límite global por IP + límites propios (IA 20/día por persona; contacto 5/h por IP y 3/h por correo) | `Program.cs`; specs `906`, `096` |
 | Cabeceras / transporte | HTTPS obligatorio, compresión, CORS cerrado (app nativa) | `Program.cs` |
 | Mínimo privilegio | Rol de Lambda acotado (S3 solo `pending/*` y `uploads/*`, SQS de su cola, SSM de su prefijo); despliegue por **OIDC** sin llaves largas | `template.yaml`, `api-deploy.yml` |
-| Privacidad | Borrado definitivo de cuenta (spec `018`), datos anonimizados para la otra parte, sin PII en logs | `MongoAccountEraser.cs` |
+| Privacidad | Borrado definitivo de cuenta (spec `018`), incluidas sus fotos en S3 (#99); datos anonimizados para la otra parte; sin PII en logs | `MongoAccountEraser.cs` |
 
 ### 2.2 Respuestas
 
@@ -59,9 +59,9 @@
 
 | # | Pregunta | Respuesta |
 |---|---|---|
-| 10 | ¿Cuántos endpoints? | **69** en `develop` (+1 `POST /contact` en el PR #92). Todos tienen spec `NNN-…` en `VirGo-API/specs/` (112 carpetas, incluyen specs de infraestructura `9NN`) |
+| 10 | ¿Cuántos endpoints? | **74** en `main`, todos en producción. Cada uno tiene spec `NNN-…` en `VirGo-API/specs/` (incluyen specs de infraestructura `9NN`) |
 | 10b | Endpoints sin spec | **Ninguno** conocido. Comprobar: cruzar `[Http*]` de `src/VirGo.Api/Controllers` con `specs/` |
-| — | Endpoints que la app usa y aún no existen | **Reseñas**: `GET /venues/{id}/reviews`, `POST /reviews`, `POST /reviews/{id}/reply` (specs `072`–`075`); `DELETE /providers/me/gigs/{id}` (spec `042`, pendiente de decisión) |
+| — | Endpoints que la app usa y aún no existen | **Ninguno.** Reseñas (`072`–`075`, #98) y contacto (`096`, #92) ya están en producción. Solo `DELETE /providers/me/gigs/{id}` (spec `042`) sigue sin implementar por decisión pendiente |
 
 ## 4. Agentes, skills y memoria
 
@@ -74,23 +74,23 @@
 
 ## 5. Pruebas
 
-Corrida local del 2026-12-03 sobre `c2a5858` (Release):
+Corrida local del 2026-12-08 sobre `f6b6060` (`main`, Release):
 
 | Suite | Resultado | Notas |
 |---|---|---|
-| Unitarias (`VirGo.UnitTests`) | **163/163** | Una prueba de tiempo falló 1 vez de 4 con la máquina cargada (inestable, no de lógica) |
-| Integración (`VirGo.IntegrationTests`) | **291/294** (3 omitidas) | Las 3 omitidas (`RedisCacheTests`) requieren un Redis real y se omiten si no está la variable de conexión; no se ejecutaron en esta corrida |
+| Unitarias (`VirGo.UnitTests`) | **167/167** | Una prueba de tiempo puede fallar con la máquina muy cargada (inestable, no de lógica) |
+| Integración (`VirGo.IntegrationTests`) | **309/312** (3 omitidas) | Las 3 omitidas (`RedisCacheTests`) requieren un Redis real y se omiten si no está la variable de conexión; no se ejecutaron en esta corrida |
 | Seguridad (`VirGo.SecurityTests`) | **38/38** | 401/403, inyección de operadores, textos de 1500 caracteres |
-| Contrato (`VirGo.ContractTests`) | **24/24** | Rutas y formato que consume la app |
-| Base de datos (`VirGo.DatabaseTests`) | **101/101** | Esquemas, longitudes y documentos contra `db/schema` |
+| Contrato (`VirGo.ContractTests`) | **28/28** | Rutas y formato que consume la app |
+| Base de datos (`VirGo.DatabaseTests`) | **101/102** (1 omitida) | Esquemas, longitudes y documentos contra `db/schema`. La omitida es la prueba con MongoDB real (réplica), que corre en CI (#100) |
 | Rendimiento (`VirGo.PerformanceTests`) | **3/3** | — |
 | Mutación (Stryker) | Nocturno en CI | `api-mutation-nightly.yml` |
-| Humo en producción (03/12) | **Pasa** | `$geoNear` (distancias 0.4 y 13.9 km), IA (ideas y asistente), registro, borrado definitivo (204 y luego 401) |
+| Humo en producción | **Pasa** | 03/12: `$geoNear` (distancias 0.4 y 13.9 km), IA (ideas y asistente), registro, borrado definitivo (204 y luego 401). 08/12: reseñas `GET /venues/{id}/reviews` → 200 y `POST /contact` → 400 por campo (endpoint activo) |
 
 | # | Pregunta | Respuesta |
 |---|---|---|
 | 14–16 | ¿Unitarias, seguridad, integración? | **Sí**, ver tabla |
-| 17 | Endpoints sin algún tipo de prueba | La seguridad se prueba por grupo (todas las rutas protegidas devuelven 401 en `InputSecurityTests`). Los endpoints nuevos de hoy (proveedores, chat, favoritos, avisos, fotos, IA, contacto) tienen **integración**, pero **no tienen pruebas propias en `VirGo.SecurityTests`**; su autorización se cubre en sus pruebas de integración (401/403/404) |
+| 17 | Endpoints sin algún tipo de prueba | La seguridad se prueba por grupo (todas las rutas protegidas devuelven 401 en `InputSecurityTests`). Los endpoints nuevos (proveedores, chat, favoritos, avisos, fotos, IA, contacto, reseñas) tienen **integración**, pero **no tienen pruebas propias en `VirGo.SecurityTests`**; su autorización se cubre en sus pruebas de integración (401/403/404) |
 | 18 | Otras pruebas | Contrato, base de datos, rendimiento, mutación (Stryker), DAST (ZAP), humo en producción |
 
 ## 6. Datos, caché y optimización
@@ -109,8 +109,8 @@ Corrida local del 2026-12-03 sobre `c2a5858` (Release):
 
 | Pendiente | Responsable |
 |---|---|
-| Reseñas (`072`–`075`) y `DELETE` de servicios (`042`, decisión) | Equipo |
-| Desplegar `POST /contact` (PR #92) | Rafa (revisión) + despliegue |
+| `DELETE` de servicios (`042`, decisión) | Equipo |
+| Notificaciones push (spec `105`): en desarrollo | Karasu |
 | Validadores de 5 colecciones antiguas y paso de `warn` a `error` en las nuevas | Esau |
 | WAF, MFA y pentest (fuera del costo $0) | Documentado como riesgo aceptado |
 | Actualizar `docs/PRUEBAS.md` con estas cifras | Karasu |

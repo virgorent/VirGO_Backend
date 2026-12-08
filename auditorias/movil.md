@@ -3,11 +3,11 @@
 | Campo | Valor |
 |---|---|
 | Base | Prompts de evaluación v2 (18/11/2026), secciones 2 y 3 |
-| Código auditado | Rama `feat/mvp-tres-roles` (#54) + pruebas de dispositivo (#64). Las pantallas 045–050 (#65) y la ubicación (#63) se revisaron por PR |
-| Fecha | 2026-12-03 |
+| Código auditado | `develop` con la 0.3.1 (#54, #61–#68, #70–#72 fusionados) |
+| Fecha | 2026-12-08 (actualizada; primera versión 2026-12-03) |
 | Elaboró | Karasu + Claude |
 
-> **Nota para quien audite:** los conteos salen del código de esas ramas y del CI `movil-build-test` de cada PR (en verde). Hasta que se fusionen #54 → #62 → #61 → #63 → #64 → #65 en `develop`, `develop` no refleja la app completa: audita sobre esas ramas o vuelve a contar después de fusionar. Lo marcado como **No** o **Parcial** está pendiente de verdad.
+> **Nota para quien audite:** los conteos salen de `develop` en `e32b5a0` (0.3.1) y del CI `movil-build-test` de cada PR (en verde). Lo marcado como **No** o **Parcial** está pendiente de verdad.
 
 ## 1. Seguridad
 
@@ -24,7 +24,7 @@
 
 | # | Pregunta | Respuesta | Evidencia |
 |---|---|---|---|
-| 7 | Endpoints que consume la app | **62** declaraciones Retrofit en `core/network` (59 rutas distintas del contrato). En producción responden 55; faltan **reseñas** (3) y **contacto** (PR #92 del backend) | `core/network/src/main/.../api/` |
+| 7 | Endpoints que consume la app | **74** declaraciones Retrofit en `core/network`. **Todas responden en producción**, incluidas reseñas y contacto (08/12) | `core/network/src/main/.../api/` |
 | 8 | Agentes de IA | **10**: 5 globales + 5 de móvil (`arquitecto-movil`, `dev-android`, `qa-movil`, `seguridad-ci`, `ui-designsystem`) | `.opencode/agents/`, `VirGo-Movil/.opencode/agents/` |
 | 9 | Skills | **6**: 2 globales + 4 de móvil (`compilar-publicar-apk`, `registrar-memoria`, `sdd-flujo`, `verificar-constitucion`) | `VirGo-Movil/.opencode/skills/` |
 | 10 | ¿Memoria? | **Sí:** `Memoria.md` (global) y `VirGo-Movil/memoria.md` | — |
@@ -34,7 +34,7 @@
 
 | # | Pregunta | Respuesta |
 |---|---|---|
-| 11 | Unitarias | **Sí: 638 métodos `@Test`** en `src/test` (ViewModels, repositorios con MockWebServer, validadores). CI `movil-build-test` en verde en #54 y #65 |
+| 11 | Unitarias | **Sí: 839 métodos `@Test`** en `src/test` (ViewModels, repositorios con MockWebServer, validadores). CI `movil-build-test` en verde en `develop` |
 | 12 | Seguridad | **Sí:** 4 pruebas en dispositivo (`SecurityDeviceTest`: permisos —solo ubicación aproximada—, respaldo desactivado, *cleartext* bloqueado, API por HTTPS) + pruebas unitarias (`CertificatePinningConfigTest`, cierre por 401, token fuera del `PUT` a S3, validación de entradas) |
 | 13 | Integración / instrumentadas | **Sí: 14 pruebas en dispositivo** (`androidTest`, spec `039`): validación del acceso y sesión real contra la API (entrar, recorrer pestañas y cerrar sesión). En el PR #64 |
 | 14 | Pantallas con consumo de endpoints sin alguna prueba | Las pantallas de 045–050 (verificar correo, avisos, ayuda, fotos, galería, decidir cotización) tienen **unitarias**, pero **no** pruebas en dispositivo. Lo mismo chat, proveedores y fotos: solo unitarias |
@@ -52,7 +52,7 @@
 | 22 | Machine Learning | **No** se usa ML en el dispositivo |
 | 23 | IA generativa | **Sí:** asistente de planeación y Studio de ideas de decoración con costo, vía la API (Google Gemini). La app no tiene la llave; 503 = no disponible, 429 = límite diario |
 | 24 | ¿Logout con endpoint? | **Sí:** `POST /api/v1/auth/logout` (`AccountRepositoryImpl.logout`) |
-| 25 | Notificaciones push | **No.** Hay avisos dentro de la app (`GET /notices`) y actualización de datos visibles (#61). Push está especificado (spec `041` móvil / `105` backend), sin implementar |
+| 25 | Notificaciones push | **En desarrollo** (spec `051` móvil / `105` backend, FCM): cotización nueva o respondida, reserva creada, confirmada o cancelada, y mensaje de chat. Mientras tanto: avisos dentro de la app (`GET /notices`) y actualización de datos visibles (#61) |
 
 ## 5. Automatización en dispositivo (sección 3)
 
@@ -71,10 +71,11 @@ El script corre `:app:connectedDebugAndroidTest`. Sin las dos variables, la prue
 
 | Pendiente | Responsable |
 |---|---|
-| Fusionar #66 (CodeQL en `develop`) y luego #54 → #61 → #63 → #64 → #65 | Cesar / Rafa / Karasu |
-| Publicar aviso de privacidad (#67) y actualizar Seguridad de los datos en Play | Karasu |
+| ✅ Hecho: #54, #61, #62, #63, #64, #66, #67, #68 y la 0.3.0/0.3.1 (#70–#72) ya están en `develop` | — |
+| Seguridad de los datos en Play: declarar el asistente (Gemini) como datos compartidos | Karasu |
 | Denunciar y bloquear usuarios en el chat (requisito de Play para producción) | Equipo |
-| Push, Play Integrity, moderación de imágenes | Después de la entrega |
+| Play Integrity, moderación de imágenes | Después de la entrega |
+| Push (en desarrollo) | Karasu |
 
 ## 7. Pruebas ejecutadas en otros equipos
 
