@@ -72,7 +72,7 @@ Este documento se genera leyendo los archivos. Las descripciones de archivos sal
 | `027-patch-venues-id` | 027 PATCH /venues/:id | Borrador | 3 | 4 | 3 | 0 | 0 | 1 |
 | `028-post-venues-id-submit` | 028 POST /venues/:id/submit | Borrador; **requiere decisión** | 2 | 3 | 3 | 0 | 3 | 1 |
 | `029-post-venues-id-publish` | 029 POST /venues/:id/publish | Borrador; **requiere decisión** | 2 | 3 | 3 | 0 | 3 | 1 |
-| `030-delete-venues-id` | 030 DELETE /venues/:id | Borrador; **requiere decisión** | 2 | 3 | 3 | 0 | 3 | 1 |
+| `030-delete-venues-id` | 030 DELETE /venues/:id | Aprobado por producto; implementación local | 2 | 3 | 3 | 0 | 3 | 1 |
 | `031-get-venues-id-availability` | 031 GET /venues/:id/availability | Borrador | 2 | 1 | 3 | 0 | 0 | 0 |
 | `032-post-venues-id-blocks` | 032 POST /venues/:id/blocks | Borrador | 3 | 4 | 3 | 0 | 0 | 0 |
 | `033-delete-venues-id-blocks-blockid` | 033 DELETE /venues/:id/blocks/:blockId | Borrador | 1 | 3 | 3 | 0 | 0 | 0 |
@@ -228,7 +228,7 @@ Este documento se genera leyendo los archivos. Las descripciones de archivos sal
 | `PATCH` | `/api/v1/venues/:id` | Sí | `027-patch-venues-id` | `venues` | 200 | `022`, `025` | 📝 Solo spec |
 | `POST` | `/api/v1/venues/:id/submit` | Sí | `028-post-venues-id-submit` | `venues` | 200 | `022` | ⛔ Requiere decisión |
 | `POST` | `/api/v1/venues/:id/publish` | Sí | `029-post-venues-id-publish` | `venues` | 200 | `022` | ⛔ Requiere decisión |
-| `DELETE` | `/api/v1/venues/:id` | Sí | `030-delete-venues-id` | `venues` | 204 | `025` | ⛔ Requiere decisión |
+| `DELETE` | `/api/v1/venues/:id` | Owner | `030-delete-venues-id` | `venues`, `bookings`, `quotes`, `venueDates`, `favorites` | 204 / 409 | `025` | Implementación local |
 | `GET` | `/api/v1/venues/:id/availability` | No | `031-get-venues-id-availability` | `venueDates` | 200 | `006`, `023` | 📝 Solo spec |
 | `POST` | `/api/v1/venues/:id/blocks` | Sí | `032-post-venues-id-blocks` | `venueDates` | 201 | `023` | 📝 Solo spec |
 | `DELETE` | `/api/v1/venues/:id/blocks/:blockId` | Sí | `033-delete-venues-id-blocks-blockid` | `venueDates` | 204 | `023` | 📝 Solo spec |

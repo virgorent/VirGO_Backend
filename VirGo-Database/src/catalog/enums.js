@@ -1,6 +1,6 @@
 export const ROLES = ['client', 'owner', 'provider'];
 
-export const VENUE_STATUSES = ['draft', 'review', 'published'];
+export const VENUE_STATUSES = ['draft', 'review', 'published', 'deleted'];
 
 export const PROVIDER_STATUSES = ['draft', 'published'];
 
