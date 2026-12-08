@@ -213,6 +213,12 @@ public sealed class MongoSessionRepository(IMongoDatabase database) : ISessionRe
         return document is null ? null : Map(document);
     }
 
+    public async Task<Session?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        var document = await sessions.Find(Builders<BsonDocument>.Filter.Eq("tokenHash", tokenHash)).FirstOrDefaultAsync(cancellationToken);
+        return document is null ? null : Map(document);
+    }
+
     public Task AddAsync(Session session, CancellationToken cancellationToken = default)
     {
         var document = new BsonDocument

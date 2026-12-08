@@ -12,6 +12,7 @@ public sealed class MobileContractTests(ContractApiFactory factory) : IClassFixt
     [Theory]
     [InlineData("/api/v1/auth/register", "post")]
     [InlineData("/api/v1/auth/login", "post")]
+    [InlineData("/api/v1/auth/refresh", "post")]
     [InlineData("/api/v1/auth/logout", "post")]
     [InlineData("/api/v1/users/me", "get")]
     [InlineData("/api/v1/users/me", "delete")]

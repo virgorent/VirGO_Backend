@@ -56,6 +56,9 @@ public interface ISessionRepository
 {
     Task<Session?> FindAsync(string sessionId, string userId, CancellationToken cancellationToken = default);
 
+    /// <summary>Sesión por el hash de su refresh token (spec 013).</summary>
+    Task<Session?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);
+
     Task AddAsync(Session session, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(string sessionId, string userId, CancellationToken cancellationToken = default);

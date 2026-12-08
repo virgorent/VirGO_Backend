@@ -636,3 +636,11 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Privacidad:** el cuerpo visible es genérico; nunca lleva nombres, montos ni el texto del mensaje.
 - **Evidencia:** Unit 178, Integration 324 (+3 omitidas sin Redis), Security 38, Contract 28, Database 106.
 - **Pendiente:** el cliente Android (PR de Móvil); desplegar y crear la colección `devices` en producción; prueba con un teléfono real.
+
+### 2026-12-08 · Renovar la sesión con el refresh token (spec 013)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** («sí, apruebo el 013», 2026-12-08).
+- **Origen:** el #76 de Móvil (spec 058) renueva la sesión con `POST /api/v1/auth/refresh`, que no existía; la sesión se cerraba al vencer el token de acceso (15 min).
+- **Qué se hizo:** `RefreshSessionHandler` busca la sesión por el *hash* del refresh token (`ISessionRepository.FindByTokenHashAsync`, índice único `sessions.tokenHash`), la borra y crea otra con un token nuevo (rotación, 30 días) y emite un acceso nuevo como el login. Responde el mismo JSON que `POST /auth/login`. Token desconocido, ya usado, vencido o tras logout → 401 genérico; vacío o de más de 512 caracteres → 400 por campo. Nunca se registran tokens.
+- **Evidencia:** `RefreshTests` (9 casos); Unit 178, Integration 335/338 (3 omitidas sin Redis), Security 38, Contract 32, Database 106/109.
+- **Costo:** $0.

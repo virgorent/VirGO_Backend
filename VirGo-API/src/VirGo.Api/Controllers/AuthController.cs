@@ -13,6 +13,7 @@ namespace VirGo.Api.Controllers;
 [Route("api/v1/auth")]
 public sealed class AuthController(
     LoginHandler loginHandler,
+    RefreshSessionHandler refreshHandler,
     RegisterHandler registerHandler,
     LogoutHandler logoutHandler,
     PasswordRecoveryHandler recoveryHandler) : ControllerBase
@@ -103,23 +104,46 @@ public sealed class AuthController(
             return InvalidCredentials();
         }
 
-        var result = outcome.Result!;
-        return Ok(new
-        {
-            accessToken = result.AccessToken,
-            tokenType = "Bearer",
-            expiresIn = 900,
-            refreshToken = result.RefreshToken,
-            refreshTokenExpiresAt = result.RefreshTokenExpiresAt,
-            user = new
-            {
-                id = result.User.Id,
-                name = result.User.Name,
-                email = result.User.Email,
-                role = result.User.Role.ToString().ToLowerInvariant()
-            }
-        });
+        return Ok(LoginResponse(outcome.Result!));
     }
+
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Refresh(RefreshRequest? request, CancellationToken cancellationToken)
+    {
+        var token = request?.RefreshToken;
+        if (string.IsNullOrWhiteSpace(token) || token.Length > MaxRefreshTokenLength)
+        {
+            return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["refreshToken"] = [$"refreshToken es obligatorio y admite como máximo {MaxRefreshTokenLength} caracteres."]
+            });
+        }
+
+        var result = await refreshHandler.HandleAsync(token, cancellationToken);
+        return result is null
+            ? Problem(statusCode: StatusCodes.Status401Unauthorized, title: "La sesión ya no es válida. Inicia sesión de nuevo.")
+            : Ok(LoginResponse(result));
+    }
+
+    private const int MaxRefreshTokenLength = 512;
+
+    // Misma respuesta para login y refresh (spec 013): la app la lee con el mismo DTO.
+    private static object LoginResponse(LoginResult result) => new
+    {
+        accessToken = result.AccessToken,
+        tokenType = "Bearer",
+        expiresIn = 900,
+        refreshToken = result.RefreshToken,
+        refreshTokenExpiresAt = result.RefreshTokenExpiresAt,
+        user = new
+        {
+            id = result.User.Id,
+            name = result.User.Name,
+            email = result.User.Email,
+            role = result.User.Role.ToString().ToLowerInvariant()
+        }
+    };
 
     [HttpPost("logout")]
     [Authorize]

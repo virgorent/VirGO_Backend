@@ -5,7 +5,7 @@
 | Módulo | `013-post-auth-refresh` |
 | Endpoint | `POST /api/v1/auth/refresh` |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Aprobado por Karasu (2026-12-08) |
 | Fecha | 2026-11-05 |
 | Grupo | Renovar sesión |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.2 |

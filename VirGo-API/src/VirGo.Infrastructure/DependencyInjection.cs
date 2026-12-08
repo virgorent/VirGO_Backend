@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<LoginHandler>();
+        services.AddScoped<RefreshSessionHandler>();
         services.AddScoped<RegisterHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<PasswordRecoveryHandler>();

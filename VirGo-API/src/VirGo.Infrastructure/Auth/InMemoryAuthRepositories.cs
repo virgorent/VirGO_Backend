@@ -213,6 +213,12 @@ public sealed class InMemorySessionRepository : ISessionRepository
                 : null);
     }
 
+    public Task<Session?> FindByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(sessions.Values.FirstOrDefault(session => session.TokenHash == tokenHash));
+    }
+
     public Task AddAsync(Session session, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -14,3 +14,6 @@ public sealed record PasswordResetRequest(string? Email, string? Code, string? P
 public sealed record EmailVerifyRequest(string? Email, string? Code);
 
 public sealed record EmailVerifyCodeRequest(string? Email);
+
+/// <summary>Cuerpo de <c>POST /api/v1/auth/refresh</c> (spec 013).</summary>
+public sealed record RefreshRequest(string? RefreshToken);
