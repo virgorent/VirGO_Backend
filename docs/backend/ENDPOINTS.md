@@ -51,8 +51,9 @@ La columna «Móvil» indica qué specs de `VirGo-Movil/specs` lo consumen.
 | 23 | `POST` | `/api/v1/venues` | `026-post-venues` | `022` | 📝 Especificado |
 | 24 | `PATCH` | `/api/v1/venues/:id` | `027-patch-venues-id` | `022`, `025` | 📝 Especificado |
 | 25 | `POST` | `/api/v1/venues/:id/submit` | `028-post-venues-id-submit` | `022` | ⛔ Requiere decisión |
-| 26 | `POST` | `/api/v1/venues/:id/publish` | `029-post-venues-id-publish` | `022` | ⛔ Requiere decisión |
-| 27 | `DELETE` | `/api/v1/venues/:id` | `030-delete-venues-id` | `025` | ⛔ Requiere decisión |
+| 26 | `POST` | `/api/v1/venues/:id/publish` | `029-post-venues-id-publish` | `022` | En implementación |
+| 26a | `POST` | `/api/v1/venues/:id/unpublish` | `029-post-venues-id-publish` | `025` | En implementación |
+| 27 | `DELETE` | `/api/v1/venues/:id` | `030-delete-venues-id` | `025` | En implementación |
 | 28 | `GET` | `/api/v1/venues/:id/availability` | `031-get-venues-id-availability` | `006`, `023` | 📝 Especificado |
 | 29 | `POST` | `/api/v1/venues/:id/blocks` | `032-post-venues-id-blocks` | `023` | 📝 Especificado |
 | 30 | `DELETE` | `/api/v1/venues/:id/blocks/:blockId` | `033-delete-venues-id-blocks-blockid` | `023` | 📝 Especificado |

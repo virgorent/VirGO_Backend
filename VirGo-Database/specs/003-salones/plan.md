@@ -38,7 +38,8 @@ La columna «Máx. propuesto» está pendiente de `001-contrato-con-api` P-05.
 | `categories` | array | ✅ | — |
 | `rating` | object | ✅ | — |
 | `verified` | bool | ✅ | — |
-| `status` | string, enum: draft, review, published | ✅ | — |
+| `status` | string, enum: draft, review, published, deleted | ✅ | — |
+| `deletedAt` | date | ➖ | — |
 | `allies` | array | ✅ | — |
 | `createdAt` | date | ✅ | — |
 | `updatedAt` | date | ✅ | — |

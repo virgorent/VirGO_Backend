@@ -81,6 +81,8 @@ export const venuesValidator = jsonSchema('venues', {
   }, ['average', 'count']),
   verified: bool(),
   status: enumOf(VENUE_STATUSES),
+  publishedAt: date(),
+  deletedAt: date(),
   allies: arrayOf(object({
     providerId: uuid(),
     name: string(100),
