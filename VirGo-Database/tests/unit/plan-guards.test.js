@@ -162,6 +162,7 @@ test('exige aprobacion TTL para un TTL faltante en production', async () => {
   const db = fakeDb(sessions, [
     ID_INDEX,
     { name: 'tokenHash_1_unique', key: { tokenHash: 1 }, unique: true },
+    { name: 'usedTokenHashes_1', key: { usedTokenHashes: 1 } },
     { name: 'userId_1', key: { userId: 1 } }
   ], 3);
 
@@ -197,6 +198,7 @@ test('registra el TTL faltante como advertencia fuera de production', async () =
   const db = fakeDb(sessions, [
     ID_INDEX,
     { name: 'tokenHash_1_unique', key: { tokenHash: 1 }, unique: true },
+    { name: 'usedTokenHashes_1', key: { usedTokenHashes: 1 } },
     { name: 'userId_1', key: { userId: 1 } }
   ], 3);
 
@@ -215,6 +217,7 @@ test('bloquea un TTL adicional en production y no acepta waiver generico', async
   const db = fakeDb(definition, [
     ID_INDEX,
     { name: 'tokenHash_1_unique', key: { tokenHash: 1 }, unique: true },
+    { name: 'usedTokenHashes_1', key: { usedTokenHashes: 1 } },
     { name: 'userId_1', key: { userId: 1 } },
     { name: 'purgeAt_ttl', key: { purgeAt: 1 }, expireAfterSeconds: 0 }
   ], 4);
@@ -259,6 +262,7 @@ test('rechaza una aprobacion TTL cuyo maxDeletion no cubre el impacto', async ()
   const db = fakeDb(sessions, [
     ID_INDEX,
     { name: 'tokenHash_1_unique', key: { tokenHash: 1 }, unique: true },
+    { name: 'usedTokenHashes_1', key: { usedTokenHashes: 1 } },
     { name: 'userId_1', key: { userId: 1 } }
   ], 5);
   const plan = await planFor(db, [sessions]);

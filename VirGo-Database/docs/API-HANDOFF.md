@@ -7,7 +7,7 @@
 | Proyecto de datos | `VirGo-Database` |
 | Base de datos de desarrollo | `virgo_dev` |
 | Base de datos de producción prevista | `virgo` |
-| Estado de datos en desarrollo | 22 colecciones, 38 índices secundarios, 4 TTL, 0 documentos de negocio |
+| Estado de datos en desarrollo | 23 colecciones, 41 índices secundarios, 4 TTL, 0 documentos de negocio |
 | Estado de la API | No existe implementación de `VirGo-API` |
 | Fecha del documento | 2026-11-09 |
 | Audiencia | Desarrollador o equipo responsable de diseñar e implementar el backend |
@@ -90,9 +90,9 @@ Mantener de forma versionada, verificable e idempotente:
 
 **IMPLEMENTADO**
 
-- 22 colecciones.
+- 23 colecciones.
 - Validadores estrictos con `validationLevel: strict` y `validationAction: error`.
-- 38 índices secundarios, incluidos 12 únicos, 4 TTL, 1 geoespacial y 2 parciales.
+- 41 índices secundarios, incluidos 13 únicos, 4 TTL, 1 geoespacial y 2 parciales.
 - Inicializador idempotente con modos `plan`, `validate` y `apply`.
 - Verificador de deriva.
 - CLI de administración y exportación.
@@ -283,7 +283,7 @@ La API debe generar UUIDs para todos los `_id`, excepto en `counters` y `monthly
 | --- | --- | ---: | --- |
 | `users` | Cuentas y roles. | 1 | No |
 | `passwordResets` | Códigos de recuperación. | 2 | Sí |
-| `sessions` | Sesiones activas. | 3 | Sí |
+| `sessions` | Sesiones activas. | 4 | Sí |
 | `paymentCards` | Tarjetas tokenizadas. | 2 | No |
 | `venues` | Catálogo de venues. | 3 | No |
 | `venueDates` | Días bloqueados o reservados. | 1 | No |
@@ -304,7 +304,7 @@ La API debe generar UUIDs para todos los `_id`, excepto en `counters` y `monthly
 | `assistantMessages` | Historial del asistente. | 2 | Sí |
 | `contactMessages` | Formulario de contacto. | 1 | No |
 
-Total: **22 colecciones, 38 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 22 en total. El número total de definiciones de índice es 60.
+Total: **23 colecciones, 41 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 23 en total. El número total de definiciones de índice es 64.
 
 ### 4.3 Diagrama lógico simplificado
 
@@ -401,19 +401,20 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 | `_id` | UUID string | Sí | Patrón UUID. |
 | `userId` | UUID string | Sí | Referencia lógica a `users._id`. |
 | `tokenHash` | string | Sí | Hash del token de sesión; índice único. |
+| `usedTokenHashes` | array de string | No | Hashes de los refresh tokens ya rotados; permite detectar replay y revocar la sesión. |
 | `createdAt` | Date | Sí | UTC. |
 | `expiresAt` | Date | Sí | Expiración lógica de la sesión. |
 | `purgeAt` | Date | Sí | Fecha de purga; TTL. |
 | `device` | string | No | `maxLength: 100`. |
 | `revokedAt` | Date o null | No | Marca de revocación lógica. |
 
-**Validaciones adicionales:** los cinco campos base son obligatorios; `device` y `revokedAt` son opcionales.
+**Validaciones adicionales:** los cinco campos base son obligatorios; `device`, `revokedAt` y `usedTokenHashes` son opcionales.
 
-**Índices:** `sessions.tokenHash_1_unique` (`{ tokenHash: 1 }`, único); `sessions.userId_1` (`{ userId: 1 }`); `sessions.purgeAt_ttl` (`{ purgeAt: 1 }`, TTL con `expireAfterSeconds: 0`).
+**Índices:** `sessions.tokenHash_1_unique` (`{ tokenHash: 1 }`, único); `sessions.usedTokenHashes_1` (`{ usedTokenHashes: 1 }`); `sessions.userId_1` (`{ userId: 1 }`); `sessions.purgeAt_ttl` (`{ purgeAt: 1 }`, TTL con `expireAfterSeconds: 0`).
 
 **Referencias:** `userId` → `users._id`.
 
-**Reglas:** la API debe almacenar únicamente el hash del token, verificar expiración y permitir revocación. Puede usar `revokedAt` o eliminar el documento al cerrar sesión. La duración de sesión y la política de renovación no están definidas en el repositorio.
+**Reglas:** la API almacena únicamente hashes; logout y borrado de cuenta eliminan la sesión. Refresh rota el hash, desliza la expiración 30 días y elimina la sesión si detecta reutilización de un hash anterior.
 
 #### `paymentCards`
 
@@ -1491,7 +1492,7 @@ La API debe verificar pertenencia con consultas a las colecciones correspondient
 | --- | ---: | --- |
 | `users` | 1 | `email_1_unique`: `{ email: 1 }`, único. |
 | `passwordResets` | 2 | `userId_1_unique`: `{ userId: 1 }`, único; `expiresAt_ttl`: `{ expiresAt: 1 }`, TTL. |
-| `sessions` | 3 | `tokenHash_1_unique`: `{ tokenHash: 1 }`, único; `userId_1`: `{ userId: 1 }`; `purgeAt_ttl`: `{ purgeAt: 1 }`, TTL. |
+| `sessions` | 4 | `tokenHash_1_unique`: `{ tokenHash: 1 }`, único; `usedTokenHashes_1`: `{ usedTokenHashes: 1 }`; `userId_1`: `{ userId: 1 }`; `purgeAt_ttl`: `{ purgeAt: 1 }`, TTL. |
 | `paymentCards` | 2 | `userId_1`: `{ userId: 1 }`; `userId_1_default_unique`: `{ userId: 1 }`, único parcial con `isDefault: true`. |
 | `venues` | 3 | `location_2dsphere_status_1`: `{ location: "2dsphere", status: 1 }`; `ownerId_1`: `{ ownerId: 1 }`; `status_1_zone_1_categories_1`: `{ status: 1, zone: 1, categories: 1 }`. |
 | `venueDates` | 1 | `venueId_1_date_1_unique`: `{ venueId: 1, date: 1 }`, único. |
@@ -1667,7 +1668,9 @@ Códigos sugeridos:
 | `POST` | `/auth/password/forgot` | No | Solicitar recuperación. |
 | `POST` | `/auth/password/reset` | No | Cambiar contraseña con token. |
 | `POST` | `/auth/email/verify` | No | Verificar correo, si se aprueba. |
-| `POST` | `/auth/refresh` | Sesión | Renovar token, si se usa refresh. |
+| `POST` | `/auth/refresh` | No (refresh token en body) | Rotar refresh token, renovar access token y deslizar sesión 30 días. |
+
+El cuerpo es `{ "refreshToken": "…" }` (1–128 caracteres). La respuesta es la misma forma que login, con refresh token nuevo. Hashes usados se conservan para detectar replay; si se reutiliza uno, se revoca la sesión completa. Cada renovación extiende la sesión 30 días desde ahora.
 
 **Registro propuesto**
 
@@ -2332,7 +2335,7 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 | Fuente | Uso |
 | --- | --- |
 | `src/catalog/validators/*.js` | Campos, tipos, obligatoriedad y reglas `$jsonSchema`. |
-| `src/catalog/indexes.js` | Nombres, claves y opciones de los 38 índices. |
+| `src/catalog/indexes.js` | Nombres, claves y opciones de los 41 índices. |
 | `src/catalog/enums.js` | Valores permitidos. |
 | `src/catalog/helpers.js` | Patrones UUID, email, fecha, folio y dinero. |
 | `src/config/env.js` | Variables y guardas de entorno/base. |
@@ -2356,8 +2359,8 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 
 **IMPLEMENTADO**
 
-- `virgo_dev` contiene 22 colecciones.
-- 38 índices secundarios.
+- `virgo_dev` contiene 23 colecciones.
+- 41 índices secundarios.
 - 22 índices `_id_`.
 - 12 índices únicos.
 - 4 índices TTL.
@@ -2375,7 +2378,7 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 
 | Área | Cobertura |
 | --- | --- |
-| Modelo de datos | 22 colecciones con campos, tipos y reglas. |
+| Modelo de datos | 23 colecciones con campos, tipos y reglas. |
 | Índices | 38 secundarios, 4 TTL, 12 únicos, 1 geoespacial, 2 parciales. |
 | Reglas de negocio | Implementadas, aprobadas, propuestas y pendientes separadas. |
 | Transacciones | Confirmación, cancelación, folios y ratings. |

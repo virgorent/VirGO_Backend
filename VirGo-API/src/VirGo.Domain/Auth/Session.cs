@@ -8,6 +8,9 @@ public sealed class Session
 
     public required string TokenHash { get; init; }
 
+    /// <summary>Hashes of refresh tokens already rotated in this session, used to revoke on replay.</summary>
+    public string[] UsedTokenHashes { get; init; } = [];
+
     public DateTime CreatedAt { get; init; }
 
     public DateTime ExpiresAt { get; init; }

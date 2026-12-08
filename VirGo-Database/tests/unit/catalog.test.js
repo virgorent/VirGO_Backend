@@ -258,6 +258,7 @@ test('users, passwordResets y sessions cumplen el contrato actual', () => {
   assert.equal(resets.properties.userId.bsonType, 'string');
 
   assert.equal(sessions.properties.tokenHash.maxLength, 88);
+  assert.equal(sessions.properties.usedTokenHashes.items.maxLength, 88);
   assert.equal(sessions.properties.device.maxLength, 100);
   assert.deepEqual(sessions.properties.revokedAt.bsonType, ['date', 'null']);
 });
@@ -310,7 +311,7 @@ test('monthlyStats usa _id determinista', () => {
 
 test('declara los conteos de indices aprobados', () => {
   const allIndexes = COLLECTIONS.flatMap((collection) => collection.indexes);
-  assert.equal(allIndexes.length, 40);
+  assert.equal(allIndexes.length, 41);
   assert.equal(
     allIndexes.filter((index) => index.options.unique === true).length,
     13

@@ -117,13 +117,14 @@ Cada consulta se resuelve con **una** lectura que usa un índice.
 | `_id` | UUID | Es el `sid` del JWT (spec `003`) |
 | `userId` | UUID | Dueño de la sesión |
 | `tokenHash` | string | SHA-256 del token de sesión; **índice único** |
+| `usedTokenHashes` | [string] | Hashes SHA-256 de refresh tokens rotados; detectar reuse y revocar la sesión |
 | `device` | string | «Android 14 · Pixel 7» |
 | `expiresAt` | Date | 30 días |
 | `revokedAt` | Date | ➖ Al cerrar sesión (spec `004`) |
 | `purgeAt` | Date | `expiresAt` + 7 días; **índice TTL** |
 | `createdAt` | Date | |
 
-**Índices:** `{ tokenHash: 1 }` único · `{ userId: 1 }` · `{ purgeAt: 1 }` TTL.
+**Índices:** `{ tokenHash: 1 }` único · `{ usedTokenHashes: 1 }` · `{ userId: 1 }` · `{ purgeAt: 1 }` TTL.
 
 #### `paymentCards`
 

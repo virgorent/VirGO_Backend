@@ -66,7 +66,7 @@ test('integracion contra MongoDB local', {
       const indexes = await db.collection(collectionName).listIndexes().toArray();
       secondaryIndexes += indexes.filter((index) => index.name !== '_id_').length;
     }
-    assert.equal(secondaryIndexes, 40);
+    assert.equal(secondaryIndexes, 41);
   });
 
   await t.test('la segunda ejecucion es idempotente', async () => {
