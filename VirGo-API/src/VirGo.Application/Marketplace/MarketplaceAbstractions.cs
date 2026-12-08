@@ -67,8 +67,13 @@ public interface IBookingRepository
 {
     Task<IReadOnlyList<Booking>> ListVisibleAsync(string userId, IReadOnlyCollection<string> venueIds, PageRequest? page = null, CancellationToken cancellationToken = default);
     Task<Booking?> FindVisibleAsync(string id, string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default);
+    Task<Booking?> FindByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<Booking?> FindByFolioVisibleAsync(string folio, string userId, IReadOnlyCollection<string> venueIds, CancellationToken cancellationToken = default);
     Task<Booking?> FindByIdempotencyKeyAsync(string clientId, string idempotencyKey, CancellationToken cancellationToken = default);
     Task<string> NextFolioAsync(int year, CancellationToken cancellationToken = default);
     Task AddAsync(Booking booking, CancellationToken cancellationToken = default);
+    Task<BookingStatusUpdateResult> UpdateStatusAsync(string id, IReadOnlyCollection<string> ownedVenueIds, string status, DateTime now, CancellationToken cancellationToken = default) =>
+        Task.FromResult(BookingStatusUpdateResult.InvalidTransition);
 }
+
+public enum BookingStatusUpdateResult { Updated, NotFound, Forbidden, InvalidTransition, DateUnavailable, DateMismatch }

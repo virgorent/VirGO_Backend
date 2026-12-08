@@ -71,6 +71,8 @@ jobs:
       - name: Contract tests
         run: dotnet test tests/VirGo.ContractTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
       - name: Database tests
+        env:
+          VIRGO_MONGO_REPLICA_URI: ${{ secrets.VIRGO_MONGO_REPLICA_URI }}
         run: dotnet test tests/VirGo.DatabaseTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
       - name: Performance baseline
         run: dotnet test tests/VirGo.PerformanceTests -c Release --no-build --logger trx --settings coverage.runsettings --collect "XPlat Code Coverage"
