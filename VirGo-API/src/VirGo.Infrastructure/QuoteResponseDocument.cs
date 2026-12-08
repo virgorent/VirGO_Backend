@@ -26,7 +26,7 @@ public static class QuoteResponseDocument
             ["subtotal"] = new BsonDecimal128(response.Total),
             ["tax"] = new BsonDecimal128(0m),
             ["total"] = new BsonDecimal128(response.Total),
-            ["validUntil"] = new BsonDateTime(answeredAt.Add(Validity)),
+            ["validUntil"] = new BsonDateTime(response.ValidUntil ?? answeredAt.Add(Validity)),
             ["answeredAt"] = new BsonDateTime(answeredAt)
         };
         if (response.Deposit is not null)
@@ -47,7 +47,8 @@ public static class QuoteResponseDocument
         {
             Total = document.GetValue("total", 0m).ToDecimal(),
             Deposit = document.TryGetValue("deposit", out var deposit) && !deposit.IsBsonNull ? deposit.ToDecimal() : null,
-            Message = string.IsNullOrEmpty(note) ? null : note
+            Message = string.IsNullOrEmpty(note) ? null : note,
+            ValidUntil = document.TryGetValue("validUntil", out var validUntil) && validUntil.IsBsonDateTime ? validUntil.ToUniversalTime() : null
         };
     }
 }

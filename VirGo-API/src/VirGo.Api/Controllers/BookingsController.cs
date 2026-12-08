@@ -5,6 +5,7 @@ using VirGo.Application.Marketplace;
 using VirGo.Api.Dto;
 using VirGo.Api.Paging;
 using VirGo.Application.Common;
+using VirGo.Application.Jobs;
 using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
@@ -12,7 +13,7 @@ namespace VirGo.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/bookings")]
-public sealed class BookingsController(BookingHandler handler, IUserRepository users, IBookingRepository bookings, IVenueRepository venues) : ControllerBase
+public sealed class BookingsController(BookingHandler handler, IUserRepository users, IBookingRepository bookings, IVenueRepository venues, IJobPublisher jobs) : ControllerBase
 {
     [HttpPatch("{id}/status")]
     [Authorize(Roles = "owner")]
@@ -24,9 +25,18 @@ public sealed class BookingsController(BookingHandler handler, IUserRepository u
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
         var ownedVenueIds = (await venues.ListOwnedAsync(userId, cancellationToken)).Select(venue => venue.Id).ToArray();
         var result = await bookings.UpdateStatusAsync(parsedId.ToString("D"), ownedVenueIds, request.Status, DateTime.UtcNow, cancellationToken);
+        if (result == BookingStatusUpdateResult.Updated)
+        {
+            var updated = (await bookings.FindByIdAsync(parsedId.ToString("D"), cancellationToken))!;
+            // 105 RF-14: aviso y push al cliente, fuera de la petición (la cola nunca lanza).
+            await jobs.PublishAsync(new JobMessage(
+                request.Status == "confirmed" ? JobTypes.BookingConfirmed : JobTypes.BookingCancelled,
+                new Dictionary<string, string> { ["bookingId"] = updated.Id, ["clientId"] = updated.ClientId }), cancellationToken);
+            return Ok(BookingResponse.From(updated));
+        }
+
         return result switch
         {
-            BookingStatusUpdateResult.Updated => Ok(BookingResponse.From((await bookings.FindByIdAsync(parsedId.ToString("D"), cancellationToken))!)),
             BookingStatusUpdateResult.Forbidden => Problem(statusCode: StatusCodes.Status403Forbidden, title: "La reservación no pertenece a un salón de esta cuenta."),
             BookingStatusUpdateResult.NotFound => Problem(statusCode: StatusCodes.Status404NotFound, title: "La reservación no existe."),
             BookingStatusUpdateResult.DateUnavailable => Problem(statusCode: StatusCodes.Status409Conflict, title: "La fecha ya no está disponible."),

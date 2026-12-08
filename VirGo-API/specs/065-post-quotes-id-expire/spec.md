@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `065-post-quotes-id-expire` |
-| Endpoint | `POST /api/v1/quotes/:id/expire` |
+| Endpoint | Retirado; expiración gestionada por `quotes.expire` (spec 905) |
 | Versión | 1.0.0 |
-| Estado | Borrador |
+| Estado | Retirado: no hay endpoint HTTP de expiración |
 | Fecha | 2026-11-05 |
 | Grupo | Respuesta de cotizaciones |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.8 |
@@ -14,14 +14,14 @@
 
 ## 1. Contexto y objetivo
 
-Responder una cotización y decidir sobre ella. Este spec cubre solo `POST /api/v1/quotes/:id/expire`.
+El vencimiento es interno y lo realiza el worker `quotes.expire`; no se expone como endpoint HTTP.
 
 ## 2. Requerimientos funcionales
 
 | ID | Requerimiento |
 |---|---|
-| RF-01 | Respuesta de cotizaciones: marcar como vencida. |
-| RF-02 | Vigencia de 15 días (C7). |
+| RF-01 | El worker marca `expired` las cotizaciones abiertas cuando pasa la fecha del evento o `response.validUntil`. |
+| RF-02 | La validez de una respuesta es de 15 días desde que responde el propietario (C7). |
 
 ## 3. Requerimientos no funcionales
 
@@ -31,7 +31,7 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | ID | Criterio |
 |---|---|
-| CA-01 | **Dado** un proceso interno, **cuando** llama a `POST /api/v1/quotes/:id/expire` con datos válidos, **entonces** recibe 200. |
+| CA-01 | **Dado** una cotización expirada, **cuando** ejecuta el worker, **entonces** queda marcada `expired` sin endpoint HTTP. |
 
 ## 5. Fuera de alcance
 
@@ -42,4 +42,4 @@ Aplican los del Art. IV (contrato), V (seguridad), VI.6 (longitudes) y VII (cost
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| P-01 | ¿Quién ejecuta el vencimiento? No hay un job definido. | Equipo |
+| P-01 | ¿Quién ejecuta el vencimiento? | Resuelta: worker programado `quotes.expire`, spec 905. |

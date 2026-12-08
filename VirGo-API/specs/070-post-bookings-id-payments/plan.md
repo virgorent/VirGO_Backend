@@ -16,15 +16,15 @@
 
 | Método | Ruta | Auth | Éxito | Errores |
 |---|---|---|---|---|
-| `POST` | `/api/v1/bookings/:id/payments` | Sí | 201 | 400, 401, 404, 429, 500 |
+| `POST` | `/api/v1/bookings/:id/payments` | Sí | 201 | 400, 401, 404, 409 |
 
-El cuerpo exacto se toma de `API-HANDOFF.md` §9.9. Los errores siguen el Art. IV.3 (Problem Details), no el formato propuesto en ese documento.
+El body actual se documenta como registro del ledger en modo manual/sandbox; el header `Idempotency-Key` evita duplicados. El PR #54 `BookingsApi` no declara esta operación: solo crear/listar/leer reservas y buscar por folio. Sus pagos de evento se registran con `PATCH /events/:id` mediante `externalPayments`, que no es un pago de reservación ni evidencia de un cobro externo. La pasarela y webhooks quedan fuera del alcance, conforme a `107-booking-payment-ledger`.
 
 ## 2. Reglas
 
 - Usa `Idempotency-Key`.
-- La fecha se aparta solo cuando el pago queda validado.
-- Confirmar es una transacción: inserta `venueDates`, y si el día está ocupado responde 409.
+- No confiar en `status=completed` del cliente como evidencia de liquidación externa.
+- La consistencia entre ledger, estado de booking y `venueDates` se cubre en 107; no prometer atomicidad si la infraestructura de persistencia no la garantiza.
 
 ## 3. Datos
 

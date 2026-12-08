@@ -28,6 +28,7 @@ export const quotesValidator = jsonSchema('quotes', {
   requestedServices: arrayOf(string(100)),
   message: string(2000),
   status: enumOf(QUOTE_STATUSES),
+  acceptanceIdempotencyKey: string(128),
   response: object({
     items: arrayOf(object({
       concept: string(150),

@@ -119,6 +119,11 @@ builder.Services.AddRateLimiter(options =>
                 AutoReplenishment = true
             }));
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, _) =>
+    {
+        context.HttpContext.Response.Headers.RetryAfter = rateLimitOptions.WindowSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return ValueTask.CompletedTask;
+    };
 });
 
 builder.Services.AddInfrastructure(builder.Configuration);

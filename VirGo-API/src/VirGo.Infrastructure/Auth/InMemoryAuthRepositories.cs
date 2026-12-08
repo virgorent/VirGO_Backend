@@ -203,44 +203,85 @@ public sealed class InMemoryPasswordResetRepository : IPasswordResetRepository
 public sealed class InMemorySessionRepository : ISessionRepository
 {
     private readonly ConcurrentDictionary<string, Session> sessions = new(StringComparer.Ordinal);
+    private readonly object gate = new();
 
     public Task<Session?> FindAsync(string sessionId, string userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(
-            sessions.TryGetValue(sessionId, out var session) && session.UserId == userId
-                ? session
-                : null);
+        lock (gate)
+            return Task.FromResult(
+                sessions.TryGetValue(sessionId, out var session) && session.UserId == userId
+                    ? session
+                    : null);
     }
 
     public Task AddAsync(Session session, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!sessions.TryAdd(session.Id, session))
+        lock (gate)
         {
-            throw new InvalidOperationException("The session id already exists.");
+            if (!sessions.TryAdd(session.Id, session))
+                throw new InvalidOperationException("The session id already exists.");
         }
 
         return Task.CompletedTask;
     }
 
+    public Task<Session?> RotateTokenAsync(
+        string presentedTokenHash,
+        string replacementTokenHash,
+        DateTime now,
+        DateTime expiresAt,
+        DateTime purgeAt,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gate)
+        {
+            var session = sessions.Values.FirstOrDefault(candidate =>
+                candidate.TokenHash == presentedTokenHash || candidate.UsedTokenHashes.Contains(presentedTokenHash, StringComparer.Ordinal));
+            if (session is null) return Task.FromResult<Session?>(null);
+
+            if (session.UsedTokenHashes.Contains(presentedTokenHash, StringComparer.Ordinal))
+            {
+                sessions.TryRemove(session.Id, out _);
+                return Task.FromResult<Session?>(null);
+            }
+            if (session.IsExpired(now)) return Task.FromResult<Session?>(null);
+
+            var rotated = new Session
+            {
+                Id = session.Id,
+                UserId = session.UserId,
+                TokenHash = replacementTokenHash,
+                UsedTokenHashes = [.. session.UsedTokenHashes, presentedTokenHash],
+                CreatedAt = session.CreatedAt,
+                ExpiresAt = expiresAt,
+                PurgeAt = purgeAt
+            };
+            sessions[session.Id] = rotated;
+            return Task.FromResult<Session?>(rotated);
+        }
+    }
+
     public Task<bool> DeleteAsync(string sessionId, string userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!sessions.TryGetValue(sessionId, out var session) || session.UserId != userId)
+        lock (gate)
         {
-            return Task.FromResult(false);
+            if (!sessions.TryGetValue(sessionId, out var session) || session.UserId != userId)
+                return Task.FromResult(false);
+            return Task.FromResult(sessions.TryRemove(sessionId, out _));
         }
-
-        return Task.FromResult(sessions.TryRemove(sessionId, out _));
     }
 
     public Task DeleteAllAsync(string userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        foreach (var session in sessions.Values.Where(session => session.UserId == userId))
+        lock (gate)
         {
-            sessions.TryRemove(session.Id, out _);
+            foreach (var session in sessions.Values.Where(session => session.UserId == userId))
+                sessions.TryRemove(session.Id, out _);
         }
 
         return Task.CompletedTask;
