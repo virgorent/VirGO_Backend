@@ -1,6 +1,7 @@
 import { ROLES } from '../enums.js';
 import {
   bool,
+  arrayOf,
   date,
   email,
   enumOf,
@@ -60,6 +61,7 @@ export const sessionsValidator = jsonSchema('sessions', {
   _id: uuid(),
   userId: uuid(),
   tokenHash: string(88),
+  usedTokenHashes: arrayOf(string(88)),
   createdAt: date(),
   expiresAt: date(),
   purgeAt: date(),

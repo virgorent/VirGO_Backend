@@ -27,6 +27,13 @@
           "bsonType": "string",
           "maxLength": 88
         },
+        "usedTokenHashes": {
+          "bsonType": "array",
+          "items": {
+            "bsonType": "string",
+            "maxLength": 88
+          }
+        },
         "createdAt": {
           "bsonType": "date"
         },
@@ -58,6 +65,13 @@
       "options": {
         "unique": true
       }
+    },
+    {
+      "name": "usedTokenHashes_1",
+      "key": {
+        "usedTokenHashes": 1
+      },
+      "options": {}
     },
     {
       "name": "userId_1",
