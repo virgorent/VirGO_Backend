@@ -99,6 +99,7 @@ public sealed class MongoVenueLifecycleReplicaSetTests
         var databaseName = $"virgo_unpublish_{Guid.NewGuid():N}";
         var database = client.GetDatabase(databaseName);
         const string venueId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        const string legacyVenueId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
         const string ownerId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
         var publishedAt = new BsonDateTime(DateTime.UtcNow.AddDays(-4));
         try
@@ -114,6 +115,7 @@ public sealed class MongoVenueLifecycleReplicaSetTests
                 ["rating"] = new BsonDocument { ["average"] = new Decimal128(0m), ["count"] = 0 },
                 ["createdAt"] = new BsonDateTime(DateTime.UtcNow), ["updatedAt"] = new BsonDateTime(DateTime.UtcNow)
             });
+            await venues.InsertOneAsync(new BsonDocument { ["_id"] = legacyVenueId, ["ownerId"] = ownerId, ["status"] = "published" });
             var repository = new MongoVenueRepository(database);
             var published = await repository.PublishAsync(venueId, ownerId);
             Assert.NotNull(published?.PublishedAt);
@@ -126,6 +128,11 @@ public sealed class MongoVenueLifecycleReplicaSetTests
             await venues.UpdateOneAsync(Builders<BsonDocument>.Filter.Eq("_id", venueId), Builders<BsonDocument>.Update.Set("status", "deleted"));
             Assert.Equal(VenueUnpublishResult.NotFound, await repository.UnpublishAsync(venueId, ownerId, DateTime.UtcNow));
             Assert.Null(await repository.PublishAsync(venueId, ownerId));
+
+            Assert.Equal(VenueUnpublishResult.Unpublished, await repository.UnpublishAsync(legacyVenueId, ownerId, DateTime.UtcNow));
+            var pausedLegacy = await venues.Find(Builders<BsonDocument>.Filter.Eq("_id", legacyVenueId)).SingleAsync();
+            Assert.Equal("draft", pausedLegacy["status"].AsString);
+            Assert.True(pausedLegacy["publishedAt"].IsBsonDateTime);
         }
         finally
         {

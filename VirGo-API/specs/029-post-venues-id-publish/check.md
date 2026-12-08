@@ -20,7 +20,7 @@
 | CA-03 | `VenueNegativeTests.OwnerCannotPublishAnotherOwnersVenue`, `OwnerGetsNotFoundForUnknownVenue`, `ClientCannotPatchOrPublishAVenue` | ✅ |
 | CA-04 | `VenueLifecycleTests` despublica y verifica status draft | ✅ |
 | CA-05 | `MongoVenueLifecycleReplicaSetTests.UnpublishOnlyMovesPublishedToDraftAndCannotRestoreDeletedVenue` | ✅ |
-| CA-06 | `VenueLifecycleTests.OnlyOwnerCanUnpublishOrDeleteAndUnpublishRequiresPublishedState` verifica status draft y `publishedAt` preservado | ✅ |
+| CA-06 | `VenueLifecycleTests` verifica status draft y `publishedAt` preservado; `MongoVenueLifecycleReplicaSetTests` cubre venues existentes sin `publishedAt` | ✅ |
 | CA-07 | `VenueLifecycleTests.DeleteRejectsActiveBookingsThenSoftDeletesAndCleansOnlySpecifiedReferences` verifica quote sigue `sent` tras pausa | ✅ |
 
 ## 3. Pruebas

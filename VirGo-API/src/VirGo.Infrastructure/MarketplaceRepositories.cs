@@ -288,12 +288,12 @@ public sealed class InMemoryVenueRepository : IVenueRepository
             var index = venues.FindIndex(venue => venue.Id == venueId && venue.OwnerId == ownerId && venue.Status != "deleted");
             if (index < 0) return Task.FromResult(VenueUnpublishResult.NotFound);
             if (venues[index].Status != "published") return Task.FromResult(VenueUnpublishResult.NotPublished);
-            venues[index] = CopyVenue(venues[index], "draft", now);
+            venues[index] = CopyVenue(venues[index], "draft", now, fillMissingPublishedAt: true);
             return Task.FromResult(VenueUnpublishResult.Unpublished);
         }
     }
 
-    private static Venue CopyVenue(Venue current, string status, DateTime now) => new()
+    private static Venue CopyVenue(Venue current, string status, DateTime now, bool fillMissingPublishedAt = false) => new()
     {
         Id = current.Id, OwnerId = current.OwnerId, Name = current.Name, ShortName = current.ShortName,
         Description = current.Description, Address = current.Address, Zone = current.Zone, Capacity = current.Capacity,
@@ -301,7 +301,7 @@ public sealed class InMemoryVenueRepository : IVenueRepository
         Categories = current.Categories, Amenities = current.Amenities, Photos = current.Photos, Status = status,
         RatingAverage = current.RatingAverage, RatingCount = current.RatingCount, Coordinates = current.Coordinates,
         DeletedAt = status == "deleted" ? now : null,
-        PublishedAt = current.PublishedAt
+        PublishedAt = fillMissingPublishedAt && current.PublishedAt is null ? now : current.PublishedAt
     };
 
     private static Venue ToVenue(CreateVenueCommand command, string id) => new()
@@ -926,7 +926,22 @@ public sealed class MongoVenueRepository(IMongoDatabase database) : IVenueReposi
             Builders<BsonDocument>.Filter.Eq("_id", venueId),
             Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
             Builders<BsonDocument>.Filter.Eq("status", "published"));
-        var update = Builders<BsonDocument>.Update.Set("status", "draft").Set("updatedAt", new BsonDateTime(now));
+        var current = await venues.Find(filter).FirstOrDefaultAsync(cancellationToken);
+        if (current is null)
+        {
+            var ownedVenueFilter = Builders<BsonDocument>.Filter.And(
+                Builders<BsonDocument>.Filter.Eq("_id", venueId),
+                Builders<BsonDocument>.Filter.Eq("ownerId", ownerId),
+                Builders<BsonDocument>.Filter.Ne("status", "deleted"));
+            return await venues.Find(ownedVenueFilter).AnyAsync(cancellationToken) ? VenueUnpublishResult.NotPublished : VenueUnpublishResult.NotFound;
+        }
+
+        var publishedAt = current.TryGetValue("publishedAt", out var existingPublishedAt) && existingPublishedAt.IsBsonDateTime
+            ? existingPublishedAt.AsBsonDateTime
+            : new BsonDateTime(now);
+        var update = Builders<BsonDocument>.Update.Set("status", "draft")
+            .Set("publishedAt", publishedAt)
+            .Set("updatedAt", new BsonDateTime(now));
         var document = await venues.FindOneAndUpdateAsync(filter, update,
             new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After }, cancellationToken);
         if (document is not null) return VenueUnpublishResult.Unpublished;
