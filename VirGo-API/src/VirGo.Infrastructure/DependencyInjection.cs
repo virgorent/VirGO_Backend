@@ -17,6 +17,8 @@ using VirGo.Application.Email;
 using VirGo.Application.Jobs;
 using VirGo.Infrastructure.Email;
 using VirGo.Infrastructure.Jobs;
+using VirGo.Application.Push;
+using VirGo.Infrastructure.Push;
 using VirGo.Application.Contact;
 using VirGo.Infrastructure.Contact;
 using VirGo.Application.Ai;
@@ -135,6 +137,7 @@ public static class DependencyInjection
         AddAssistant(services, configuration);
         AddProviders(services, configuration);
         AddMedia(services, configuration);
+        AddPush(services, configuration);
 
         return services;
     }
@@ -182,6 +185,11 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, BookingCreatedHandler>();
         services.AddScoped<IJobHandler, EmailSendHandler>();
         services.AddScoped<IJobHandler, QuotesExpireHandler>();
+        services.AddScoped<IJobHandler, QuoteCreatedHandler>();
+        services.AddScoped<IJobHandler, QuoteAnsweredHandler>();
+        services.AddScoped<IJobHandler, PushSendHandler>();
+        services.AddScoped<IJobHandler, BookingConfirmedHandler>();
+        services.AddScoped<IJobHandler, BookingCancelledHandler>();
         services.AddScoped<JobDispatcher>();
     }
 
@@ -257,6 +265,36 @@ public static class DependencyInjection
     }
 
     /// <summary>Fotos en S3 (spec 904). Sin bucket: en memoria para desarrollo local; en producción con MongoDB, apagado (503).</summary>
+    /// <summary>Notificaciones push con FCM (spec 105). Sin cuenta de servicio, el envío queda apagado.</summary>
+    private static void AddPush(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IDeviceRepository, MongoDeviceRepository>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryDeviceRepository>();
+            services.AddSingleton<IDeviceRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryDeviceRepository>());
+        }
+
+        var account = FirebaseServiceAccount.TryParse(configuration["Firebase:ServiceAccountJson"]);
+        if (account is null)
+        {
+            services.AddSingleton<IPushSender, DisabledPushSender>();
+        }
+        else
+        {
+            services.AddSingleton<IPushSender>(serviceProvider => new FcmPushSender(
+                new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(8) },
+                account,
+                serviceProvider.GetRequiredService<IClock>(),
+                serviceProvider.GetRequiredService<ILogger<FcmPushSender>>()));
+        }
+
+        services.AddScoped<PushDispatcher>();
+    }
+
     private static void AddMedia(IServiceCollection services, IConfiguration configuration)
     {
         var bucket = configuration["Media:Bucket"];

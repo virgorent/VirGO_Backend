@@ -11,6 +11,12 @@ public static class DeterministicNoticeIds
     public static Guid ForBookingCreated(string bookingId) =>
         FromName(Namespace, BookingCreatedKeyPrefix + bookingId);
 
+    public static Guid ForQuoteCreated(string quoteId) => FromName(Namespace, "quote.created:" + quoteId);
+
+    public static Guid ForQuoteAnswered(string quoteId) => FromName(Namespace, "quote.answered:" + quoteId);
+
+    public static Guid ForBookingStatus(string bookingId, string status) => FromName(Namespace, $"booking.{status}:{bookingId}");
+
     public static Guid FromName(Guid namespaceId, string name)
     {
         var namespaceBytes = namespaceId.ToByteArray();

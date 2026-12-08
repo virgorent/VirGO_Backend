@@ -17,7 +17,7 @@ namespace VirGo.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/quotes")]
-public sealed class QuotesController(QuoteHandler handler, IUserRepository users, IQuoteRepository quotes, IVenueRepository venues, IClock clock) : ControllerBase
+public sealed class QuotesController(QuoteHandler handler, IUserRepository users, IQuoteRepository quotes, IVenueRepository venues, IClock clock, IJobPublisher jobs) : ControllerBase
 {
     [HttpPost]
     [Authorize(Roles = "client")]
@@ -107,7 +107,15 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
             Message = request.Message,
             ValidUntil = answeredAt.AddDays(15)
         }), "sent", cancellationToken);
-        return updated is null ? Conflict() : Ok(QuoteView.From(updated));
+        if (updated is null) return Conflict();
+
+        // 105 RF-06: aviso y push al cliente, fuera de la petición.
+        await jobs.PublishAsync(new JobMessage(JobTypes.QuoteAnswered, new Dictionary<string, string>
+        {
+            ["quoteId"] = updated.Id,
+            ["clientId"] = updated.ClientId
+        }), cancellationToken);
+        return Ok(QuoteView.From(updated));
     }
 
     [HttpPost("{id}/accept")]
