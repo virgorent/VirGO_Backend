@@ -8,9 +8,11 @@ using VirGo.Application.Abstractions;
 using VirGo.Application.Auth;
 using VirGo.Application.Events;
 using VirGo.Application.Marketplace;
+using VirGo.Application.Media;
 using VirGo.Domain.Auth;
 using VirGo.Domain.Events;
 using VirGo.Domain.Marketplace;
+using VirGo.Infrastructure.Media;
 using Xunit;
 
 namespace VirGo.IntegrationTests;
@@ -189,6 +191,25 @@ public sealed class AccountDeletionTests(ApiFactory factory) : IClassFixture<Api
             [-100.39, 20.59], 150, 30000m, "evento", 5, [], [new VenuePhotoCommand("https://example.test/a.jpg", 0)], ["Bodas"], []));
         await venues.PublishAsync(venue.Id, ownerId);
         return venue.Id;
+    }
+
+    [Fact]
+    public async Task DeletionRemovesTheOwnersPhotosAndKeepsOthers()
+    {
+        var (client, user) = await NewUserAsync(UserRole.Owner);
+        var (_, other) = await NewUserAsync(UserRole.Owner);
+        var storage = factory.Services.GetRequiredService<InMemoryMediaStorage>();
+        var mine = $"uploads/venues/{UploadHandler.Owner(user.Id)}/{Guid.NewGuid():N}.jpg";
+        var minePending = $"pending/floor-plans/{UploadHandler.Owner(user.Id)}/{Guid.NewGuid():N}.png";
+        var theirs = $"uploads/venues/{UploadHandler.Owner(other.Id)}/{Guid.NewGuid():N}.jpg";
+        foreach (var key in new[] { mine, minePending, theirs }) storage.Put(key, [0xFF, 0xD8, 0xFF]);
+
+        using var response = await client.DeleteAsync("/api/v1/users/me");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(storage.Contains(mine));
+        Assert.False(storage.Contains(minePending));
+        Assert.True(storage.Contains(theirs));
     }
 
     private async Task<(HttpClient Client, User User)> NewUserAsync(UserRole role)
