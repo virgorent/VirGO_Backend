@@ -1,5 +1,7 @@
 # Análisis completo de VirGo
 
+> **Documento histórico.** Refleja el estado en la fecha en que se escribió y ya no está al día (versión de la app, número de pruebas, URL, colecciones). El estado vigente, con evidencia, está en [`auditorias/backend.md`](../auditorias/backend.md) y [`auditorias/movil.md`](../auditorias/movil.md) (actualizado el 2026-12-08).
+
 **Fecha:** 6 de noviembre de 2026
 **Generado desde:** `docs/specs-completos`, `main` en `392ea41` y el PR #5 en `3e4a8e4`.
 

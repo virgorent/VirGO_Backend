@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Base | Prompts de evaluación v2 (18/11/2026), sección 1 |
-| Código auditado | `main` en `f6b6060` (desplegado en producción con `API Deploy`) |
+| Código auditado | `develop` en `39f4f33` (refresh #107, push #104, eliminar salones #106); lo mismo está en `main` y desplegado con `API Deploy` |
 | Fecha | 2026-12-08 (actualizada; primera versión 2026-12-03) |
 | Elaboró | Karasu + Claude |
 
@@ -15,13 +15,13 @@
 |---|---|---|---|
 | 1 | Nube | **AWS** (cuenta `us-east-1`) | `VirGo-API/infra/template.yaml` |
 | 2 | ¿Se despliega en la nube? | **Sí.** API .NET 10 en **AWS Lambda** detrás de **API Gateway HTTP**: `https://rcof55a3c9.execute-api.us-east-1.amazonaws.com` | Workflow `API Deploy` en verde sobre `main` (run 47984491731); `GET /health` → 200 |
-| 3 | Servicios externos fuera de la nube principal | **MongoDB Atlas** (base de datos), **Upstash Redis** (caché y contadores), **Gmail SMTP** (correos), **Google Gemini API** (asistente con IA; se quitan correos, teléfonos y tarjetas antes de enviar) | `memoria.md`; parámetros SSM `/virgo/prod/*`; `src/VirGo.Infrastructure/Ai/GeminiTextGenerator.cs` |
+| 3 | Servicios externos fuera de la nube principal | **MongoDB Atlas** (base de datos), **Upstash Redis** (caché y contadores), **Gmail SMTP** (correos), **Google Gemini API** (asistente con IA; la carpeta del spec se llama `906-ia-bedrock` por historia, pero Bedrock está **apagado**; se quitan correos, teléfonos y tarjetas antes de enviar) | `memoria.md`; parámetros SSM `/virgo/prod/*`; `src/VirGo.Infrastructure/Ai/GeminiTextGenerator.cs` |
 | 19 | Instancias de despliegue | **1 función Lambda** para la API + **1 función Lambda** worker (cola SQS). Escala automática; sin servidores fijos | `template.yaml` |
 | 26 | ¿Load Balancer? | **No hay ALB/ELB.** API Gateway reparte las peticiones a Lambda | `template.yaml` |
 | 27 | IaC | **Sí: AWS SAM / CloudFormation**, validado en CI con cfn-lint y Checkov | `infra/template.yaml`, `infra/.checkov.yaml`, job `api-iac` |
 | 28 | ¿SSL/TLS? | **Sí.** HTTPS en API Gateway y en CloudFront; la app fija certificados | `curl -sI <url>/health` |
 | 29 | Arquitectura | **Monolito modular con API REST** (Clean Architecture: Api → Application → Domain, Infrastructure) + worker de colas. No es microservicios | `VirGo-API/src/` |
-| 30 | ¿Imágenes en CDN? | **Sí: Amazon CloudFront** sobre un bucket S3 privado (Origin Access Control). Subida por URL prefirmada con tamaño firmado; solo JPG/PNG ≤ 5 MB tras revisar los bytes | `template.yaml` (`MediaBucket`, `MediaDistribution`); spec `904` |
+| 30 | ¿Imágenes en CDN? | **Sí: Amazon CloudFront.** El teléfono **sube** con URL prefirmada a `pending/` (tamaño firmado); al confirmar, la API revisa los bytes (JPG/PNG ≤ 5 MB) y la pasa a `uploads/`. Las fotos se **sirven** por la distribución `MediaDistribution` (bucket privado con Origin Access Control). Hay otra distribución aparte para la landing | `infra/template.yaml:269` (`MediaDistribution`) y `:57` (`Media__BaseUrl`); `src/VirGo.Application/Media/Uploads.cs` |
 | 31 | Observabilidad | **Sí: Amazon CloudWatch** (logs y métricas de Lambda y API Gateway); logs estructurados sin datos personales | spec `902`; `template.yaml` |
 | 34 | Versionamiento | **Sí.** API versionada en la ruta (`/api/v1`), Git con flujo `develop → release → main` protegido por rulesets y check `branch-flow` | `.github/workflows/branch-flow.yml`; `docs/RAMAS.md` |
 
@@ -59,7 +59,7 @@
 
 | # | Pregunta | Respuesta |
 |---|---|---|
-| 10 | ¿Cuántos endpoints? | **74** en `main`, todos en producción. Cada uno tiene spec `NNN-…` en `VirGo-API/specs/` (incluyen specs de infraestructura `9NN`) |
+| 10 | ¿Cuántos endpoints? | **78** acciones HTTP en **17** controladores (`[Http*]` en `src/VirGo.Api/Controllers`), más `/health`. Todos en producción y con spec `NNN-…` en `VirGo-API/specs/` |
 | 10b | Endpoints sin spec | **Ninguno** conocido. Comprobar: cruzar `[Http*]` de `src/VirGo.Api/Controllers` con `specs/` |
 | — | Endpoints que la app usa y aún no existen | **Ninguno.** Reseñas (`072`–`075`, #98) y contacto (`096`, #92) ya están en producción. Solo `DELETE /providers/me/gigs/{id}` (spec `042`) sigue sin implementar por decisión pendiente |
 
@@ -74,15 +74,15 @@
 
 ## 5. Pruebas
 
-Corrida local del 2026-12-08 sobre `f6b6060` (`main`, Release):
+Corrida local del 2026-12-08 sobre `39f4f33` (`develop`, Release). **Son casos ejecutados**: un conteo de atributos `[Fact]`/`[Theory]` da menos porque cada `[Theory]` corre varios casos:
 
 | Suite | Resultado | Notas |
 |---|---|---|
-| Unitarias (`VirGo.UnitTests`) | **167/167** | Una prueba de tiempo puede fallar con la máquina muy cargada (inestable, no de lógica) |
-| Integración (`VirGo.IntegrationTests`) | **309/312** (3 omitidas) | Las 3 omitidas (`RedisCacheTests`) requieren un Redis real y se omiten si no está la variable de conexión; no se ejecutaron en esta corrida |
+| Unitarias (`VirGo.UnitTests`) | **178/178** | Casos ejecutados (las `[Theory]` cuentan cada caso). Una prueba de tiempo puede fallar con la máquina muy cargada |
+| Integración (`VirGo.IntegrationTests`) | **333/336** (3 omitidas) | Las 3 omitidas (`RedisCacheTests`) requieren Redis real; en CI corren contra Redis efímero (#105) |
 | Seguridad (`VirGo.SecurityTests`) | **38/38** | 401/403, inyección de operadores, textos de 1500 caracteres |
-| Contrato (`VirGo.ContractTests`) | **28/28** | Rutas y formato que consume la app |
-| Base de datos (`VirGo.DatabaseTests`) | **101/102** (1 omitida) | Esquemas, longitudes y documentos contra `db/schema`. La omitida es la prueba con MongoDB real (réplica), que corre en CI (#100) |
+| Contrato (`VirGo.ContractTests`) | **32/32** | Rutas y formato que consume la app |
+| Base de datos (`VirGo.DatabaseTests`) | **106/110** (4 omitidas) | Esquemas, longitudes y documentos contra `db/schema`. Las omitidas usan MongoDB réplica real y corren en CI (#100) |
 | Rendimiento (`VirGo.PerformanceTests`) | **3/3** | — |
 | Mutación (Stryker) | Nocturno en CI | `api-mutation-nightly.yml` |
 | Humo en producción | **Pasa** | 03/12: `$geoNear` (distancias 0.4 y 13.9 km), IA (ideas y asistente), registro, borrado definitivo (204 y luego 401). 08/12: reseñas `GET /venues/{id}/reviews` → 200 y `POST /contact` → 400 por campo (endpoint activo) |
@@ -98,11 +98,11 @@ Corrida local del 2026-12-08 sobre `f6b6060` (`main`, Release):
 | # | Pregunta | Respuesta |
 |---|---|---|
 | 20 | ¿Dónde se aplica caché? | Catálogo de salones (listado, detalle y salones del dueño) con versión de catálogo para invalidar; las búsquedas por cercanía **no** se cachean (privacidad) | 
-| 21 | ¿Redis? | **Sí: Upstash Redis** (`IDistributedCache`), también para contadores de IA y contacto. Si falla, la API sigue funcionando |
+| 21 | ¿Redis? | **Sí: Upstash Redis en producción** (`IDistributedCache`), también para contadores de IA y contacto. La conexión **no** está en `template.yaml`: llega desde SSM `/virgo/prod/Redis/ConnectionString`, que la API carga al arrancar (`Aws__ParameterPrefix: /virgo/prod/` en `template.yaml:26` → `AddSystemsManager` en `Program.cs:23-26` → `Redis:ConnectionString` → `AddStackExchangeRedisCache` en `DependencyInjection.cs:340-353`). Sin esa variable (local y pruebas) usa caché en memoria. Llaves verificadas en Upstash el 03/12. Si Redis falla, la API sigue funcionando |
 | 22 | ¿Logout? | **Sí:** `POST /api/v1/auth/logout` revoca la sesión en el servidor |
-| 24 | Bases de datos | **MongoDB Atlas** (NoSQL, documentos), 22 colecciones definidas en `db/schema/` |
+| 24 | Bases de datos | **MongoDB Atlas** (NoSQL, documentos), **23** colecciones definidas en `db/schema/` (incluye `devices` para push) |
 | 25 | Optimización de BD | Índices compuestos y únicos, índice **2dsphere** para cercanía, índices **TTL** (sesiones, avisos, códigos), paginación con `skip/limit`, proyecciones, pool de conexiones acotado, validadores `$jsonSchema` |
-| 32 | ¿JWT con Redis? | **No.** Los refresh tokens se guardan como *hash* en MongoDB (`sessions`) y se revocan al cerrar sesión o borrar la cuenta |
+| 32 | ¿JWT con Redis? | **No.** Access token JWT de 15 min; refresh token como *hash* en MongoDB (`sessions`) con **rotación en cada uso** y **revocación de la sesión si se reutiliza un token** (`POST /api/v1/auth/refresh`, spec `013`, #107); también se revoca al cerrar sesión o borrar la cuenta |
 | 33 | Caching / Rate limiting / Middleware / Pagination / Indexing / JSON serializers / Payload compression | **Todos implementados** (middleware de errores Problem Details, `System.Text.Json`, compresión Brotli/Gzip, spec `102`; paginación, spec `103`) |
 
 ## 7. Pendientes reales
@@ -110,7 +110,7 @@ Corrida local del 2026-12-08 sobre `f6b6060` (`main`, Release):
 | Pendiente | Responsable |
 |---|---|
 | `DELETE` de servicios (`042`, decisión) | Equipo |
-| Notificaciones push (spec `105`): en desarrollo | Karasu |
+| ✅ Hecho (08/12): push (`105`, #104), renovar sesión (`013`, #107) y eliminar/pausar salones (`030`, #106) desplegados; colección `devices` creada. Probado en producción: refresh rota el token y revoca la sesión si se reutiliza; `/devices` registra y borra | — |
 | Validadores de 5 colecciones antiguas y paso de `warn` a `error` en las nuevas | Esau |
 | WAF, MFA y pentest (fuera del costo $0) | Documentado como riesgo aceptado |
 | Actualizar `docs/PRUEBAS.md` con estas cifras | Karasu |

@@ -1,5 +1,7 @@
 # VirGo: estado del proyecto
 
+> **Documento histórico.** Refleja el estado en la fecha en que se escribió y ya no está al día (versión de la app, número de pruebas, URL, colecciones). El estado vigente, con evidencia, está en [`auditorias/backend.md`](../auditorias/backend.md) y [`auditorias/movil.md`](../auditorias/movil.md) (actualizado el 2026-12-08).
+
 **Fecha:** 15 de noviembre de 2026
 **Repositorios:**
 - [`virgorent/VirGO_Backend`](https://github.com/virgorent/VirGO_Backend): API y base de datos.

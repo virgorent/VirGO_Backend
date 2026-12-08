@@ -3,11 +3,11 @@
 | Campo | Valor |
 |---|---|
 | Base | Prompts de evaluación v2 (18/11/2026), secciones 2 y 3 |
-| Código auditado | `develop` con la 0.3.1 (#54, #61–#68, #70–#72 fusionados) |
+| Código auditado | `develop` con la **0.3.2** (`versionCode` 5): push #74, ML Kit #79, pausar/eliminar salón #75, sesión renovable #76 |
 | Fecha | 2026-12-08 (actualizada; primera versión 2026-12-03) |
 | Elaboró | Karasu + Claude |
 
-> **Nota para quien audite:** los conteos salen de `develop` en `e32b5a0` (0.3.1) y del CI `movil-build-test` de cada PR (en verde). Lo marcado como **No** o **Parcial** está pendiente de verdad.
+> **Nota para quien audite:** los conteos salen de `develop` en `24cce47` (**0.3.2**, `versionCode` 5) y del CI `movil-build-test` de cada PR (en verde). Lo marcado como **No** o **Parcial** está pendiente de verdad.
 
 ## 1. Seguridad
 
@@ -24,7 +24,7 @@
 
 | # | Pregunta | Respuesta | Evidencia |
 |---|---|---|---|
-| 7 | Endpoints que consume la app | **74** declaraciones Retrofit en `core/network`. **Todas responden en producción**, incluidas reseñas y contacto (08/12) | `core/network/src/main/.../api/` |
+| 7 | Endpoints que consume la app | **79** métodos HTTP en las interfaces Retrofit de `core/network`, usados por **40** pantallas (`*Screen.kt`). **Todas responden en producción**, incluidas reseñas y contacto (08/12) | `core/network/src/main/.../api/` |
 | 8 | Agentes de IA | **10**: 5 globales + 5 de móvil (`arquitecto-movil`, `dev-android`, `qa-movil`, `seguridad-ci`, `ui-designsystem`) | `.opencode/agents/`, `VirGo-Movil/.opencode/agents/` |
 | 9 | Skills | **6**: 2 globales + 4 de móvil (`compilar-publicar-apk`, `registrar-memoria`, `sdd-flujo`, `verificar-constitucion`) | `VirGo-Movil/.opencode/skills/` |
 | 10 | ¿Memoria? | **Sí:** `Memoria.md` (global) y `VirGo-Movil/memoria.md` | — |
@@ -34,7 +34,7 @@
 
 | # | Pregunta | Respuesta |
 |---|---|---|
-| 11 | Unitarias | **Sí: 839 métodos `@Test`** en `src/test` (ViewModels, repositorios con MockWebServer, validadores). CI `movil-build-test` en verde en `develop` |
+| 11 | Unitarias | **Sí: 918 métodos `@Test`** en `src/test` (ViewModels, repositorios con MockWebServer, validadores). CI `movil-build-test` en verde en `develop` |
 | 12 | Seguridad | **Sí:** 4 pruebas en dispositivo (`SecurityDeviceTest`: permisos —solo ubicación aproximada—, respaldo desactivado, *cleartext* bloqueado, API por HTTPS) + pruebas unitarias (`CertificatePinningConfigTest`, cierre por 401, token fuera del `PUT` a S3, validación de entradas) |
 | 13 | Integración / instrumentadas | **Sí: 14 pruebas en dispositivo** (`androidTest`, spec `039`): validación del acceso y sesión real contra la API (entrar, recorrer pestañas y cerrar sesión). En el PR #64 |
 | 14 | Pantallas con consumo de endpoints sin alguna prueba | Las pantallas de 045–050 (verificar correo, avisos, ayuda, fotos, galería, decidir cotización) tienen **unitarias**, pero **no** pruebas en dispositivo. Lo mismo chat, proveedores y fotos: solo unitarias |
@@ -44,15 +44,15 @@
 
 | # | Pregunta | Respuesta |
 |---|---|---|
-| 17 | ¿Se valida la carga de imágenes contra contenido inapropiado? | **Parcial.** El servidor revisa que sea **JPG o PNG real** (bytes) y de **máximo 5 MB**; **no** hay moderación del contenido de la imagen |
+| 17 | ¿Se valida la carga de imágenes contra contenido inapropiado? | **Parcial.** El servidor revisa que sea **JPG o PNG real** (bytes) y de **máximo 5 MB**. La app (spec `056`, #79) etiqueta la foto **en el teléfono con ML Kit** antes de subirla y avisa si no parece de un salón o evento. **No** detecta contenido explícito: el modelo base de ML Kit no tiene etiquetas para eso |
 | 18 | ¿Se valida texto inapropiado? | **Sí, en el servidor** (spec `104`): lista de palabras con normalización de acentos, números que imitan letras y letras separadas. Aplica a registro, salones, eventos, cotizaciones, chat, asistente y contacto; responde 400 por campo |
 | 19 | ¿Módulo para eliminar la cuenta? | **Sí:** Perfil → Eliminar cuenta → `DELETE /api/v1/users/me`. Borrado **definitivo**; con reservas activas muestra el mensaje del servidor (409) sin cerrar la sesión |
-| 20 | Permisos | `INTERNET` y **ubicación aproximada** (`ACCESS_COARSE_LOCATION`, #63/#65), pedida solo al tocar «Cerca de mí» o «Usar mi ubicación». Fotos con el selector del sistema, sin permiso de archivos. Confirmar en el manifiesto final tras fusionar |
+| 20 | Permisos | `INTERNET` y **ubicación aproximada** (`ACCESS_COARSE_LOCATION`), pedida solo al tocar «Cerca de mí» o «Usar mi ubicación». Con push (spec `055`, #74) se agrega **`POST_NOTIFICATIONS`** (Android 13+), pedido una vez tras iniciar sesión; la app funciona si se niega. Fotos con el selector del sistema, sin permiso de archivos |
 | 21 | ¿Persiste la sesión? | **Sí.** El token se guarda cifrado (DataStore + Tink/Keystore); al cerrar y abrir la app sigue la sesión hasta *logout*, borrado de cuenta o 401 |
-| 22 | Machine Learning | **No** se usa ML en el dispositivo |
+| 22 | Machine Learning | **Sí (spec `056`, #79, en `develop`):** **Google ML Kit Image Labeling** con el modelo base incluido en la app. Corre en el teléfono, sin red ni costo, y etiqueta las fotos de salones y galerías antes de subirlas para avisar si no parecen de un salón o evento. La foto no se envía a ningún servicio para esto |
 | 23 | IA generativa | **Sí:** asistente de planeación y Studio de ideas de decoración con costo, vía la API (Google Gemini). La app no tiene la llave; 503 = no disponible, 429 = límite diario |
 | 24 | ¿Logout con endpoint? | **Sí:** `POST /api/v1/auth/logout` (`AccountRepositoryImpl.logout`) |
-| 25 | Notificaciones push | **En desarrollo** (spec `051` móvil / `105` backend, FCM): cotización nueva o respondida, reserva creada, confirmada o cancelada, y mensaje de chat. Mientras tanto: avisos dentro de la app (`GET /notices`) y actualización de datos visibles (#61) |
+| 25 | Notificaciones push | **Sí:** Firebase Cloud Messaging. Backend #104 (spec `105`, **desplegado**): `POST`/`DELETE /api/v1/devices` y envío asíncrono por la cola desde el worker. App (spec `055`, #74, en `develop`): servicio de Firebase, canal «Avisos de VirGo», token registrado al iniciar sesión y borrado al cerrarla. **Flujos:** cotización nueva (al dueño), cotización respondida (al cliente), reserva creada (cliente y dueño), reserva confirmada o cancelada (al cliente) y mensaje de chat (al otro participante). Al tocarla abre la cotización, la reserva o el chat. Texto genérico, sin datos personales en la pantalla de bloqueo |
 
 ## 5. Automatización en dispositivo (sección 3)
 
@@ -74,8 +74,8 @@ El script corre `:app:connectedDebugAndroidTest`. Sin las dos variables, la prue
 | ✅ Hecho: #54, #61, #62, #63, #64, #66, #67, #68 y la 0.3.0/0.3.1 (#70–#72) ya están en `develop` | — |
 | Seguridad de los datos en Play: declarar el asistente (Gemini) como datos compartidos | Karasu |
 | Denunciar y bloquear usuarios en el chat (requisito de Play para producción) | Equipo |
-| Play Integrity, moderación de imágenes | Después de la entrega |
-| Push (en desarrollo) | Karasu |
+| Publicar push y ML en Play (0.3.2): el AAB debe compilarse con `virgo.firebase.*` para que lleguen las notificaciones | Karasu |
+| Play Integrity, moderación de contenido explícito en imágenes | Después de la entrega |
 
 ## 7. Pruebas ejecutadas en otros equipos
 

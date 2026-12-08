@@ -1,5 +1,7 @@
 # Estado de las pruebas de VirGo
 
+> **Documento histórico.** Refleja el estado en la fecha en que se escribió y ya no está al día (versión de la app, número de pruebas, URL, colecciones). El estado vigente, con evidencia, está en [`auditorias/backend.md`](../auditorias/backend.md) y [`auditorias/movil.md`](../auditorias/movil.md) (actualizado el 2026-12-08).
+
 **Fecha de ejecución:** 15 de noviembre de 2026. Los resultados vienen de **ejecutar** las pruebas, no de contarlas. La API y la base de datos se ejecutaron sobre `main` (commit `b76fbd8`); Móvil, sobre su CI de `main`.
 
 ## Resumen
