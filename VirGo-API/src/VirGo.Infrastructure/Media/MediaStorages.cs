@@ -56,6 +56,30 @@ public sealed class S3MediaStorage(IAmazonS3 s3, string bucket, string baseUrl) 
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default) =>
         s3.DeleteObjectAsync(bucket, key, cancellationToken);
 
+    // ListObjectsV2 entrega hasta 1000 llaves por página, el mismo límite de DeleteObjects.
+    public async Task DeletePrefixAsync(string prefix, CancellationToken cancellationToken = default)
+    {
+        var request = new ListObjectsV2Request { BucketName = bucket, Prefix = prefix };
+        ListObjectsV2Response page;
+        do
+        {
+            page = await s3.ListObjectsV2Async(request, cancellationToken);
+            var objects = page.S3Objects ?? [];
+            if (objects.Count > 0)
+            {
+                await s3.DeleteObjectsAsync(new DeleteObjectsRequest
+                {
+                    BucketName = bucket,
+                    Objects = objects.Select(item => new KeyVersion { Key = item.Key }).ToList(),
+                    Quiet = true
+                }, cancellationToken);
+            }
+
+            request.ContinuationToken = page.NextContinuationToken;
+        }
+        while (page.IsTruncated == true);
+    }
+
     public async Task PromoteAsync(string pendingKey, string finalKey, CancellationToken cancellationToken = default)
     {
         await s3.CopyObjectAsync(bucket, pendingKey, bucket, finalKey, cancellationToken);
@@ -77,6 +101,9 @@ public sealed class UnconfiguredMediaStorage : IMediaStorage
         throw new InvalidOperationException("Media storage is not configured.");
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException("Media storage is not configured.");
+
+    public Task DeletePrefixAsync(string prefix, CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("Media storage is not configured.");
 
     public Task PromoteAsync(string pendingKey, string finalKey, CancellationToken cancellationToken = default) =>
@@ -101,6 +128,16 @@ public sealed class InMemoryMediaStorage : IMediaStorage
     public Task DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
         objects.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
+
+    public Task DeletePrefixAsync(string prefix, CancellationToken cancellationToken = default)
+    {
+        foreach (var key in objects.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            objects.TryRemove(key, out _);
+        }
+
         return Task.CompletedTask;
     }
 
