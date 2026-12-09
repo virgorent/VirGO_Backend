@@ -26,6 +26,7 @@ using VirGo.Infrastructure.Ai;
 using VirGo.Application.Messaging;
 using VirGo.Application.Providers;
 using Amazon.S3;
+using Amazon.Rekognition;
 using VirGo.Application.Media;
 using VirGo.Infrastructure.Media;
 
@@ -304,15 +305,24 @@ public static class DependencyInjection
         {
             services.AddSingleton<IAmazonS3, AmazonS3Client>();
             services.AddSingleton<IMediaStorage>(serviceProvider => new S3MediaStorage(serviceProvider.GetRequiredService<IAmazonS3>(), bucket, baseUrl));
+            // 907: moderación con Rekognition sobre el mismo bucket.
+            services.AddSingleton<IAmazonRekognition, AmazonRekognitionClient>();
+            services.AddSingleton<IImageModerator>(serviceProvider => new RekognitionImageModerator(
+                serviceProvider.GetRequiredService<IAmazonRekognition>(),
+                bucket,
+                serviceProvider.GetRequiredService<ILogger<RekognitionImageModerator>>()));
         }
         else if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IMediaStorage, UnconfiguredMediaStorage>();
+            services.AddSingleton<IImageModerator, InMemoryImageModerator>();
         }
         else
         {
             services.AddSingleton<InMemoryMediaStorage>();
             services.AddSingleton<IMediaStorage>(serviceProvider => serviceProvider.GetRequiredService<InMemoryMediaStorage>());
+            services.AddSingleton<InMemoryImageModerator>();
+            services.AddSingleton<IImageModerator>(serviceProvider => serviceProvider.GetRequiredService<InMemoryImageModerator>());
         }
 
         services.AddScoped<UploadHandler>();
