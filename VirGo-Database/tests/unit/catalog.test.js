@@ -34,7 +34,9 @@ const expectedCollections = [
   'messages',
   'notices',
   'assistantMessages',
-  'contactMessages'
+  'contactMessages',
+  'reports',
+  'blocks'
 ];
 
 const rootSchema = (validator) => {
@@ -60,9 +62,9 @@ const findNamedProperties = (node, name, found = []) => {
   return found;
 };
 
-test('declara exactamente las 23 colecciones aprobadas', () => {
+test('declara exactamente las 25 colecciones aprobadas', () => {
   assert.deepEqual(COLLECTION_NAMES, expectedCollections);
-  assert.equal(COLLECTIONS.length, 23);
+  assert.equal(COLLECTIONS.length, 25);
 });
 
 test('no declara config, migraciones ni locks', () => {
@@ -311,10 +313,10 @@ test('monthlyStats usa _id determinista', () => {
 
 test('declara los conteos de indices aprobados', () => {
   const allIndexes = COLLECTIONS.flatMap((collection) => collection.indexes);
-  assert.equal(allIndexes.length, 41);
+  assert.equal(allIndexes.length, 45);
   assert.equal(
     allIndexes.filter((index) => index.options.unique === true).length,
-    13
+    15
   );
   assert.equal(
     allIndexes.filter((index) => index.options.partialFilterExpression).length,

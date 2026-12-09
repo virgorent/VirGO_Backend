@@ -645,3 +645,10 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Costo:** capa gratuita de 1,000 imágenes al mes por 12 meses; después ~US$0.001 por imagen. Cuenta nueva: revisar **Billing → Credits** y crear una alerta de AWS Budgets.
 - **Evidencia:** Unit 201, Integration 335 (+3 omitidas sin Redis), Security 38, Contract 32, Database 106 (+4 omitidas).
 - **Pendiente:** desplegar (cambia IAM) y probar una foto real desde el teléfono; Móvil puede mostrar el mensaje del servidor en vez del texto genérico de imagen inválida.
+
+### 2026-12-09 · `113` Denuncias, bloqueos, editar perfil y cambiar contraseña
+
+- **Qué:** `POST /reports`, `GET/POST/DELETE /blocks`, `PATCH /users/me`, `POST /auth/password/change`; el chat responde `403` con bloqueo y expone `otherUserId`. Colecciones `reports` y `blocks` (23 → 25).
+- **Por qué:** Google Play exige denunciar y bloquear en apps con contenido de usuarios; editar perfil y cambiar contraseña no existían.
+- **Verificación:** `dotnet test` 746 correctas; `VirGo-Database` 82/82.
+- **Pendiente:** aprobación del spec y del PR; `api-deploy`.

@@ -6,7 +6,7 @@ const plan = {
   database: 'virgo_dev',
   hasChanges: true,
   summary: {
-    collections: 23,
+    collections: 25,
     createCollections: 1,
     updateValidators: 1,
     createIndexes: 1,
