@@ -84,6 +84,12 @@ Resources:
                   s3:prefix:
                     - pending/*
                     - uploads/*
+            # 907: moderación de fotos. DetectModerationLabels no admite permisos por recurso (Resource "*");
+            # Rekognition lee la foto de pending/ con el s3:GetObject de arriba.
+            - Effect: Allow
+              Action:
+                - rekognition:DetectModerationLabels
+              Resource: '*'
       Events:
         Api:
           Type: HttpApi

@@ -636,3 +636,12 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Privacidad:** el cuerpo visible es genérico; nunca lleva nombres, montos ni el texto del mensaje.
 - **Evidencia:** Unit 178, Integration 324 (+3 omitidas sin Redis), Security 38, Contract 28, Database 106.
 - **Pendiente:** el cliente Android (PR de Móvil); desplegar y crear la colección `devices` en producción; prueba con un teléfono real.
+
+### 2026-12-08 · Moderación de fotos con Amazon Rekognition (spec 907)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** («sí, apruebo, hazlo con Rekognition», 2026-12-08).
+- **Qué se hizo:** `POST /api/v1/uploads/confirm` revisa la foto con Rekognition `DetectModerationLabels` (sobre el objeto en `pending/`, sin descargarlo) antes de publicarla. Bloquea con confianza ≥ 70: `Explicit`, `Violence`, `Visually Disturbing`, `Hate Symbols`, `Rude Gestures` y la desnudez íntima no explícita; permite traje de baño, besos, alcohol y torsos descubiertos. Bloqueada → 400 `errors.file` sin nombrar la etiqueta y se borra; Rekognition caído o > 5 s → 503 y no se publica (falla cerrada).
+- **IaC:** `rekognition:DetectModerationLabels` (`Resource: "*"`, la acción no admite permisos por recurso) en la API. ADR-54 a ADR-56 en el plan.
+- **Costo:** capa gratuita de 1,000 imágenes al mes por 12 meses; después ~US$0.001 por imagen. Cuenta nueva: revisar **Billing → Credits** y crear una alerta de AWS Budgets.
+- **Evidencia:** Unit 201, Integration 335 (+3 omitidas sin Redis), Security 38, Contract 32, Database 106 (+4 omitidas).
+- **Pendiente:** desplegar (cambia IAM) y probar una foto real desde el teléfono; Móvil puede mostrar el mensaje del servidor en vez del texto genérico de imagen inválida.
