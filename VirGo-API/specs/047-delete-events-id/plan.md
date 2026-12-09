@@ -5,7 +5,7 @@
 | Módulo | `047-delete-events-id` |
 | Endpoint | `DELETE /api/v1/events/:id` |
 | Versión | 1.0.0 |
-| Estado | Borrador; **requiere decisión** |
+| Estado | Aprobado por ccabrera-dev8 en chat (2026-12-09) |
 | Fecha | 2026-11-05 |
 | Grupo | Eventos |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.7 |
