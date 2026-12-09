@@ -240,7 +240,7 @@ public sealed class ProvidersTests(ApiFactory factory) : IClassFixture<ApiFactor
         using var profile = await client.PostAsJsonAsync("/api/v1/providers", ValidProfile());
         using var otherProfile = await other.PostAsJsonAsync("/api/v1/providers", ValidProfile());
         using var manual = await client.PostAsJsonAsync("/api/v1/providers/me/gigs", ValidGig("10:00", "12:00"));
-        var manualId = JsonDocument.Parse(await manual.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString();
+        var manualId = JsonElement.Parse(await manual.Content.ReadAsStringAsync()).GetProperty("id").GetString();
         using var fromQuote = await client.PostAsJsonAsync("/api/v1/providers/me/gigs", new
         {
             eventName = "Boda Ana",
@@ -252,7 +252,7 @@ public sealed class ProvidersTests(ApiFactory factory) : IClassFixture<ApiFactor
             amount = 8000m,
             quoteId = Guid.NewGuid().ToString("D")
         });
-        var quoteGigId = JsonDocument.Parse(await fromQuote.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString();
+        var quoteGigId = JsonElement.Parse(await fromQuote.Content.ReadAsStringAsync()).GetProperty("id").GetString();
 
         using var noToken = await anonymous.DeleteAsync($"/api/v1/providers/me/gigs/{manualId}");
         using var foreign = await other.DeleteAsync($"/api/v1/providers/me/gigs/{manualId}");
@@ -269,7 +269,7 @@ public sealed class ProvidersTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.Equal("application/problem+json", blocked.Content.Headers.ContentType?.MediaType);
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
-        Assert.Equal([quoteGigId], await IdsAsync(list));
+        Assert.Equal(new[] { quoteGigId }, await IdsAsync(list));
     }
 
     [Fact]

@@ -268,15 +268,15 @@ public sealed class ReviewsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await AddBookingAsync(clientUser, venueId, "confirmed", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-2)));
         var bookingId = LastBookingId;
         using var created = await client.PostAsJsonAsync("/api/v1/reviews", new { targetType = "venue", targetId = venueId, bookingId, stars = 5, text = "Todo excelente" });
-        var reviewId = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString();
+        var reviewId = JsonElement.Parse(await created.Content.ReadAsStringAsync()).GetProperty("id").GetString();
         using var reply = await owner.PostAsJsonAsync($"/api/v1/reviews/{reviewId}/reply", new { text = "¡Gracias!" });
 
         using var mineList = await client.GetAsync($"/api/v1/venues/{venueId}/reviews");
         using var otherList = await other.GetAsync($"/api/v1/venues/{venueId}/reviews");
         using var publicList = await anonymous.GetAsync($"/api/v1/venues/{venueId}/reviews");
-        Assert.True(Assert.Single(JsonDocument.Parse(await mineList.Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
-        Assert.False(Assert.Single(JsonDocument.Parse(await otherList.Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
-        Assert.False(Assert.Single(JsonDocument.Parse(await publicList.Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
+        Assert.True(Assert.Single(JsonElement.Parse(await mineList.Content.ReadAsStringAsync()).GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
+        Assert.False(Assert.Single(JsonElement.Parse(await otherList.Content.ReadAsStringAsync()).GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
+        Assert.False(Assert.Single(JsonElement.Parse(await publicList.Content.ReadAsStringAsync()).GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
 
         using var noToken = await anonymous.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { stars = 1 });
         using var foreign = await other.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { stars = 1 });
