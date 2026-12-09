@@ -9,6 +9,7 @@ using VirGo.Application.Jobs;
 using VirGo.Application.Push;
 using VirGo.Application.Messaging;
 using VirGo.Application.Moderation;
+using VirGo.Application.Safety;
 using VirGo.Domain.Messaging;
 using VirGo.Domain.Notifications;
 
@@ -25,6 +26,7 @@ public sealed class ConversationsController(
     IUserRepository users,
     INoticeRepository notices,
     IJobPublisher jobs,
+    IBlockRepository blocks,
     IClock clock) : ControllerBase
 {
     public const int MaxTextLength = 1000;
@@ -64,6 +66,7 @@ public sealed class ConversationsController(
         var target = await targets.ResolveAsync(type!, targetGuid.ToString("D"), cancellationToken);
         if (target is null) return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["target.id"] = ["El destino debe existir y estar publicado."] });
         if (target.OwnerUserId == userId) return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["target.id"] = ["No puedes escribirte a ti mismo."] });
+        if (await blocks.IsBlockedEitherWayAsync(userId, target.OwnerUserId, cancellationToken)) return BlockedProblem();
 
         var now = clock.UtcNow;
         var (conversation, created) = await conversations.GetOrCreateAsync(new Conversation
@@ -120,6 +123,8 @@ public sealed class ConversationsController(
         var text = request?.Text?.Trim() ?? string.Empty;
         ValidateText(errors, text);
         if (errors.Count > 0) return ValidationProblem(errors);
+        var otherUserId = conversation.ClientId == userId ? conversation.TargetUserId : conversation.ClientId;
+        if (await blocks.IsBlockedEitherWayAsync(userId, otherUserId, cancellationToken)) return BlockedProblem();
 
         var message = await SendMessageAsync(conversation, userId, text, cancellationToken);
         return Created($"/api/v1/conversations/{conversation.Id}/messages", ToResponse(message, userId));
@@ -184,6 +189,8 @@ public sealed class ConversationsController(
             id = conversation.Id,
             target = new { type = conversation.TargetType, id = conversation.TargetId, name = conversation.TargetName },
             clientName = client?.Name ?? DeletedAccountName,
+            // Spec 113: id de la otra persona, para bloquearla o denunciarla desde el chat.
+            otherUserId = conversation.ClientId == userId ? conversation.TargetUserId : conversation.ClientId,
             lastMessage = conversation.LastMessage,
             lastAt = conversation.LastAt,
             unread = await conversations.CountUnreadAsync(conversation.Id, userId, cancellationToken)
@@ -191,6 +198,10 @@ public sealed class ConversationsController(
     }
 
     private const string DeletedAccountName = "Cuenta eliminada";
+
+    // Spec 113: un bloqueo en cualquier sentido impide escribir; no se dice quién bloqueó a quién.
+    private ObjectResult BlockedProblem() =>
+        Problem(statusCode: StatusCodes.Status403Forbidden, title: "No puedes enviar mensajes a esta persona.");
 
     private static object ToResponse(ChatMessage message, string userId) => new
     {

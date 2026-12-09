@@ -24,4 +24,10 @@ public interface IReviewRepository : IReviewReader
         string targetId,
         ReviewReply reply,
         CancellationToken cancellationToken = default);
+
+    /// <summary>`076`: cambia estrellas y texto de una reseña propia y recalcula el rating del salón.</summary>
+    Task<ReviewRecord?> UpdateByAuthorAsync(string reviewId, string authorId, int stars, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>`077`: borra una reseña propia y recalcula el rating del salón.</summary>
+    Task<bool> DeleteByAuthorAsync(string reviewId, string authorId, CancellationToken cancellationToken = default);
 }

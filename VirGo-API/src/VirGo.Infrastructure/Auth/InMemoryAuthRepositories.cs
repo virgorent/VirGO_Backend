@@ -140,6 +140,31 @@ public sealed class InMemoryUserRepository : IUserRepository
         return Task.CompletedTask;
     }
 
+    public Task<User?> UpdateProfileAsync(string userId, string name, string phone, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = users.Values.FirstOrDefault(candidate => candidate.Id == userId);
+        if (user is null) return Task.FromResult<User?>(null);
+        var updated = new User
+        {
+            Id = user.Id,
+            Name = name,
+            Email = user.Email,
+            Phone = phone,
+            ProviderId = user.ProviderId,
+            PasswordHash = user.PasswordHash,
+            Role = user.Role,
+            IsVerified = user.IsVerified,
+            FailedLoginCount = user.FailedLoginCount,
+            LockoutEndsAt = user.LockoutEndsAt,
+            UnreadNotices = user.UnreadNotices,
+            CreatedAt = user.CreatedAt,
+            UpdatedAt = now
+        };
+        users[user.Email] = updated;
+        return Task.FromResult<User?>(updated);
+    }
+
     public Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
