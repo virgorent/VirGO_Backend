@@ -658,3 +658,17 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** Unit 201, Integration 341 (338 pasan, 3 omitidas sin Redis), Security 38, Contract 32, Database 110 (106 pasan, 4 omitidas).
 - **Costo:** $0.
 - **Pendiente:** revisión del PR y desplegar con `api-deploy`.
+
+### 2026-12-09 · `113` Denuncias, bloqueos, editar perfil y cambiar contraseña
+
+- **Qué:** `POST /reports`, `GET/POST/DELETE /blocks`, `PATCH /users/me`, `POST /auth/password/change`; el chat responde `403` con bloqueo y expone `otherUserId`. Colecciones `reports` y `blocks` (23 → 25).
+- **Por qué:** Google Play exige denunciar y bloquear en apps con contenido de usuarios; editar perfil y cambiar contraseña no existían.
+- **Verificación:** `dotnet test` 746 correctas; `VirGo-Database` 82/82.
+- **Pendiente:** aprobación del spec y del PR; `api-deploy`.
+
+### 2026-12-09 · Resolución del conflicto de integración del PR #123
+
+- **Autorización:** Cesar («resuélvelo», 2026-12-09).
+- **Qué:** integrar `develop`, que ya contiene el PR #117, en la rama del PR #123. Se conservan completas las dos entradas anteriores de esta bitácora; no se modifica código para resolver el conflicto.
+- **Verificación:** revisión de los archivos sin fusionar y `git diff --check`; el CI del nuevo commit debe validarse antes de fusionar #123.
+- **Pendiente:** checks del PR, promoción por PR `develop → release → main` y despliegue autorizado.
