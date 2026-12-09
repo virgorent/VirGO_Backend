@@ -5,7 +5,7 @@ using VirGo.Application.Media;
 
 namespace VirGo.Api.Controllers;
 
-// Subida de fotos (spec 904): URL prefirmada de S3 y confirmación con revisión de bytes reales.
+// Subida de fotos (spec 904): URL prefirmada de S3 y confirmación con revisión de bytes reales y moderación (spec 907).
 [ApiController]
 [Route("api/v1/uploads")]
 [Authorize(Roles = "owner,provider")]
@@ -47,6 +47,7 @@ public sealed class UploadsController(UploadHandler uploads) : ControllerBase
     {
         UploadOutcomeKind.Invalid => ValidationProblem(errors ?? new Dictionary<string, string[]>()),
         UploadOutcomeKind.NotFound => Problem(statusCode: StatusCodes.Status404NotFound, title: "No se encontró el archivo. Súbelo antes de confirmar."),
+        UploadOutcomeKind.ModerationUnavailable => Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "No pudimos revisar la foto. Intenta de nuevo."),
         _ => Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "La subida de fotos no está disponible por ahora.")
     };
 

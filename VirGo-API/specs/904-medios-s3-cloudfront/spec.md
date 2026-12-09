@@ -66,7 +66,7 @@ Los salones y proveedores necesitan fotos. Este spec crea el **almacenamiento pr
 ## 7. Fuera de alcance
 
 - Guardar la URL en `venues` y `providers`: se manda en `photos` o `gallery` con los endpoints que ya existen.
-- Moderación automática del contenido de la imagen.
+- Moderación automática del contenido de la imagen: la cubre [`907-moderacion-imagenes`](../907-moderacion-imagenes/spec.md).
 - Redimensionar imágenes y quitar metadatos.
 - Dominio propio para CloudFront (Art. VII.2).
 

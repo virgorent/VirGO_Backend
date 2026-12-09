@@ -37,7 +37,8 @@ public enum UploadOutcomeKind
     Ok,
     Invalid,
     NotFound,
-    NotConfigured
+    NotConfigured,
+    ModerationUnavailable
 }
 
 public sealed record UploadOutcome<T>(UploadOutcomeKind Kind, T? Value = default, Dictionary<string, string[]>? Errors = null);
@@ -60,8 +61,9 @@ public static class ImageSignature
 /// <summary>
 /// Subida de fotos con URL prefirmada (spec 904 v0.2.0): la API entrega la URL, el teléfono sube directo a S3
 /// y después confirma; la API revisa tamaño y bytes reales y borra el archivo si no es una imagen válida.
+/// Antes de publicarla, la foto pasa por moderación de contenido (spec 907).
 /// </summary>
-public sealed partial class UploadHandler(IMediaStorage storage, IClock clock)
+public sealed partial class UploadHandler(IMediaStorage storage, IClock clock, IImageModerator moderator)
 {
     public const long MaxBytes = 5 * 1024 * 1024;
     public static readonly TimeSpan Validity = TimeSpan.FromMinutes(5);
@@ -118,10 +120,21 @@ public sealed partial class UploadHandler(IMediaStorage storage, IClock clock)
             return new(UploadOutcomeKind.Invalid, Errors: new(StringComparer.Ordinal) { ["file"] = [problem] });
         }
 
+        // 907: la foto no se publica sin revisión. Si el servicio falla, queda en pending/ (expira en 1 día).
+        var moderation = await moderator.CheckAsync(key!, cancellationToken);
+        if (moderation.Verdict == ModerationVerdict.Unavailable) return new(UploadOutcomeKind.ModerationUnavailable);
+        if (moderation.Verdict == ModerationVerdict.Blocked)
+        {
+            await storage.DeleteAsync(key!, cancellationToken);
+            return new(UploadOutcomeKind.Invalid, Errors: new(StringComparer.Ordinal) { ["file"] = [BlockedMessage] });
+        }
+
         var finalKey = FinalKey(key!);
         await storage.PromoteAsync(key!, finalKey, cancellationToken);
         return new(UploadOutcomeKind.Ok, storage.PublicUrl(finalKey));
     }
+
+    public const string BlockedMessage = "La foto no está permitida: contiene contenido inapropiado.";
 
     public const string PendingPrefix = "pending/";
 
