@@ -81,14 +81,14 @@ public sealed class QuoteResponseTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public async Task ProviderCannotAnswerAVenueQuote()
+    public async Task ProviderWithoutOwnedQuoteCannotRespond()
     {
-        using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Provider));
+        using var providerClient = factory.CreateClient();
+        providerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Provider));
 
-        using var response = await client.PostAsJsonAsync($"/api/v1/quotes/{Guid.NewGuid():D}/response", new { total = 18000m });
+        using var response = await providerClient.PostAsJsonAsync($"/api/v1/quotes/{Guid.NewGuid():D}/response", new { total = 18000m });
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
