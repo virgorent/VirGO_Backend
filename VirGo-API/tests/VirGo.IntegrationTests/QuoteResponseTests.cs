@@ -14,6 +14,7 @@ public sealed class QuoteResponseTests(ApiFactory factory) : IClassFixture<ApiFa
 {
     private static readonly string[] RequestedServices = ["Banquete"];
     private static readonly string[] VenueCategories = ["Salon"];
+    private static readonly string[] ProviderZones = ["Centro"];
 
     [Fact]
     public async Task VenueOwnerCanAnswerAQuoteForTheirVenue()
@@ -81,14 +82,81 @@ public sealed class QuoteResponseTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public async Task ProviderWithoutOwnedQuoteCannotRespond()
+    public async Task ProviderCannotAnswerAVenueQuote()
+    {
+        using var ownerClient = factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Owner));
+        var venueId = await CreatePublishedVenueAsync(ownerClient, "Salon Solo Dueno");
+        var quoteId = await CreateClientQuoteAsync(venueId);
+        using var providerClient = factory.CreateClient();
+        providerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Provider));
+        await CreatePublishedProviderAsync(providerClient, "Proveedor Sin Salon");
+
+        using var response = await providerClient.PostAsJsonAsync($"/api/v1/quotes/{quoteId}/response", new { total = 18000m });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ProviderCannotSeeOrAnswerAnotherProvidersQuote()
+    {
+        using var providerA = factory.CreateClient();
+        providerA.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Provider));
+        var providerAId = await CreatePublishedProviderAsync(providerA, "Proveedor A");
+        using var providerB = factory.CreateClient();
+        providerB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Provider));
+        await CreatePublishedProviderAsync(providerB, "Proveedor B");
+        var quoteId = await CreateClientQuoteAsync(providerAId, "provider");
+
+        using var listB = await providerB.GetAsync("/api/v1/quotes");
+        using var listBJson = JsonDocument.Parse(await listB.Content.ReadAsStringAsync());
+        using var detailB = await providerB.GetAsync($"/api/v1/quotes/{quoteId}");
+        using var answerB = await providerB.PostAsJsonAsync($"/api/v1/quotes/{quoteId}/response", new { total = 18000m });
+        using var detailA = await providerA.GetAsync($"/api/v1/quotes/{quoteId}");
+
+        Assert.Equal(HttpStatusCode.OK, listB.StatusCode);
+        Assert.DoesNotContain(listBJson.RootElement.GetProperty("data").EnumerateArray(), item => item.GetProperty("id").GetString() == quoteId);
+        Assert.Equal(HttpStatusCode.NotFound, detailB.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, answerB.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, detailA.StatusCode);
+    }
+
+    [Fact]
+    public async Task OwnerCannotAnswerAProviderQuote()
     {
         using var providerClient = factory.CreateClient();
         providerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Provider));
+        var providerId = await CreatePublishedProviderAsync(providerClient, "Proveedor Solo Suyo");
+        var quoteId = await CreateClientQuoteAsync(providerId, "provider");
+        using var ownerClient = factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Owner));
 
-        using var response = await providerClient.PostAsJsonAsync($"/api/v1/quotes/{Guid.NewGuid():D}/response", new { total = 18000m });
+        using var response = await ownerClient.PostAsJsonAsync($"/api/v1/quotes/{quoteId}/response", new { total = 18000m });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("event")]
+    public async Task QuoteWithoutAValidTargetTypeIsRejected(string? type)
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Client));
+
+        using var response = await client.PostAsJsonAsync("/api/v1/quotes", new
+        {
+            target = new { type, id = Guid.NewGuid().ToString("D") },
+            eventType = "Boda",
+            eventDate = "2027-05-15",
+            guests = 100,
+            requestedServices = RequestedServices
+        });
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("target.type", out _));
     }
 
     [Fact]
@@ -161,13 +229,32 @@ public sealed class QuoteResponseTests(ApiFactory factory) : IClassFixture<ApiFa
         return venueId;
     }
 
-    private async Task<string> CreateClientQuoteAsync(string venueId)
+    private static async Task<string> CreatePublishedProviderAsync(HttpClient providerClient, string businessName)
+    {
+        using var create = await providerClient.PostAsJsonAsync("/api/v1/providers", new
+        {
+            businessName,
+            category = "Música",
+            description = "Música profesional para bodas y eventos sociales.",
+            pricing = "per_event",
+            responseTime = "1 h",
+            zones = ProviderZones,
+            packages = new[] { new { name = "Básico", price = 8000m, includes = "DJ y sonido" } }
+        });
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        using var created = JsonDocument.Parse(await create.Content.ReadAsStringAsync());
+        using var publish = await providerClient.PatchAsJsonAsync("/api/v1/providers/me", new { status = "published" });
+        Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
+        return created.RootElement.GetProperty("id").GetString()!;
+    }
+
+    private async Task<string> CreateClientQuoteAsync(string targetId, string targetType = "venue")
     {
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await CreateUserTokenAsync(UserRole.Client));
         using var response = await client.PostAsJsonAsync("/api/v1/quotes", new
         {
-            target = new { type = "venue", id = venueId },
+            target = new { type = targetType, id = targetId },
             eventType = "Boda",
             eventDate = "2027-05-15",
             guests = 150,

@@ -219,7 +219,7 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         {
             errors["target.id"] = ["El destino debe ser un identificador válido."];
         }
-        if (request.Target?.Type is not null && !new[] { "venue", "provider" }.Contains(request.Target.Type, StringComparer.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(request.Target?.Type) || !new[] { "venue", "provider" }.Contains(request.Target.Type, StringComparer.OrdinalIgnoreCase))
         {
             errors["target.type"] = ["El destino debe ser un salón o proveedor publicado."];
         }
