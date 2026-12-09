@@ -4,6 +4,8 @@ public sealed record CreateReviewRequest(string? TargetType, string? TargetId, s
 
 public sealed record ReplyReviewRequest(string? Text);
 
+public sealed record UpdateReviewRequest(int? Stars, string? Text);
+
 public sealed record ReviewReplyResponse(string Text, DateTime At);
 
 public sealed record ReviewResponse(
@@ -12,4 +14,5 @@ public sealed record ReviewResponse(
     int Stars,
     string Text,
     DateTime CreatedAt,
-    ReviewReplyResponse? Reply);
+    ReviewReplyResponse? Reply,
+    bool Mine = false);

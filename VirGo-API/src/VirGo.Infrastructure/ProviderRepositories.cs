@@ -151,6 +151,12 @@ public sealed class InMemoryGigRepository : IGigRepository
 
         return Task.CompletedTask;
     }
+
+    public Task<bool> DeleteAsync(string id, string providerId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (gigs) return Task.FromResult(gigs.RemoveAll(gig => gig.Id == id && gig.ProviderId == providerId) == 1);
+    }
 }
 
 public sealed class InMemoryReviewReader(InMemoryVenueRepository venues, ICacheService cache) : IReviewRepository
@@ -250,6 +256,47 @@ public sealed class InMemoryReviewReader(InMemoryVenueRepository venues, ICacheS
         }
     }
 
+    public async Task<ReviewRecord?> UpdateByAuthorAsync(string reviewId, string authorId, int stars, string text, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ReviewRecord updated;
+        Venue? venue = null;
+        lock (gate)
+        {
+            var index = reviews.FindIndex(review => review.Id == reviewId && review.AuthorId == authorId);
+            if (index < 0) return null;
+            updated = reviews[index] with { Stars = stars, Text = text };
+            reviews[index] = updated;
+            if (updated.TargetType == "venue") venue = RecalculateVenueLocked(updated.TargetId);
+        }
+
+        if (venue is not null) await CachedVenueRepository.InvalidateOwnerAsync(cache, venue.OwnerId, [venue.Id], cancellationToken);
+        return updated;
+    }
+
+    public async Task<bool> DeleteByAuthorAsync(string reviewId, string authorId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Venue? venue = null;
+        lock (gate)
+        {
+            var current = reviews.FirstOrDefault(review => review.Id == reviewId && review.AuthorId == authorId);
+            if (current is null) return false;
+            reviews.Remove(current);
+            if (current.TargetType == "venue") venue = RecalculateVenueLocked(current.TargetId);
+        }
+
+        if (venue is not null) await CachedVenueRepository.InvalidateOwnerAsync(cache, venue.OwnerId, [venue.Id], cancellationToken);
+        return true;
+    }
+
+    private Venue? RecalculateVenueLocked(string venueId)
+    {
+        var remaining = reviews.Where(review => review.TargetType == "venue" && review.TargetId == venueId).ToArray();
+        var average = remaining.Length == 0 ? 0m : remaining.Sum(review => review.Stars) / (decimal)remaining.Length;
+        return venues.SetReviewRating(venueId, average, remaining.Length);
+    }
+
     private static PublicReview ToPublic(ReviewRecord review) => new(
         review.Id,
         review.AuthorName,
@@ -257,7 +304,8 @@ public sealed class InMemoryReviewReader(InMemoryVenueRepository venues, ICacheS
         review.Text,
         review.CreatedAt,
         review.Reply?.Text,
-        review.Reply?.At);
+        review.Reply?.At,
+        review.AuthorId);
 }
 
 public sealed class MongoProviderRepository(IMongoDatabase database) : IProviderRepository
@@ -429,6 +477,11 @@ public sealed class MongoGigRepository(IMongoDatabase database) : IGigRepository
             ToDocument(gig),
             cancellationToken: cancellationToken);
 
+    public async Task<bool> DeleteAsync(string id, string providerId, CancellationToken cancellationToken = default) =>
+        (await gigs.DeleteOneAsync(
+            Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("_id", id), Builders<BsonDocument>.Filter.Eq("providerId", providerId)),
+            cancellationToken)).DeletedCount == 1;
+
     internal static BsonDocument ToDocument(Gig gig)
     {
         var document = new BsonDocument
@@ -542,6 +595,77 @@ public sealed class MongoReviewRepository(IMongoClient client, IMongoDatabase da
         return document is null ? null : MapReview(document);
     }
 
+    public async Task<ReviewRecord?> UpdateByAuthorAsync(string reviewId, string authorId, int stars, string text, CancellationToken cancellationToken = default)
+    {
+        string? ownerId = null;
+        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
+        var updated = await session.WithTransactionAsync<ReviewRecord?>(async (transaction, token) =>
+        {
+            var update = Builders<BsonDocument>.Update.Set("stars", stars).Set("text", text);
+            var options = new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After };
+            var document = await reviews.FindOneAndUpdateAsync(transaction, AuthorFilter(reviewId, authorId), update, options, token);
+            if (document is null) return null;
+            var review = MapReview(document);
+            if (review.TargetType == "venue") ownerId = await RecalculateVenueAsync(transaction, review.TargetId, token);
+            return review;
+        }, cancellationToken: cancellationToken);
+
+        if (updated is not null && !string.IsNullOrWhiteSpace(ownerId))
+        {
+            await CachedVenueRepository.InvalidateOwnerAsync(cache, ownerId, [updated.TargetId], cancellationToken);
+        }
+        return updated;
+    }
+
+    public async Task<bool> DeleteByAuthorAsync(string reviewId, string authorId, CancellationToken cancellationToken = default)
+    {
+        string? ownerId = null;
+        string? venueId = null;
+        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
+        var deleted = await session.WithTransactionAsync(async (transaction, token) =>
+        {
+            var document = await reviews.FindOneAndDeleteAsync(transaction, AuthorFilter(reviewId, authorId), cancellationToken: token);
+            if (document is null) return false;
+            var review = MapReview(document);
+            if (review.TargetType == "venue")
+            {
+                venueId = review.TargetId;
+                ownerId = await RecalculateVenueAsync(transaction, review.TargetId, token);
+            }
+            return true;
+        }, cancellationToken: cancellationToken);
+
+        if (deleted && venueId is not null && !string.IsNullOrWhiteSpace(ownerId))
+        {
+            await CachedVenueRepository.InvalidateOwnerAsync(cache, ownerId, [venueId], cancellationToken);
+        }
+        return deleted;
+    }
+
+    private static FilterDefinition<BsonDocument> AuthorFilter(string reviewId, string authorId) => Builders<BsonDocument>.Filter.And(
+        Builders<BsonDocument>.Filter.Eq("_id", reviewId),
+        Builders<BsonDocument>.Filter.Eq("authorId", authorId));
+
+    // Recalcula el promedio desde las reseñas que quedan: no depende de un rating previo que pudo desfasarse.
+    private async Task<string?> RecalculateVenueAsync(IClientSessionHandle transaction, string venueId, CancellationToken cancellationToken)
+    {
+        var filter = Builders<BsonDocument>.Filter.And(
+            Builders<BsonDocument>.Filter.Eq("targetType", "venue"),
+            Builders<BsonDocument>.Filter.Eq("targetId", venueId));
+        var stars = await reviews.Find(transaction, filter)
+            .Project(Builders<BsonDocument>.Projection.Include("stars"))
+            .ToListAsync(cancellationToken);
+        var count = stars.Count;
+        var average = count == 0 ? 0m : stars.Sum(document => document.GetValue("stars", 0).ToInt32()) / (decimal)count;
+        var update = Builders<BsonDocument>.Update
+            .Set("rating.average", new BsonDecimal128(average))
+            .Set("rating.count", count)
+            .Set("updatedAt", new BsonDateTime(DateTime.UtcNow));
+        var options = new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After };
+        var venue = await venues.FindOneAndUpdateAsync(transaction, Builders<BsonDocument>.Filter.Eq("_id", venueId), update, options, cancellationToken);
+        return venue?.GetValue("ownerId", string.Empty).AsString;
+    }
+
     private static BsonDocument ToDocument(ReviewRecord review)
     {
         var document = new BsonDocument
@@ -562,7 +686,7 @@ public sealed class MongoReviewRepository(IMongoClient client, IMongoDatabase da
     private static PublicReview MapPublic(BsonDocument document)
     {
         var review = MapReview(document);
-        return new PublicReview(review.Id, review.AuthorName, review.Stars, review.Text, review.CreatedAt, review.Reply?.Text, review.Reply?.At);
+        return new PublicReview(review.Id, review.AuthorName, review.Stars, review.Text, review.CreatedAt, review.Reply?.Text, review.Reply?.At, review.AuthorId);
     }
 
     private static ReviewRecord MapReview(BsonDocument document)

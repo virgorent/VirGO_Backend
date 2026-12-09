@@ -1,0 +1,53 @@
+{
+  "collection": "blocks",
+  "validationLevel": "strict",
+  "validationAction": "error",
+  "validator": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "title": "blocks",
+      "required": [
+        "_id",
+        "userId",
+        "blockedUserId",
+        "createdAt"
+      ],
+      "properties": {
+        "_id": {
+          "bsonType": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "userId": {
+          "bsonType": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "blockedUserId": {
+          "bsonType": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "createdAt": {
+          "bsonType": "date"
+        }
+      }
+    }
+  },
+  "indexes": [
+    {
+      "name": "userId_1_blockedUserId_1_unique",
+      "key": {
+        "userId": 1,
+        "blockedUserId": 1
+      },
+      "options": {
+        "unique": true
+      }
+    },
+    {
+      "name": "blockedUserId_1",
+      "key": {
+        "blockedUserId": 1
+      },
+      "options": {}
+    }
+  ]
+}

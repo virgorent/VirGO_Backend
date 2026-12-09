@@ -43,4 +43,4 @@ public sealed class Gig
 }
 
 /// <summary>Reseña pública (colección <c>reviews</c>); aquí solo se lee.</summary>
-public sealed record PublicReview(string Id, string AuthorName, int Stars, string Text, DateTime CreatedAt, string? ReplyText, DateTime? ReplyAt);
+public sealed record PublicReview(string Id, string AuthorName, int Stars, string Text, DateTime CreatedAt, string? ReplyText, DateTime? ReplyAt, string? AuthorId = null);

@@ -15,9 +15,9 @@ test('todos los strings exportados tienen limite', () => {
   assert.deepEqual(validateApiSchemas(), []);
 });
 
-test('exporta exactamente las 23 colecciones con contrato de la API', () => {
+test('exporta exactamente las 25 colecciones con contrato de la API', () => {
   const schemas = buildApiSchemas();
-  assert.equal(schemas.length, 23);
+  assert.equal(schemas.length, 25);
 
   for (const schema of schemas) {
     assert.equal(schema.validationLevel, 'strict', schema.collection);
@@ -42,7 +42,7 @@ test('writeApiSchemas y checkApiSchemas detectan cambios', () => {
 
   try {
     const missing = checkApiSchemas(dir);
-    assert.equal(missing.length, 23);
+    assert.equal(missing.length, 25);
     assert.ok(missing.every((difference) => difference.reason === 'missing'));
 
     writeApiSchemas(dir);
