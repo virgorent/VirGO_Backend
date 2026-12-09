@@ -10,5 +10,5 @@
 | Validaciones | `InvalidReportsAre400`, `InvalidProfileEditsAre400`, `InvalidPasswordChangesAre400`, bloqueos inválidos | ✅ |
 | Esquemas | `SchemaTests` (25 colecciones, `blocks` único) y `npm test` de `VirGo-Database` (82/82) | ✅ |
 | Suite completa | `dotnet test`: 746 correctas, 0 con error (2026-12-09) | ✅ |
-| Aprobación del spec | ccabrera-dev8 | Pendiente |
+| Aprobación del spec | ccabrera-dev8, en chat (2026-12-09) | ✅ |
 | Despliegue | `api-deploy` | Pendiente |

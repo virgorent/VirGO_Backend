@@ -5,7 +5,7 @@
 | Módulo | `113-denuncias-bloqueos-perfil-contrasena` |
 | Endpoints | `POST /reports`, `GET/POST /blocks`, `DELETE /blocks/{userId}`, `PATCH /users/me`, `POST /auth/password/change` |
 | Versión | 0.1.0 |
-| Estado | Pendiente de aprobación de ccabrera-dev8; la revisión técnica va en el PR |
+| Estado | Aprobado por ccabrera-dev8 en chat (2026-12-09); la revisión técnica va en el PR |
 | Fecha | 2026-12-09 |
 | Constitución | v1.2.0 ratificada |
 | Complementa | `084`–`089` (chat), `011` (recuperar contraseña), `016` (perfil) |
