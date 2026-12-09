@@ -29,7 +29,7 @@ public sealed class UploadTests
     [Fact]
     public async Task CreateBuildsAKeyWithoutTheUserId()
     {
-        var handler = new UploadHandler(new InMemoryMediaStorage(), new FixedClock());
+        var handler = new UploadHandler(new InMemoryMediaStorage(), new FixedClock(), new InMemoryImageModerator());
 
         var outcome = await handler.CreateAsync("8f6b8b48-f5d0-4f65-8fb0-2a7f0f6ab4b1", "venue_photo", "image/png", 1000);
 
@@ -47,7 +47,7 @@ public sealed class UploadTests
     [InlineData("venue_photo", "image/png", 5242881L, "size")]
     public async Task CreateRejectsInvalidRequestsByField(string purpose, string contentType, long size, string field)
     {
-        var outcome = await new UploadHandler(new InMemoryMediaStorage(), new FixedClock()).CreateAsync("u1", purpose, contentType, size);
+        var outcome = await new UploadHandler(new InMemoryMediaStorage(), new FixedClock(), new InMemoryImageModerator()).CreateAsync("u1", purpose, contentType, size);
 
         Assert.Equal(UploadOutcomeKind.Invalid, outcome.Kind);
         Assert.True(outcome.Errors!.ContainsKey(field));
@@ -56,7 +56,7 @@ public sealed class UploadTests
     [Fact]
     public async Task UnconfiguredStorageIsReported()
     {
-        var outcome = await new UploadHandler(new UnconfiguredMediaStorage(), new FixedClock()).CreateAsync("u1", "venue_photo", "image/jpeg", 10);
+        var outcome = await new UploadHandler(new UnconfiguredMediaStorage(), new FixedClock(), new InMemoryImageModerator()).CreateAsync("u1", "venue_photo", "image/jpeg", 10);
         Assert.Equal(UploadOutcomeKind.NotConfigured, outcome.Kind);
     }
 
@@ -64,7 +64,7 @@ public sealed class UploadTests
     public async Task ConfirmAcceptsARealImageOfTheSameType()
     {
         var storage = new InMemoryMediaStorage();
-        var handler = new UploadHandler(storage, new FixedClock());
+        var handler = new UploadHandler(storage, new FixedClock(), new InMemoryImageModerator());
         var ticket = (await handler.CreateAsync("u1", "provider_photo", "image/jpeg", 10)).Value!;
         storage.Put(ticket.Key, JpegBytes);
 
@@ -78,7 +78,7 @@ public sealed class UploadTests
     public async Task ConfirmDeletesFilesThatAreNotWhatTheySay()
     {
         var storage = new InMemoryMediaStorage();
-        var handler = new UploadHandler(storage, new FixedClock());
+        var handler = new UploadHandler(storage, new FixedClock(), new InMemoryImageModerator());
         var ticket = (await handler.CreateAsync("u1", "venue_photo", "image/jpeg", 10)).Value!;
         storage.Put(ticket.Key, PngBytes);
 
@@ -93,7 +93,7 @@ public sealed class UploadTests
     public async Task ConfirmRejectsKeysOfOtherPeopleAndPathTricks()
     {
         var storage = new InMemoryMediaStorage();
-        var handler = new UploadHandler(storage, new FixedClock());
+        var handler = new UploadHandler(storage, new FixedClock(), new InMemoryImageModerator());
         var ticket = (await handler.CreateAsync("u1", "venue_photo", "image/jpeg", 10)).Value!;
         storage.Put(ticket.Key, JpegBytes);
 
@@ -105,7 +105,7 @@ public sealed class UploadTests
     [Fact]
     public async Task ConfirmReportsMissingFiles()
     {
-        var handler = new UploadHandler(new InMemoryMediaStorage(), new FixedClock());
+        var handler = new UploadHandler(new InMemoryMediaStorage(), new FixedClock(), new InMemoryImageModerator());
         var ticket = (await handler.CreateAsync("u1", "floor_plan", "image/png", 10)).Value!;
 
         Assert.Equal(UploadOutcomeKind.NotFound, (await handler.ConfirmAsync("u1", ticket.Key)).Kind);

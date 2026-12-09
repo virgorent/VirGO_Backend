@@ -11,7 +11,7 @@ using Xunit;
 
 namespace VirGo.IntegrationTests;
 
-// Spec 904: contrato HTTP de la subida de fotos (almacenamiento en memoria).
+// Spec 904/907: contrato HTTP de la subida de fotos y su moderación (almacenamiento en memoria).
 public sealed class UploadTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Theory]
@@ -69,6 +69,49 @@ public sealed class UploadTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         await AssertFieldErrorsAsync(confirm, "file");
         Assert.False(storage.Contains(key));
+    }
+
+    [Fact]
+    public async Task ConfirmRejectsAndDeletesAPhotoBlockedByModeration()
+    {
+        using var client = await NewClientAsync(UserRole.Owner);
+        var key = await CreatePendingJpegAsync(client);
+        factory.Services.GetRequiredService<InMemoryImageModerator>().Block(key, "Explicit");
+
+        using var confirm = await client.PostAsJsonAsync("/api/v1/uploads/confirm", new { key });
+        var text = await confirm.Content.ReadAsStringAsync();
+
+        await AssertFieldErrorsAsync(confirm, "file");
+        Assert.Contains("no está permitida", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Explicit", text, StringComparison.Ordinal);
+        var storage = factory.Services.GetRequiredService<InMemoryMediaStorage>();
+        Assert.False(storage.Contains(key));
+        Assert.False(storage.Contains("uploads/" + key["pending/".Length..]));
+    }
+
+    [Fact]
+    public async Task ConfirmIs503AndDoesNotPublishWhenModerationIsUnavailable()
+    {
+        using var client = await NewClientAsync(UserRole.Owner);
+        var key = await CreatePendingJpegAsync(client);
+        factory.Services.GetRequiredService<InMemoryImageModerator>().FailOn(key);
+
+        using var confirm = await client.PostAsJsonAsync("/api/v1/uploads/confirm", new { key });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, confirm.StatusCode);
+        Assert.Contains("No pudimos revisar la foto", await confirm.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var storage = factory.Services.GetRequiredService<InMemoryMediaStorage>();
+        Assert.True(storage.Contains(key));
+        Assert.False(storage.Contains("uploads/" + key["pending/".Length..]));
+    }
+
+    private async Task<string> CreatePendingJpegAsync(HttpClient client)
+    {
+        using var created = await client.PostAsJsonAsync("/api/v1/uploads", new { purpose = "venue_photo", contentType = "image/jpeg", size = 10 });
+        using var ticket = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var key = ticket.RootElement.GetProperty("key").GetString()!;
+        factory.Services.GetRequiredService<InMemoryMediaStorage>().Put(key, [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
+        return key;
     }
 
     [Fact]
