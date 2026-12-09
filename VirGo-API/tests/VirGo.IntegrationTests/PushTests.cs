@@ -20,6 +20,7 @@ public sealed class PushTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private const string Password = "Strong-password-123";
     private static readonly string[] Services = ["Banquete"];
     private static readonly string[] Categories = ["Bodas"];
+    private static readonly string[] ProviderZones = ["Centro"];
 
     [Fact]
     public async Task RegisteringTheSameTokenIsIdempotent()
@@ -138,6 +139,47 @@ public sealed class PushTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Contains(Jobs(), job => job.Type == JobTypes.QuoteCreated && job.Get("quoteId") == quoteId && job.Get("ownerId") == owner.Id);
         Assert.Contains(Jobs(), job => job.Type == JobTypes.QuoteAnswered && job.Get("quoteId") == quoteId && job.Get("clientId") == clientUser.Id);
+    }
+
+    [Fact]
+    public async Task ProviderQuoteIsListedAnswerableAndQueuesPushToProfileOwner()
+    {
+        var (providerClient, providerUser) = await NewUserAsync(UserRole.Provider);
+        using var profileResponse = await providerClient.PostAsJsonAsync("/api/v1/providers", new
+        {
+            businessName = "Proveedor para cotización",
+            category = "Música",
+            description = "Música profesional para bodas y eventos sociales.",
+            pricing = "per_event",
+            responseTime = "1 h",
+            zones = ProviderZones,
+            packages = new[] { new { name = "Básico", price = 8000m, includes = "DJ y sonido" } }
+        });
+        using var profileJson = JsonDocument.Parse(await profileResponse.Content.ReadAsStringAsync());
+        var providerId = profileJson.RootElement.GetProperty("id").GetString();
+        using var publish = await providerClient.PatchAsJsonAsync("/api/v1/providers/me", new { status = "published" });
+        Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
+
+        var (client, _) = await NewUserAsync(UserRole.Client);
+        using var created = await client.PostAsJsonAsync("/api/v1/quotes", new
+        {
+            target = new { type = "provider", id = providerId },
+            eventType = "Boda",
+            eventDate = DateTime.UtcNow.AddDays(60).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            guests = 100,
+            requestedServices = Services
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var quote = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var quoteId = quote.RootElement.GetProperty("id").GetString()!;
+
+        using var list = await providerClient.GetAsync("/api/v1/quotes");
+        using var listedJson = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        Assert.Contains(listedJson.RootElement.GetProperty("data").EnumerateArray(), item => item.GetProperty("id").GetString() == quoteId);
+        using var response = await providerClient.PostAsJsonAsync($"/api/v1/quotes/{quoteId}/response", new { total = 18000m });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(Jobs(), job => job.Type == JobTypes.QuoteCreated && job.Get("quoteId") == quoteId && job.Get("ownerId") == providerUser.Id);
     }
 
     [Fact]
