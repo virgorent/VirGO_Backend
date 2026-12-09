@@ -39,7 +39,7 @@ Los dueños y proveedores suben fotos que ve cualquier persona en el catálogo (
 | ID | Requerimiento |
 |---|---|
 | RNF-01 | **Seguridad:** permiso IAM mínimo `rekognition:DetectModerationLabels` (la acción no admite permisos por recurso, por eso `Resource: "*"`). Rekognition lee S3 con el `s3:GetObject` que la Lambda ya tiene sobre `pending/*`. |
-| RNF-02 | **Privacidad:** la bitácora solo registra la decisión y la categoría; nunca la llave de la foto ni el usuario. Las fotos ya son públicas en el catálogo; aun así, AWS puede usar el contenido analizado por Rekognition para mejorar el servicio salvo que se active la *política de exclusión de servicios de IA* de AWS Organizations (opcional, sin costo; pregunta P-02). |
+| RNF-02 | **Privacidad:** la bitácora solo registra la decisión y la categoría; nunca la llave de la foto ni el usuario. Las fotos ya son públicas en el catálogo; aun así, AWS puede usar el contenido analizado por Rekognition para mejorar el servicio salvo que se active la *política de exclusión de servicios de IA* de AWS Organizations (sin costo; se activa por decisión de Karasu, P-02). |
 | RNF-03 | **Costo:** `DetectModerationLabels` es una API del grupo 2 de Rekognition Image. La capa gratuita de AWS incluye **1,000 imágenes al mes durante 12 meses**; después cuesta **~US$0.001 por imagen** (US$1 por cada 1,000). Las cuentas nuevas de AWS (plan Free) consumen sus **créditos** antes de cobrar: Karasu revisa en **Billing → Credits** cuánto queda. Se recomienda una alerta de **AWS Budgets** (por ejemplo, US$1 al mes) para enterarse antes de cualquier cargo. Con el volumen esperado (decenas de fotos al mes) el costo es $0. |
 | RNF-04 | **Rendimiento:** la revisión agrega ~0.3–1 s a la confirmación; el límite es 5 s. |
 | RNF-05 | **Trazabilidad:** el permiso está en `infra/template.yaml`; la regla de bloqueo en `ModerationPolicy` con pruebas unitarias por categoría. |
@@ -80,5 +80,5 @@ Los dueños y proveedores suben fotos que ve cualquier persona en el catálogo (
 
 | # | Pregunta | Responsable |
 |---|---|---|
-| P-01 | La app muestra hoy el texto genérico de imagen inválida ante un 400 de `/uploads/confirm`. ¿Se muestra el mensaje del servidor? | Equipo Móvil |
-| P-02 | ¿Se activa la política de exclusión de servicios de IA de AWS? | Karasu |
+| P-01 | La app muestra hoy el texto genérico de imagen inválida ante un 400 de `/uploads/confirm`. ¿Se muestra el mensaje del servidor? | **Resuelta (Karasu, 2026-12-08): sí**; la app muestra `errors.file` del 400 y el `title` del 503. Se pidió a Cesar. |
+| P-02 | ¿Se activa la política de exclusión de servicios de IA de AWS? | **Resuelta (Karasu, 2026-12-08): sí**; se activa en AWS Organizations y se menciona en el aviso de privacidad. |
