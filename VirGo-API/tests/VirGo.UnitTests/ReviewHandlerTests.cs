@@ -130,6 +130,12 @@ public sealed class ReviewHandlerTests
             review = review with { Reply = reply };
             return Task.FromResult<ReviewRecord?>(review);
         }
+
+        public Task<ReviewRecord?> UpdateByAuthorAsync(string reviewId, string authorId, int stars, string text, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ReviewRecord?>(null);
+
+        public Task<bool> DeleteByAuthorAsync(string reviewId, string authorId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
     }
 
     private sealed class StubBookingRepository(Booking booking) : IBookingRepository

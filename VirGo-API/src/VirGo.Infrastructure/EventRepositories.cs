@@ -75,6 +75,12 @@ public sealed class InMemoryEventRepository : IEventRepository
             return Task.FromResult<VirGoEvent?>(item);
         }
     }
+
+    public Task<bool> DeleteForOwnerAsync(string id, string ownerId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (events) return Task.FromResult(events.RemoveAll(item => item.Id == id && item.OwnerId == ownerId) == 1);
+    }
 }
 
 public sealed class MongoEventRepository(IMongoDatabase database) : IEventRepository
@@ -132,6 +138,9 @@ public sealed class MongoEventRepository(IMongoDatabase database) : IEventReposi
         var result = await events.UpdateOneAsync(OwnerFilter(item.Id, ownerId), update, cancellationToken: cancellationToken);
         return result.MatchedCount == 0 ? null : item;
     }
+
+    public async Task<bool> DeleteForOwnerAsync(string id, string ownerId, CancellationToken cancellationToken = default) =>
+        (await events.DeleteOneAsync(OwnerFilter(id, ownerId), cancellationToken)).DeletedCount == 1;
 
     private static FilterDefinition<BsonDocument> OwnerFilter(string id, string ownerId) => Builders<BsonDocument>.Filter.And(
         Builders<BsonDocument>.Filter.Eq("_id", id),

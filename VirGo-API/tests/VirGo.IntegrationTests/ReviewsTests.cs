@@ -257,6 +257,66 @@ public sealed class ReviewsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(errorBody.RootElement.GetProperty("errors").TryGetProperty("text", out _));
     }
 
+    [Fact]
+    public async Task AuthorCanEditAndDeleteOwnReviewAndRatingIsRecalculated()
+    {
+        var (owner, _) = await NewUserAsync(UserRole.Owner);
+        var venueId = await CreatePublishedVenueAsync(owner);
+        var (client, clientUser) = await NewUserAsync(UserRole.Client);
+        var (other, _) = await NewUserAsync(UserRole.Client);
+        using var anonymous = factory.CreateClient();
+        await AddBookingAsync(clientUser, venueId, "confirmed", DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-2)));
+        var bookingId = LastBookingId;
+        using var created = await client.PostAsJsonAsync("/api/v1/reviews", new { targetType = "venue", targetId = venueId, bookingId, stars = 5, text = "Todo excelente" });
+        var reviewId = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString();
+        using var reply = await owner.PostAsJsonAsync($"/api/v1/reviews/{reviewId}/reply", new { text = "¡Gracias!" });
+
+        using var mineList = await client.GetAsync($"/api/v1/venues/{venueId}/reviews");
+        using var otherList = await other.GetAsync($"/api/v1/venues/{venueId}/reviews");
+        using var publicList = await anonymous.GetAsync($"/api/v1/venues/{venueId}/reviews");
+        Assert.True(Assert.Single(JsonDocument.Parse(await mineList.Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
+        Assert.False(Assert.Single(JsonDocument.Parse(await otherList.Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
+        Assert.False(Assert.Single(JsonDocument.Parse(await publicList.Content.ReadAsStringAsync()).RootElement.GetProperty("data").EnumerateArray()).GetProperty("mine").GetBoolean());
+
+        using var noToken = await anonymous.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { stars = 1 });
+        using var foreign = await other.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { stars = 1 });
+        using var ownerEdit = await owner.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { stars = 1 });
+        using var empty = await client.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { });
+        using var invalid = await client.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { stars = 6, text = new string('a', 1500) });
+        using var edited = await client.PatchAsJsonAsync($"/api/v1/reviews/{reviewId}", new { stars = 3, text = "Bien, pero tardaron" });
+        using var editedBody = JsonDocument.Parse(await edited.Content.ReadAsStringAsync());
+        using var afterEdit = await anonymous.GetAsync($"/api/v1/venues/{venueId}/reviews");
+        using var afterEditBody = JsonDocument.Parse(await afterEdit.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, noToken.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, ownerEdit.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        Assert.Equal(3, editedBody.RootElement.GetProperty("stars").GetInt32());
+        Assert.Equal("Bien, pero tardaron", editedBody.RootElement.GetProperty("text").GetString());
+        Assert.Equal("¡Gracias!", editedBody.RootElement.GetProperty("reply").GetProperty("text").GetString());
+        Assert.True(editedBody.RootElement.GetProperty("mine").GetBoolean());
+        Assert.Equal(3m, afterEditBody.RootElement.GetProperty("rating").GetDecimal());
+        Assert.Equal(1, afterEditBody.RootElement.GetProperty("count").GetInt32());
+
+        using var foreignDelete = await other.DeleteAsync($"/api/v1/reviews/{reviewId}");
+        using var deleted = await client.DeleteAsync($"/api/v1/reviews/{reviewId}");
+        using var again = await client.DeleteAsync($"/api/v1/reviews/{reviewId}");
+        using var afterDelete = await anonymous.GetAsync($"/api/v1/venues/{venueId}/reviews");
+        using var afterDeleteBody = JsonDocument.Parse(await afterDelete.Content.ReadAsStringAsync());
+        using var recreated = await client.PostAsJsonAsync("/api/v1/reviews", new { targetType = "venue", targetId = venueId, bookingId, stars = 4, text = "Otra vez" });
+
+        Assert.Equal(HttpStatusCode.NotFound, foreignDelete.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal(0m, afterDeleteBody.RootElement.GetProperty("rating").GetDecimal());
+        Assert.Equal(0, afterDeleteBody.RootElement.GetProperty("count").GetInt32());
+        Assert.Empty(afterDeleteBody.RootElement.GetProperty("data").EnumerateArray());
+        Assert.Equal(HttpStatusCode.Created, recreated.StatusCode);
+    }
+
     private string LastBookingId { get; set; } = string.Empty;
 
     private async Task<string> AddBookingAsync(User user, string venueId, string status, DateOnly date, string? clientId = null)

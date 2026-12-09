@@ -645,3 +645,16 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Costo:** capa gratuita de 1,000 imágenes al mes por 12 meses; después ~US$0.001 por imagen. Cuenta nueva: revisar **Billing → Credits** y crear una alerta de AWS Budgets.
 - **Evidencia:** Unit 201, Integration 335 (+3 omitidas sin Redis), Security 38, Contract 32, Database 106 (+4 omitidas).
 - **Pendiente:** desplegar (cambia IAM) y probar una foto real desde el teléfono; Móvil puede mostrar el mensaje del servidor en vez del texto genérico de imagen inválida.
+
+### 2026-12-09 · Borrar evento, borrar servicio de agenda y editar o borrar reseña (specs 042, 047, 076 y 077)
+
+- **Autor:** ccabrera-dev8 + Claude. **Aprobado por ccabrera-dev8** («Sí, los cuatro», 2026-12-09); las decisiones abiertas de cada spec quedaron resueltas ahí.
+- **Qué se hizo:**
+  - `DELETE /api/v1/events/{id}`: baja definitiva con invitados y pendientes. Cotizaciones y reservas conservan su `eventId` como historial.
+  - `DELETE /api/v1/providers/me/gigs/{id}`: solo servicios capturados a mano; uno con `quoteId` responde 409.
+  - `PATCH /api/v1/reviews/{id}` (`stars` y/o `text`, con moderación) y `DELETE /api/v1/reviews/{id}`: solo la persona autora; ajena o inexistente responde 404. El rating del salón se recalcula desde las reseñas que quedan, en la misma transacción.
+  - Las listas de reseñas añaden `mine` para quien consulta con sesión, sin exponer el id del autor.
+- **Sin cambios de esquema:** no se agregan campos ni colecciones.
+- **Evidencia:** Unit 201, Integration 341 (338 pasan, 3 omitidas sin Redis), Security 38, Contract 32, Database 110 (106 pasan, 4 omitidas).
+- **Costo:** $0.
+- **Pendiente:** revisión del PR y desplegar con `api-deploy`.

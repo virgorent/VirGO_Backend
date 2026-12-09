@@ -232,6 +232,47 @@ public sealed class ProvidersTests(ApiFactory factory) : IClassFixture<ApiFactor
     }
 
     [Fact]
+    public async Task ProviderCanDeleteManualGigButNotOneFromAQuote()
+    {
+        using var client = await NewClientAsync(UserRole.Provider);
+        using var other = await NewClientAsync(UserRole.Provider);
+        using var anonymous = factory.CreateClient();
+        using var profile = await client.PostAsJsonAsync("/api/v1/providers", ValidProfile());
+        using var otherProfile = await other.PostAsJsonAsync("/api/v1/providers", ValidProfile());
+        using var manual = await client.PostAsJsonAsync("/api/v1/providers/me/gigs", ValidGig("10:00", "12:00"));
+        var manualId = JsonDocument.Parse(await manual.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString();
+        using var fromQuote = await client.PostAsJsonAsync("/api/v1/providers/me/gigs", new
+        {
+            eventName = "Boda Ana",
+            clientName = "Ana",
+            place = "Jardín Real",
+            date = "2027-06-13",
+            start = "18:00",
+            end = "23:00",
+            amount = 8000m,
+            quoteId = Guid.NewGuid().ToString("D")
+        });
+        var quoteGigId = JsonDocument.Parse(await fromQuote.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString();
+
+        using var noToken = await anonymous.DeleteAsync($"/api/v1/providers/me/gigs/{manualId}");
+        using var foreign = await other.DeleteAsync($"/api/v1/providers/me/gigs/{manualId}");
+        using var invalidId = await client.DeleteAsync("/api/v1/providers/me/gigs/no-es-uuid");
+        using var blocked = await client.DeleteAsync($"/api/v1/providers/me/gigs/{quoteGigId}");
+        using var deleted = await client.DeleteAsync($"/api/v1/providers/me/gigs/{manualId}");
+        using var again = await client.DeleteAsync($"/api/v1/providers/me/gigs/{manualId}");
+        using var list = await client.GetAsync("/api/v1/providers/me/gigs");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, noToken.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, invalidId.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Equal("application/problem+json", blocked.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal([quoteGigId], await IdsAsync(list));
+    }
+
+    [Fact]
     public async Task GigRejectsInvalidDataByField()
     {
         using var client = await NewClientAsync(UserRole.Provider);
