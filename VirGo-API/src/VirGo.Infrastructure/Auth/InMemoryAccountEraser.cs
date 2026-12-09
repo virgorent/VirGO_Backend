@@ -24,6 +24,8 @@ public sealed class InMemoryAccountEraser(
     InMemoryFavoriteRepository favorites,
     InMemoryConversationRepository conversations,
     VirGo.Infrastructure.Push.InMemoryDeviceRepository devices,
+    VirGo.Infrastructure.Safety.InMemoryReportRepository reports,
+    VirGo.Infrastructure.Safety.InMemoryBlockRepository blocks,
     ICacheService cache,
     IClock clock) : IAccountEraser
 {
@@ -63,6 +65,8 @@ public sealed class InMemoryAccountEraser(
         favorites.RemoveForUserOrTargets(userId, [.. venueIds, .. providerIds]);
         conversations.RemoveForParticipant(userId);
         devices.RemoveForUser(userId);
+        reports.RemoveForUser(userId);
+        blocks.RemoveForUser(userId);
         notices.RemoveForUser(userId);
         resets.RemoveForUser(userId);
         var removed = users.Remove(userId);

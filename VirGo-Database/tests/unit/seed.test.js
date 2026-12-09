@@ -8,7 +8,7 @@ import {
   demoId
 } from '../../src/seed/demo.js';
 
-test('el DEMO cubre las 23 colecciones con documentos', () => {
+test('el DEMO cubre las 25 colecciones con documentos', () => {
   const documents = buildDemoDocuments();
 
   assert.deepEqual(
