@@ -15,7 +15,7 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
 {
     private static readonly string[] ActiveBookingStatuses = ["pending_payment", "confirmed"];
     private static readonly string[] OpenQuoteStatuses = ["sent", "answered"];
-    private static readonly string[] OwnedByUserId = ["sessions", "passwordResets", "notices", "paymentCards", "assistantMessages", "contactMessages", "devices"];
+    private static readonly string[] OwnedByUserId = ["sessions", "passwordResets", "notices", "paymentCards", "assistantMessages", "contactMessages", "devices", "mfaChallenges"];
     private static readonly FilterDefinitionBuilder<BsonDocument> Filter = Builders<BsonDocument>.Filter;
     private static readonly UpdateDefinitionBuilder<BsonDocument> Update = Builders<BsonDocument>.Update;
 

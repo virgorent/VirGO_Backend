@@ -34,6 +34,9 @@ public interface IUserRepository
     Task SetProviderIdAsync(string userId, string providerId, CancellationToken cancellationToken = default);
 
     Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>Spec 113: activa o desactiva la verificación en dos pasos.</summary>
+    Task SetMfaEnabledAsync(string userId, bool enabled, DateTime now, CancellationToken cancellationToken = default);
 }
 
 public sealed record PasswordReset(

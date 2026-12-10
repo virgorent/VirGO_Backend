@@ -52,6 +52,8 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IRefreshTokenGenerator, RefreshTokenGenerator>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddScoped<SessionIssuer>();
+        services.AddScoped<MfaHandler>();
         services.AddScoped<LoginHandler>();
         services.AddScoped<RefreshHandler>();
         services.AddScoped<RegisterHandler>();
@@ -70,6 +72,8 @@ public static class DependencyInjection
             services.AddSingleton<ISessionRepository, InMemorySessionRepository>();
             services.AddSingleton<InMemoryPasswordResetRepository>();
             services.AddSingleton<IPasswordResetRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryPasswordResetRepository>());
+            services.AddSingleton<InMemoryMfaChallengeRepository>();
+            services.AddSingleton<IMfaChallengeRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryMfaChallengeRepository>());
             services.AddSingleton<InMemoryVenueRepository>();
             services.AddSingleton<IVenueRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryVenueRepository>());
             services.AddSingleton<InMemoryVenueAvailabilityRepository>();
@@ -98,6 +102,7 @@ public static class DependencyInjection
             services.AddSingleton<IUserRepository, MongoUserRepository>();
             services.AddSingleton<ISessionRepository, MongoSessionRepository>();
             services.AddSingleton<IPasswordResetRepository, MongoPasswordResetRepository>();
+            services.AddSingleton<IMfaChallengeRepository, MongoMfaChallengeRepository>();
             services.AddSingleton<IVenueRepository, MongoVenueRepository>();
             services.AddSingleton<IVenueAvailabilityRepository, MongoVenueAvailabilityRepository>();
             services.AddSingleton<IQuoteRepository, MongoQuoteRepository>();

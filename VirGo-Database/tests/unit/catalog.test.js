@@ -16,6 +16,7 @@ const expectedCollections = [
   'passwordResets',
   'sessions',
   'devices',
+  'mfaChallenges',
   'paymentCards',
   'venues',
   'venueDates',
@@ -60,9 +61,9 @@ const findNamedProperties = (node, name, found = []) => {
   return found;
 };
 
-test('declara exactamente las 23 colecciones aprobadas', () => {
+test('declara exactamente las 24 colecciones aprobadas', () => {
   assert.deepEqual(COLLECTION_NAMES, expectedCollections);
-  assert.equal(COLLECTIONS.length, 23);
+  assert.equal(COLLECTIONS.length, 24);
 });
 
 test('no declara config, migraciones ni locks', () => {
@@ -153,7 +154,7 @@ test('los TTL solo se aplican a las colecciones aprobadas', () => {
 
   assert.deepEqual(
     [...new Set(ttlCollections)].sort(),
-    ['assistantMessages', 'notices', 'passwordResets', 'sessions']
+    ['assistantMessages', 'mfaChallenges', 'notices', 'passwordResets', 'sessions']
   );
   assert.equal(INDEXES.venueDates.some((index) => index.options.expireAfterSeconds !== undefined), false);
   assert.equal(INDEXES.gigs.some((index) => index.options.expireAfterSeconds !== undefined), false);
@@ -311,10 +312,10 @@ test('monthlyStats usa _id determinista', () => {
 
 test('declara los conteos de indices aprobados', () => {
   const allIndexes = COLLECTIONS.flatMap((collection) => collection.indexes);
-  assert.equal(allIndexes.length, 41);
+  assert.equal(allIndexes.length, 44);
   assert.equal(
     allIndexes.filter((index) => index.options.unique === true).length,
-    13
+    15
   );
   assert.equal(
     allIndexes.filter((index) => index.options.partialFilterExpression).length,
@@ -322,6 +323,6 @@ test('declara los conteos de indices aprobados', () => {
   );
   assert.equal(
     allIndexes.filter((index) => index.options.expireAfterSeconds !== undefined).length,
-    4
+    5
   );
 });

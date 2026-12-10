@@ -16,7 +16,8 @@ public sealed class AuthController(
     RefreshHandler refreshHandler,
     RegisterHandler registerHandler,
     LogoutHandler logoutHandler,
-    PasswordRecoveryHandler recoveryHandler) : ControllerBase
+    PasswordRecoveryHandler recoveryHandler,
+    MfaHandler mfaHandler) : ControllerBase
 {
     [HttpPost("register")]
     [AllowAnonymous]
@@ -99,13 +100,66 @@ public sealed class AuthController(
             return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Demasiados intentos. Intenta de nuevo más tarde.");
         }
 
+        if (outcome.Mfa is { } challenge)
+        {
+            return Ok(new
+            {
+                mfaRequired = true,
+                mfaToken = challenge.MfaToken,
+                expiresInSeconds = challenge.ExpiresInSeconds
+            });
+        }
+
         if (!outcome.IsSuccess)
         {
             return InvalidCredentials();
         }
 
-        var result = outcome.Result!;
-        return Ok(TokenResponse(result));
+        return Ok(LoginResponse(outcome.Result!));
+    }
+
+    /// <summary>Spec 113: segundo paso del inicio de sesión con el código enviado por correo.</summary>
+    [HttpPost("mfa/verify")]
+    [AllowAnonymous]
+    public async Task<IActionResult> VerifyMfa(MfaVerifyRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(request.MfaToken) || request.MfaToken.Length > MfaHandler.MaxTokenLength)
+        {
+            errors["mfaToken"] = ["mfaToken es obligatorio."];
+        }
+        if (!MfaHandler.IsWellFormedCode(request.Code)) errors["code"] = ["El código debe tener 6 dígitos."];
+        if (errors.Count > 0) return ValidationProblem(errors);
+
+        var outcome = await mfaHandler.VerifyAsync(request.MfaToken!, request.Code!, cancellationToken);
+        return outcome.Failure switch
+        {
+            null => Ok(LoginResponse(outcome.Result!)),
+            MfaVerifyFailure.InvalidCode => ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["code"] = ["El código no es válido."]
+            }),
+            MfaVerifyFailure.TooManyAttempts => TooManyMfaAttempts(),
+            _ => InvalidMfaToken()
+        };
+    }
+
+    /// <summary>Spec 113: manda un código nuevo. Un reenvío por minuto y máximo 3 por inicio de sesión.</summary>
+    [HttpPost("mfa/resend")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResendMfa(MfaResendRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.MfaToken) || request.MfaToken.Length > MfaHandler.MaxTokenLength)
+        {
+            return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["mfaToken"] = ["mfaToken es obligatorio."] });
+        }
+
+        return await mfaHandler.ResendAsync(request.MfaToken, cancellationToken) switch
+        {
+            MfaResendResult.Sent => Accepted(),
+            MfaResendResult.Throttled => MfaResendThrottled(),
+            _ => InvalidMfaToken()
+        };
     }
 
     [HttpPost("refresh")]
@@ -257,6 +311,49 @@ public sealed class AuthController(
             ContentTypes = ["application/problem+json"]
         };
     }
+
+    private ObjectResult InvalidMfaToken()
+    {
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status401Unauthorized,
+            Title = "La verificación expiró. Inicia sesión de nuevo.",
+            Instance = Request.Path
+        };
+        problem.Extensions["traceId"] = HttpContext.TraceIdentifier;
+        return new ObjectResult(problem)
+        {
+            StatusCode = StatusCodes.Status401Unauthorized,
+            ContentTypes = ["application/problem+json"]
+        };
+    }
+
+    private ObjectResult TooManyMfaAttempts() =>
+        Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Demasiados intentos. Inicia sesión de nuevo.");
+
+    private ObjectResult MfaResendThrottled()
+    {
+        Response.Headers.RetryAfter = ((int)MfaHandler.ResendCooldown.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Espera un momento antes de pedir otro código.");
+    }
+
+    /// <summary>Respuesta de inicio de sesión completo (login sin MFA y mfa/verify). Spec 003 y 113.</summary>
+    private static object LoginResponse(LoginResult result) => new
+    {
+        mfaRequired = false,
+        accessToken = result.AccessToken,
+        tokenType = "Bearer",
+        expiresIn = 900,
+        refreshToken = result.RefreshToken,
+        refreshTokenExpiresAt = result.RefreshTokenExpiresAt,
+        user = new
+        {
+            id = result.User.Id,
+            name = result.User.Name,
+            email = result.User.Email,
+            role = result.User.Role.ToString().ToLowerInvariant()
+        }
+    };
 
     private static object TokenResponse(LoginResult result) => new
     {

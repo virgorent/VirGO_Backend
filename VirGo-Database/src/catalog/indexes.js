@@ -18,6 +18,11 @@ export const INDEXES = {
     index('token_1_unique', { token: 1 }, { unique: true }),
     index('userId_1_updatedAt_-1', { userId: 1, updatedAt: -1 })
   ],
+  mfaChallenges: [
+    index('tokenHash_1_unique', { tokenHash: 1 }, { unique: true }),
+    index('userId_1_purpose_1_unique', { userId: 1, purpose: 1 }, { unique: true }),
+    index('expiresAt_ttl', { expiresAt: 1 }, { expireAfterSeconds: 0 })
+  ],
   paymentCards: [
     index('userId_1', { userId: 1 }),
     index('userId_1_default_unique', { userId: 1 }, {

@@ -25,6 +25,9 @@ public sealed class User
 
     public bool IsVerified { get; set; }
 
+    /// <summary>Spec 113: verificación en dos pasos por correo, opcional.</summary>
+    public bool MfaEnabled { get; set; }
+
     public int FailedLoginCount { get; set; }
 
     public DateTime? LockoutEndsAt { get; set; }
