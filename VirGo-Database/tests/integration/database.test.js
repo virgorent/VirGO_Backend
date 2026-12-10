@@ -46,10 +46,10 @@ test('integracion contra MongoDB local', {
     await dropTestDb(connection);
   });
 
-  await t.test('crea las 25 colecciones y sus indices', async () => {
+  await t.test('crea las 26 colecciones y sus indices', async () => {
     const plan = await buildPlan(db);
     assert.equal(plan.errors.length, 0);
-    assert.equal(plan.summary.collections, 25);
+    assert.equal(plan.summary.collections, 26);
 
     await applyPlan(db, plan);
 
