@@ -646,6 +646,14 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Evidencia:** Unit 201, Integration 335 (+3 omitidas sin Redis), Security 38, Contract 32, Database 106 (+4 omitidas).
 - **Pendiente:** desplegar (cambia IAM) y probar una foto real desde el teléfono; Móvil puede mostrar el mensaje del servidor en vez del texto genérico de imagen inválida.
 
+### 2026-12-09 · Verificación en dos pasos por correo (spec 113)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** (2026-12-08, «sí, apruebo las tres»).
+- **Qué se hizo:** MFA opcional por correo. Con `mfaEnabled`, `POST /auth/login` responde `{ mfaRequired: true, mfaToken, expiresInSeconds: 600 }` sin tokens y manda un código de 6 dígitos; `POST /auth/mfa/verify` lo canjea por la respuesta de login normal; `POST /auth/mfa/resend` reenvía (1 por minuto, máximo 3). La cuenta lo activa con `POST /users/me/mfa/enable` + `confirm` y lo desactiva con `disable` (pide contraseña); `GET /users/me` incluye `mfaEnabled`. El login normal agrega `mfaRequired: false`.
+- **Datos:** colección nueva `mfaChallenges` (solo hashes SHA-256, TTL en `expiresAt`, únicos en `tokenHash` y `(userId, purpose)`) y `users.mfaEnabled`; espejo en `VirGo-Database`. ADR-57 a ADR-60 en el plan.
+- **Evidencia:** Unit 214, Integration 343 (+3 omitidas sin Redis), Security 38, Contract 37, Database 112 (+4 omitidas); `VirGo-Database` 82/82.
+- **Pendiente:** revisión; crear `mfaChallenges` y actualizar el validador de `users` en producción (`apply_schema.py --apply`) antes de desplegar; pantalla del código en Móvil. Cierra el control «MFA» de las auditorías cuando esté en producción.
+
 ### 2026-12-09 · Borrar evento, borrar servicio de agenda y editar o borrar reseña (specs 042, 047, 076 y 077)
 
 - **Autor:** ccabrera-dev8 + Claude. **Aprobado por ccabrera-dev8** («Sí, los cuatro», 2026-12-09); las decisiones abiertas de cada spec quedaron resueltas ahí.

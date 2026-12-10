@@ -10,6 +10,7 @@ public sealed class InMemoryAccountEraser(
     InMemoryUserRepository users,
     ISessionRepository sessions,
     InMemoryPasswordResetRepository resets,
+    InMemoryMfaChallengeRepository mfaChallenges,
     InMemoryNoticeRepository notices,
     InMemoryVenueRepository venues,
     InMemoryVenueAvailabilityRepository dates,
@@ -69,6 +70,7 @@ public sealed class InMemoryAccountEraser(
         blocks.RemoveForUser(userId);
         notices.RemoveForUser(userId);
         resets.RemoveForUser(userId);
+        mfaChallenges.RemoveForUser(userId);
         var removed = users.Remove(userId);
 
         await CachedVenueRepository.InvalidateOwnerAsync(cache, userId, venueIds, cancellationToken);

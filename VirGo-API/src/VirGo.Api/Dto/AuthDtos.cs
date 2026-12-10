@@ -16,3 +16,12 @@ public sealed record PasswordResetRequest(string? Email, string? Code, string? P
 public sealed record EmailVerifyRequest(string? Email, string? Code);
 
 public sealed record EmailVerifyCodeRequest(string? Email);
+
+/// <summary>Spec 113: segundo paso del inicio de sesión.</summary>
+public sealed record MfaVerifyRequest(string? MfaToken, string? Code);
+
+public sealed record MfaResendRequest(string? MfaToken);
+
+public sealed record MfaConfirmRequest(string? Code);
+
+public sealed record MfaDisableRequest(string? Password);

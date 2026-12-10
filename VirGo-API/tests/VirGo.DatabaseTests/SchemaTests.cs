@@ -18,7 +18,7 @@ public sealed class SchemaTests
     }
 
     [Fact]
-    public void ThereAreTwentyFiveCollections() => Assert.Equal(25, Directory.GetFiles(SchemaFolder, "*.json").Length);
+    public void ThereAreTwentySixCollections() => Assert.Equal(26, Directory.GetFiles(SchemaFolder, "*.json").Length);
 
     [Theory]
     [MemberData(nameof(Collections))]
@@ -72,6 +72,7 @@ public sealed class SchemaTests
     [InlineData("passwordResets", "expiresAt")]
     [InlineData("notices", "purgeAt")]
     [InlineData("assistantMessages", "purgeAt")]
+    [InlineData("mfaChallenges", "expiresAt")]
     public void TemporaryDataExpires(string name, string field)
     {
         using var document = Load(name);
@@ -87,6 +88,7 @@ public sealed class SchemaTests
     [InlineData("bookings", "folio")]
     [InlineData("devices", "token")]
     [InlineData("blocks", "blockedUserId")]
+    [InlineData("mfaChallenges", "tokenHash")]
     public void BusinessKeysAreUnique(string name, string field)
     {
         using var document = Load(name);

@@ -34,6 +34,7 @@ public sealed class MongoUserRepository(IMongoDatabase database) : IUserReposito
             ["passwordHash"] = user.PasswordHash,
             ["role"] = user.Role.ToString().ToLowerInvariant(),
             ["isVerified"] = user.IsVerified,
+            ["mfaEnabled"] = user.MfaEnabled,
             ["failedLoginCount"] = user.FailedLoginCount,
             ["unreadNotices"] = user.UnreadNotices,
             ["createdAt"] = new BsonDateTime(user.CreatedAt),
@@ -134,6 +135,12 @@ public sealed class MongoUserRepository(IMongoDatabase database) : IUserReposito
         return result.MatchedCount == 1;
     }
 
+    public Task SetMfaEnabledAsync(string userId, bool enabled, DateTime now, CancellationToken cancellationToken = default) =>
+        users.UpdateOneAsync(
+            Builders<BsonDocument>.Filter.Eq("_id", userId),
+            Builders<BsonDocument>.Update.Set("mfaEnabled", enabled).Set("updatedAt", new BsonDateTime(now)),
+            cancellationToken: cancellationToken);
+
     private static User Map(BsonDocument document)
     {
         return new User
@@ -145,6 +152,7 @@ public sealed class MongoUserRepository(IMongoDatabase database) : IUserReposito
             PasswordHash = document.GetValue("passwordHash").AsString,
             Role = ParseRole(document.GetValue("role").AsString),
             IsVerified = document.TryGetValue("isVerified", out var isVerified) && isVerified.IsBoolean && isVerified.AsBoolean,
+            MfaEnabled = document.TryGetValue("mfaEnabled", out var mfaEnabled) && mfaEnabled.IsBoolean && mfaEnabled.AsBoolean,
             FailedLoginCount = document.TryGetValue("failedLoginCount", out var failedLoginCount) && failedLoginCount.IsInt32 ? failedLoginCount.AsInt32 : 0,
             LockoutEndsAt = document.TryGetValue("lockoutEndsAt", out var lockoutEndsAt) && lockoutEndsAt.IsBsonDateTime ? lockoutEndsAt.AsBsonDateTime.ToUniversalTime() : null,
             UnreadNotices = document.TryGetValue("unreadNotices", out var unreadNotices) && unreadNotices.IsInt32 ? unreadNotices.AsInt32 : 0,
