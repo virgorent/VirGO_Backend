@@ -51,6 +51,13 @@ public sealed class InMemoryEventGuestRepository : IEventGuestRepository
             return Task.FromResult(removed == 1);
         }
     }
+
+    public Task DeleteForEventAsync(string eventId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        RemoveForEvents([eventId]);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class MongoEventGuestRepository(IMongoDatabase database) : IEventGuestRepository
@@ -102,4 +109,7 @@ public sealed class MongoEventGuestRepository(IMongoDatabase database) : IEventG
         var result = await guests.DeleteOneAsync(Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("eventId", eventId), Builders<BsonDocument>.Filter.Eq("_id", guestId)), cancellationToken);
         return result.DeletedCount == 1;
     }
+
+    public Task DeleteForEventAsync(string eventId, CancellationToken cancellationToken = default) =>
+        guests.DeleteManyAsync(Builders<BsonDocument>.Filter.Eq("eventId", eventId), cancellationToken);
 }

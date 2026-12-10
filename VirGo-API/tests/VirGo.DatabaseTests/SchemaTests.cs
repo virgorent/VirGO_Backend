@@ -18,7 +18,7 @@ public sealed class SchemaTests
     }
 
     [Fact]
-    public void ThereAreTwentyFourCollections() => Assert.Equal(24, Directory.GetFiles(SchemaFolder, "*.json").Length);
+    public void ThereAreTwentySixCollections() => Assert.Equal(26, Directory.GetFiles(SchemaFolder, "*.json").Length);
 
     [Theory]
     [MemberData(nameof(Collections))]
@@ -87,6 +87,7 @@ public sealed class SchemaTests
     [InlineData("sessions", "tokenHash")]
     [InlineData("bookings", "folio")]
     [InlineData("devices", "token")]
+    [InlineData("blocks", "blockedUserId")]
     [InlineData("mfaChallenges", "tokenHash")]
     public void BusinessKeysAreUnique(string name, string field)
     {

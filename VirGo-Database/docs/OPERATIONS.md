@@ -161,7 +161,7 @@ npm run db:export:api:check
 python ..\VirGo-API\db\tools\check_schema.py
 ```
 
-`db:export:api` escribe los 22 archivos de `VirGo-API/db/schema`. `db:export:api:check` no escribe y falla si hay diferencias. No edite esos JSON a mano.
+`db:export:api` escribe los 23 archivos de `VirGo-API/db/schema`. `db:export:api:check` no escribe y falla si hay diferencias. No edite esos JSON a mano.
 
 ## MongoDB local para pruebas
 

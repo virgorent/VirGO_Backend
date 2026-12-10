@@ -653,3 +653,37 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Datos:** colección nueva `mfaChallenges` (solo hashes SHA-256, TTL en `expiresAt`, únicos en `tokenHash` y `(userId, purpose)`) y `users.mfaEnabled`; espejo en `VirGo-Database`. ADR-57 a ADR-60 en el plan.
 - **Evidencia:** Unit 214, Integration 343 (+3 omitidas sin Redis), Security 38, Contract 37, Database 112 (+4 omitidas); `VirGo-Database` 82/82.
 - **Pendiente:** revisión; crear `mfaChallenges` y actualizar el validador de `users` en producción (`apply_schema.py --apply`) antes de desplegar; pantalla del código en Móvil. Cierra el control «MFA» de las auditorías cuando esté en producción.
+
+### 2026-12-09 · Borrar evento, borrar servicio de agenda y editar o borrar reseña (specs 042, 047, 076 y 077)
+
+- **Autor:** ccabrera-dev8 + Claude. **Aprobado por ccabrera-dev8** («Sí, los cuatro», 2026-12-09); las decisiones abiertas de cada spec quedaron resueltas ahí.
+- **Qué se hizo:**
+  - `DELETE /api/v1/events/{id}`: baja definitiva con invitados y pendientes. Cotizaciones y reservas conservan su `eventId` como historial.
+  - `DELETE /api/v1/providers/me/gigs/{id}`: solo servicios capturados a mano; uno con `quoteId` responde 409.
+  - `PATCH /api/v1/reviews/{id}` (`stars` y/o `text`, con moderación) y `DELETE /api/v1/reviews/{id}`: solo la persona autora; ajena o inexistente responde 404. El rating del salón se recalcula desde las reseñas que quedan, en la misma transacción.
+  - Las listas de reseñas añaden `mine` para quien consulta con sesión, sin exponer el id del autor.
+- **Sin cambios de esquema:** no se agregan campos ni colecciones.
+- **Evidencia:** Unit 201, Integration 341 (338 pasan, 3 omitidas sin Redis), Security 38, Contract 32, Database 110 (106 pasan, 4 omitidas).
+- **Costo:** $0.
+- **Pendiente:** revisión del PR y desplegar con `api-deploy`.
+
+### 2026-12-09 · `113` Denuncias, bloqueos, editar perfil y cambiar contraseña
+
+- **Qué:** `POST /reports`, `GET/POST/DELETE /blocks`, `PATCH /users/me`, `POST /auth/password/change`; el chat responde `403` con bloqueo y expone `otherUserId`. Colecciones `reports` y `blocks` (23 → 25).
+- **Por qué:** Google Play exige denunciar y bloquear en apps con contenido de usuarios; editar perfil y cambiar contraseña no existían.
+- **Verificación:** `dotnet test` 746 correctas; `VirGo-Database` 82/82.
+- **Pendiente:** aprobación del spec y del PR; `api-deploy`.
+
+### 2026-12-09 · Resolución del conflicto de integración del PR #123
+
+- **Autorización:** Cesar («resuélvelo», 2026-12-09).
+- **Qué:** integrar `develop`, que ya contiene el PR #117, en la rama del PR #123. Se conservan completas las dos entradas anteriores de esta bitácora; no se modifica código para resolver el conflicto.
+- **Verificación:** revisión de los archivos sin fusionar y `git diff --check`; el CI del nuevo commit debe validarse antes de fusionar #123.
+- **Pendiente:** checks del PR, promoción por PR `develop → release → main` y despliegue autorizado.
+### 2026-12-09 · AWS WAF delante de la API con CloudFront (spec 908)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** («sí, apruebo las tres», 2026-12-08), con la condición de no generar cargos.
+- **Qué se hizo:** `ApiDistribution` (CloudFront, sin caché, `Authorization` reenviado, sin `Host`) delante del HTTP API; Web ACL `virgo-api-waf` con 4 reglas (límite 1 000/5 min por IP, `CommonRuleSet` con `SizeRestrictions_BODY` en Count, `KnownBadInputs`, `AmazonIpReputationList`) condicionado a `EnableWaf` (variable `ENABLE_WAF`, por defecto `false`). CloudFront agrega `X-Origin-Verify` (secreto en SSM); la API lo comprueba en tiempo constante, toma la IP real de `CloudFront-Viewer-Address` y, con `Security:RequireOriginVerify`, responde 403 a la URL directa.
+- **Costo:** US$0 con la distribución en el plan Free de tarifa fija de CloudFront (incluye WAF hasta 5 reglas). El WAF no se crea hasta suscribir el plan, para no pagar horas en pago por uso. Alerta: presupuesto `virgo-1usd`.
+- **Evidencia:** Unit 201, Integration 366 (+3 omitidas sin Redis), Security 56, Contract 32, Database 115 (+4 omitidas); `cfn-lint`, `sam validate --lint` y Checkov (0 fallas) en local.
+- **Pendiente:** pasos 0–7 de la spec (secreto en SSM y `virgo-bootstrap` por Karasu, deploy sin WAF, suscripción al plan Free, `ENABLE_WAF=true`, app 0.3.4 con la URL de CloudFront y *pinning* revisado, `RequireOriginVerify=true`). Cierra el control «WAF» de `auditorias/backend.md` tras el paso 4.

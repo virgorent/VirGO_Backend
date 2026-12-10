@@ -11,7 +11,7 @@ namespace VirGo.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/reviews")]
-public sealed class ReviewsController(CreateReviewHandler createReview, ReplyReviewHandler replyReview) : ControllerBase
+public sealed class ReviewsController(CreateReviewHandler createReview, ReplyReviewHandler replyReview, IReviewRepository reviews) : ControllerBase
 {
     [HttpPost]
     [Authorize(Roles = "client")]
@@ -31,7 +31,7 @@ public sealed class ReviewsController(CreateReviewHandler createReview, ReplyRev
             cancellationToken);
         return result.Failure switch
         {
-            CreateReviewFailure.None => StatusCode(StatusCodes.Status201Created, ToResponse(result.Review!)),
+            CreateReviewFailure.None => StatusCode(StatusCodes.Status201Created, ToResponse(result.Review!, mine: true)),
             CreateReviewFailure.UserNotFound => Problem(statusCode: StatusCodes.Status401Unauthorized, title: "La sesión no es válida o expiró."),
             CreateReviewFailure.BookingNotFound => Problem(statusCode: StatusCodes.Status404NotFound, title: "La reservación no existe."),
             CreateReviewFailure.BookingNotOwned => Problem(statusCode: StatusCodes.Status403Forbidden, title: "La reservación no pertenece a esta cuenta."),
@@ -65,6 +65,62 @@ public sealed class ReviewsController(CreateReviewHandler createReview, ReplyRev
             ReplyReviewFailure.NotAuthorized => Problem(statusCode: StatusCodes.Status404NotFound, title: "La reseña no existe."),
             _ => Problem(statusCode: StatusCodes.Status500InternalServerError, title: "No se pudo guardar la respuesta.")
         };
+    }
+
+    // `076`: solo quien escribió la reseña la edita; ajena o inexistente responde 404 sin revelar nada.
+    [HttpPatch("{id}")]
+    [Authorize(Roles = "client")]
+    public async Task<IActionResult> Update(string id, UpdateReviewRequest? request, CancellationToken cancellationToken)
+    {
+        var authorId = CurrentUserId();
+        if (authorId is null) return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "La sesión no es válida o expiró.");
+        if (!Guid.TryParse(id, out var parsedId)) return Problem(statusCode: StatusCodes.Status404NotFound, title: "La reseña no existe.");
+        var errors = ValidateUpdate(request);
+        if (errors.Count > 0) return ValidationProblem(errors);
+
+        var reviewId = parsedId.ToString("D");
+        var current = await reviews.FindByIdAsync(reviewId, cancellationToken);
+        if (current is null || current.AuthorId != authorId) return Problem(statusCode: StatusCodes.Status404NotFound, title: "La reseña no existe.");
+        var updated = await reviews.UpdateByAuthorAsync(
+            reviewId,
+            authorId,
+            request!.Stars ?? current.Stars,
+            request.Text?.Trim() ?? current.Text,
+            cancellationToken);
+        return updated is null
+            ? Problem(statusCode: StatusCodes.Status404NotFound, title: "La reseña no existe.")
+            : Ok(ToResponse(updated, mine: true));
+    }
+
+    // `077`: solo quien escribió la reseña la borra; el rating del salón se recalcula.
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "client")]
+    public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
+    {
+        var authorId = CurrentUserId();
+        if (authorId is null) return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "La sesión no es válida o expiró.");
+        if (!Guid.TryParse(id, out var parsedId)) return Problem(statusCode: StatusCodes.Status404NotFound, title: "La reseña no existe.");
+        return await reviews.DeleteByAuthorAsync(parsedId.ToString("D"), authorId, cancellationToken)
+            ? NoContent()
+            : Problem(statusCode: StatusCodes.Status404NotFound, title: "La reseña no existe.");
+    }
+
+    private static Dictionary<string, string[]> ValidateUpdate(UpdateReviewRequest? request)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (request is null || (request.Stars is null && request.Text is null))
+        {
+            errors["body"] = ["Envía stars, text o ambos."];
+            return errors;
+        }
+
+        if (request.Stars is < 1 or > 5) errors["stars"] = ["stars debe ser un entero entre 1 y 5."];
+        if (request.Text is not null && (string.IsNullOrWhiteSpace(request.Text) || request.Text.Trim().Length > 1000))
+        {
+            errors["text"] = ["text admite de 1 a 1000 caracteres."];
+        }
+        TextModeration.Check(errors, "text", request.Text);
+        return errors;
     }
 
     private static Dictionary<string, string[]> ValidateCreate(CreateReviewRequest? request)
@@ -111,13 +167,14 @@ public sealed class ReviewsController(CreateReviewHandler createReview, ReplyRev
         return string.IsNullOrWhiteSpace(userId) ? null : userId;
     }
 
-    private static ReviewResponse ToResponse(ReviewRecord review) => new(
+    private static ReviewResponse ToResponse(ReviewRecord review, bool mine = false) => new(
         review.Id,
         review.AuthorName,
         review.Stars,
         review.Text,
         review.CreatedAt,
-        review.Reply is null ? null : new ReviewReplyResponse(review.Reply.Text, review.Reply.At));
+        review.Reply is null ? null : new ReviewReplyResponse(review.Reply.Text, review.Reply.At),
+        mine);
 
     private ObjectResult ValidationProblem(Dictionary<string, string[]> errors)
     {

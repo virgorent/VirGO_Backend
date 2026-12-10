@@ -5,7 +5,7 @@
 | Módulo | `042-delete-providers-me-gigs-id` |
 | Endpoint | `DELETE /api/v1/providers/me/gigs/:id` |
 | Versión | 1.0.0 |
-| Estado | Borrador; **requiere decisión** |
+| Estado | Aprobado por ccabrera-dev8 en chat (2026-12-09) |
 | Fecha | 2026-11-05 |
 | Grupo | Agenda del proveedor |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.6 |

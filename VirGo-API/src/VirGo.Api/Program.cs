@@ -68,6 +68,13 @@ builder.Services
     .ValidateDataAnnotations()
     .ValidateOnStart();
 builder.Services
+    .AddOptions<OriginVerifyOptions>()
+    .Bind(builder.Configuration.GetSection(OriginVerifyOptions.SectionName))
+    .Validate(
+        options => !options.RequireOriginVerify || !string.IsNullOrWhiteSpace(options.OriginVerifySecret),
+        "Security:RequireOriginVerify requires Security:OriginVerifySecret.")
+    .ValidateOnStart();
+builder.Services
     .AddOptions<CorsOptions>()
     .Bind(builder.Configuration.GetSection("Cors"));
 builder.Services
@@ -132,6 +139,8 @@ var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
+// 908: antes del rate limiting, para limitar por la IP real del cliente detrás de CloudFront.
+app.UseMiddleware<OriginVerifyMiddleware>();
 app.UseWhen(
     context => !context.Request.Path.StartsWithSegments("/api/v1/auth", StringComparison.OrdinalIgnoreCase),
     branch => branch.UseResponseCompression());

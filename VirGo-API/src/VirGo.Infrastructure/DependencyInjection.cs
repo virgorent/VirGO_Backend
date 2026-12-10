@@ -1,3 +1,5 @@
+using VirGo.Application.Safety;
+using VirGo.Infrastructure.Safety;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -59,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<RegisterHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<PasswordRecoveryHandler>();
+        services.AddScoped<ChangePasswordHandler>();
         services.AddScoped<DeleteAccountHandler>();
         services.AddScoped<QuoteHandler>();
         services.AddScoped<BookingHandler>();
@@ -145,6 +148,7 @@ public static class DependencyInjection
         AddProviders(services, configuration);
         AddMedia(services, configuration);
         AddPush(services, configuration);
+        AddSafety(services, configuration);
 
         return services;
     }
@@ -272,6 +276,23 @@ public static class DependencyInjection
     }
 
     /// <summary>Fotos en S3 (spec 904). Sin bucket: en memoria para desarrollo local; en producción con MongoDB, apagado (503).</summary>
+    /// <summary>Denuncias y bloqueos (spec 113).</summary>
+    private static void AddSafety(IServiceCollection services, IConfiguration configuration)
+    {
+        if (string.Equals(configuration["Persistence:Provider"], "MongoDb", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IReportRepository, MongoReportRepository>();
+            services.AddSingleton<IBlockRepository, MongoBlockRepository>();
+        }
+        else
+        {
+            services.AddSingleton<InMemoryReportRepository>();
+            services.AddSingleton<IReportRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryReportRepository>());
+            services.AddSingleton<InMemoryBlockRepository>();
+            services.AddSingleton<IBlockRepository>(serviceProvider => serviceProvider.GetRequiredService<InMemoryBlockRepository>());
+        }
+    }
+
     /// <summary>Notificaciones push con FCM (spec 105). Sin cuenta de servicio, el envío queda apagado.</summary>
     private static void AddPush(IServiceCollection services, IConfiguration configuration)
     {

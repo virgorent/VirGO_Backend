@@ -54,6 +54,8 @@ export const DEMO_IDS = {
   assistantUser: demoId('assistant-message:user'),
   assistantReply: demoId('assistant-message:assistant'),
   contact: demoId('contact-message:one'),
+  report: demoId('report:one'),
+  block: demoId('block:one'),
   counter: 'folio-2026'
 };
 
@@ -574,6 +576,26 @@ const buildDocuments = () => ({
       name: 'Cliente Demo',
       email: 'cliente.demo@virgo.local',
       message: 'Mensaje de contacto de demostracion.',
+      createdAt: CREATED_AT
+    }
+  ],
+  reports: [
+    {
+      _id: DEMO_IDS.report,
+      userId: DEMO_IDS.client,
+      targetType: 'user',
+      targetId: DEMO_IDS.owner,
+      reason: 'spam',
+      details: 'Denuncia de demostracion.',
+      status: 'open',
+      createdAt: CREATED_AT
+    }
+  ],
+  blocks: [
+    {
+      _id: DEMO_IDS.block,
+      userId: DEMO_IDS.client,
+      blockedUserId: DEMO_IDS.owner,
       createdAt: CREATED_AT
     }
   ]

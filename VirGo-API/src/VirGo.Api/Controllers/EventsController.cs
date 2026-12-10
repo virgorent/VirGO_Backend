@@ -86,6 +86,19 @@ public sealed class EventsController(IEventRepository events, IVenueRepository v
         return result is null ? NotFound() : Ok(ToResponse(result));
     }
 
+    // `047`: baja definitiva del evento con sus invitados y pendientes. Cotizaciones y reservas conservan su eventId.
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+        if (userId is null) return Unauthorized();
+        var owned = await FindOwnedAsync(id, userId, cancellationToken);
+        if (owned is null) return NotFound();
+        await guests.DeleteForEventAsync(owned.Id, cancellationToken);
+        await tasks.DeleteForEventAsync(owned.Id, cancellationToken);
+        return await events.DeleteForOwnerAsync(owned.Id, userId, cancellationToken) ? NoContent() : NotFound();
+    }
+
     [HttpGet("{id}/guests")]
     public async Task<IActionResult> Guests(string id, CancellationToken cancellationToken)
     {

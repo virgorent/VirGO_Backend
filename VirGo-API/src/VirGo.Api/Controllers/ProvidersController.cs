@@ -70,6 +70,7 @@ public sealed class ProvidersController(IProviderRepository providers, IGigRepos
         if (provider is null) return NotFound();
 
         var paged = PagedList.From(await reviews.ListAsync("provider", provider.Id, pageRequest, cancellationToken), pageRequest);
+        var viewerId = CurrentUserId();
         return Ok(new
         {
             rating = provider.RatingAverage,
@@ -81,7 +82,8 @@ public sealed class ProvidersController(IProviderRepository providers, IGigRepos
                 stars = review.Stars,
                 text = review.Text,
                 createdAt = review.CreatedAt,
-                reply = review.ReplyText is null ? null : new { text = review.ReplyText, at = review.ReplyAt }
+                reply = review.ReplyText is null ? null : new { text = review.ReplyText, at = review.ReplyAt },
+                mine = viewerId is not null && review.AuthorId == viewerId
             }),
             page = PageQuery.Meta(paged)
         });
@@ -237,6 +239,25 @@ public sealed class ProvidersController(IProviderRepository providers, IGigRepos
         if (updated.Start == updated.End) return ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["end"] = ["end debe ser distinto de start."] });
         await gigs.UpdateAsync(updated, cancellationToken);
         return Ok(ToResponse(updated, await OverlapsAsync(updated, cancellationToken)));
+    }
+
+    // `042`: solo se borran servicios capturados a mano; los que vienen de una cotización aceptada se cancelan desde ahí.
+    [HttpDelete("me/gigs/{id}")]
+    [Authorize(Roles = "provider")]
+    public async Task<IActionResult> DeleteGig(string id, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+        if (userId is null) return Unauthorized();
+        if (!Guid.TryParse(id, out var parsed)) return NotFound();
+        var provider = await providers.FindByUserAsync(userId, cancellationToken);
+        if (provider is null) return NotFound();
+        var current = await gigs.FindAsync(parsed.ToString("D"), provider.Id, cancellationToken);
+        if (current is null) return NotFound();
+        if (current.QuoteId is not null)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Este servicio viene de una cotización aceptada.");
+        }
+        return await gigs.DeleteAsync(current.Id, provider.Id, cancellationToken) ? NoContent() : NotFound();
     }
 
     // RF-03 de 040 y 041: avisa si el servicio se empalma con otro del mismo día (no lo impide).

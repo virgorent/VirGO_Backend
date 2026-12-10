@@ -14,6 +14,14 @@ export const INDEXES = {
     index('userId_1', { userId: 1 }),
     index('purgeAt_ttl', { purgeAt: 1 }, { expireAfterSeconds: 0 })
   ],
+  reports: [
+    index('userId_1_targetType_1_targetId_1_unique', { userId: 1, targetType: 1, targetId: 1 }, { unique: true }),
+    index('status_1_createdAt_-1', { status: 1, createdAt: -1 })
+  ],
+  blocks: [
+    index('userId_1_blockedUserId_1_unique', { userId: 1, blockedUserId: 1 }, { unique: true }),
+    index('blockedUserId_1', { blockedUserId: 1 })
+  ],
   devices: [
     index('token_1_unique', { token: 1 }, { unique: true }),
     index('userId_1_updatedAt_-1', { userId: 1, updatedAt: -1 })

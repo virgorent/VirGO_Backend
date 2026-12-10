@@ -47,6 +47,13 @@ public sealed class InMemoryEventTaskRepository : IEventTaskRepository
         cancellationToken.ThrowIfCancellationRequested();
         lock (tasks) return Task.FromResult(tasks.RemoveAll(task => task.EventId == eventId && task.Id == taskId) == 1);
     }
+
+    public Task DeleteForEventAsync(string eventId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        RemoveForEvents([eventId]);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class MongoEventTaskRepository(IMongoDatabase database) : IEventTaskRepository
@@ -78,6 +85,9 @@ public sealed class MongoEventTaskRepository(IMongoDatabase database) : IEventTa
         var result = await tasks.DeleteOneAsync(Builders<BsonDocument>.Filter.And(Builders<BsonDocument>.Filter.Eq("_id", taskId), Builders<BsonDocument>.Filter.Eq("eventId", eventId)), cancellationToken);
         return result.DeletedCount == 1;
     }
+
+    public Task DeleteForEventAsync(string eventId, CancellationToken cancellationToken = default) =>
+        tasks.DeleteManyAsync(Builders<BsonDocument>.Filter.Eq("eventId", eventId), cancellationToken);
 
     private static EventTask Map(BsonDocument document) => new()
     {

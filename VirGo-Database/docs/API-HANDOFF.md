@@ -1,18 +1,21 @@
 # VirGo API Handoff
 
-**Documento de transferencia técnica para la futura `VirGo-API`**
+**Documento de transferencia técnica del contrato de datos para `VirGo-API`**
 
 | Dato | Valor |
 | --- | --- |
 | Proyecto de datos | `VirGo-Database` |
 | Base de datos de desarrollo | `virgo_dev` |
 | Base de datos de producción prevista | `virgo` |
-| Estado de datos en desarrollo | 23 colecciones, 41 índices secundarios, 4 TTL, 0 documentos de negocio |
-| Estado de la API | No existe implementación de `VirGo-API` |
+| Estado del catálogo | 25 colecciones, 45 índices secundarios, 15 únicos, 2 parciales, 4 TTL, 1 geoespacial y 70 definiciones (declarado; no es inventario real de MongoDB) |
+| Estado de esquemas exportados | 23 archivos en `VirGo-API/db/schema`; paridad estática verificada localmente con `db:export:api:check` el 2026-12-08, sin diferencias |
+| Estado de `virgo_dev` | No inspeccionado para esta actualización; revalidación pendiente con `db:verify:dev` e `inspect` |
+| Estado de la API | Implementación local en `VirGo-API`; despliegue no verificado |
 | Fecha del documento | 2026-11-09 |
+| Revisión documental | 2026-12-08 |
 | Audiencia | Desarrollador o equipo responsable de diseñar e implementar el backend |
 
-> **Advertencia:** este documento no declara endpoints existentes. Todos los contratos REST de la sección 9 son **propuestas de diseño**. La única fuente de verdad de campos, validadores e índices es `VirGo-Database/src/catalog`; `VirGo-API/db/schema` se genera desde ese catálogo.
+> **Advertencia:** este documento describe el contrato de datos. La implementación local de la API vive en `VirGo-API`; su despliegue no se verifica aquí. Los contratos REST de la sección 9 son **propuestas de diseño** y no deben interpretarse como inventario de endpoints desplegados. La única fuente de verdad de campos, validadores e índices es `VirGo-Database/src/catalog`; `VirGo-API/db/schema` se genera desde ese catálogo.
 
 ## Cómo leer este documento
 
@@ -22,7 +25,7 @@ Cada afirmación relevante se clasifica con una de estas etiquetas:
 | --- | --- |
 | **IMPLEMENTADO** | Existe en validadores, índices, scripts, pruebas o configuración de `VirGo-Database`. |
 | **APROBADO** | Está documentado como decisión en `docs/DECISIONS.md` o en la documentación operativa, aunque no necesariamente ejecutado por este repositorio. |
-| **PROPUESTO** | Es una recomendación de diseño para la futura API. No existe todavía. |
+| **PROPUESTO** | Es una recomendación de diseño para la API. No implica que exista un endpoint desplegado; la implementación local vive en `VirGo-API`. |
 | **PENDIENTE** | Requiere una decisión de producto, seguridad o arquitectura antes de implementarse. |
 | **NO VERIFICABLE** | No puede confirmarse con los archivos fuente disponibles. |
 
@@ -71,6 +74,7 @@ Mantener de forma versionada, verificable e idempotente:
 
 - Registro y autenticación de usuarios con roles `client`, `owner` y `provider`.
 - Recuperación de contraseña y sesiones.
+- Registro de dispositivos para notificaciones push.
 - Tarjetas de pago tokenizadas.
 - Catálogo y administración de venues.
 - Calendario de disponibilidad por venue.
@@ -90,15 +94,15 @@ Mantener de forma versionada, verificable e idempotente:
 
 **IMPLEMENTADO**
 
-- 23 colecciones.
+- 25 colecciones (spec `113` de la API agregó `reports` y `blocks`).
 - Validadores estrictos con `validationLevel: strict` y `validationAction: error`.
 - 41 índices secundarios, incluidos 13 únicos, 4 TTL, 1 geoespacial y 2 parciales.
 - Inicializador idempotente con modos `plan`, `validate` y `apply`.
 - Verificador de deriva.
 - CLI de administración y exportación.
-- 82 pruebas unitarias y 29 de integración verificadas contra MongoDB 8 local.
+- Resultado histórico registrado: 82 pruebas unitarias y 29 de integración contra MongoDB 8 local; no reejecutadas después de la actualización del catálogo a 23/41.
 
-**NO IMPLEMENTADO**
+**NO IMPLEMENTADO EN `VirGo-Database`**
 
 - API REST.
 - Autenticación real.
@@ -112,6 +116,8 @@ Mantener de forma versionada, verificable e idempotente:
 - Migraciones y locks.
 - Datos iniciales de negocio.
 
+La implementación de la API y sus endpoints vive en `VirGo-API`; este listado no evalúa su estado ni su despliegue.
+
 ---
 
 ## 2. Arquitectura actual
@@ -122,7 +128,7 @@ Mantener de forma versionada, verificable e idempotente:
 
 ```mermaid
 flowchart LR
-  Client[Cliente / Frontend] --> API[VirGo-API futura]
+  Client[Cliente / Frontend] --> API[VirGo-API local]
   API --> Atlas[(MongoDB Atlas)]
   DB[VirGo-Database] -->|define contrato, plan, apply, verify| Atlas
   API -. usa colecciones existentes .-> Atlas
@@ -131,11 +137,11 @@ flowchart LR
 | Proyecto | Responsabilidad |
 | --- | --- |
 | `VirGo-Database` | Contrato de datos, validadores, índices, inicialización y verificación. |
-| `VirGo-API` futura | Autenticación, autorización, validación de entrada, reglas de negocio, transacciones, endpoints y orquestación. |
+| `VirGo-API` local | Autenticación, autorización, validación de entrada, reglas de negocio, transacciones, endpoints y orquestación. |
 | MongoDB Atlas | Persistencia, validación de documentos, unicidad, TTL y consultas. |
 | Frontend | Consumo de la API; no debe acceder directamente a MongoDB. |
 
-### 2.2 Cómo debe conectarse la futura API
+### 2.2 Cómo debe conectarse la API
 
 **PROPUESTO**
 
@@ -156,7 +162,7 @@ La API no debe crear colecciones ni índices al arrancar. La infraestructura se 
 
 | Ambiente | `NODE_ENV` | Base obligatoria | Estado |
 | --- | --- | --- | --- |
-| Desarrollo | `development` | `virgo_dev` | Infraestructura verificada |
+| Desarrollo | `development` | `virgo_dev` | Verificación histórica 2026-11-09; revalidar tras 23/41 |
 | Producción | `production` | `virgo` | Prevista; no verificar ni modificar sin autorización y respaldo |
 | Pruebas | `test` | Debe iniciar con `virgo_test_` | Usado por pruebas de integración |
 
@@ -183,7 +189,7 @@ El inicializador no elimina colecciones, índices ni documentos. Los conflictos 
 - No hay colección `config`.
 - No hay datos de negocio iniciales.
 - No hay operaciones destructivas.
-- No hay API.
+- No hay API implementada en `VirGo-Database`; la API local vive en `VirGo-API`.
 
 ---
 
@@ -196,17 +202,17 @@ El inicializador no elimina colecciones, índices ni documentos. Los conflictos 
 | Componente | Versión o referencia |
 | --- | --- |
 | MongoDB objetivo | MongoDB 8 |
-| MongoDB Atlas | Cluster de desarrollo ya verificado |
+| MongoDB Atlas | Cluster de desarrollo verificado históricamente el 2026-11-09; revalidar tras 23/41 |
 | Node.js para `VirGo-Database` | `>=20.19.0` |
 | Driver MongoDB | `mongodb` `^7.8.0` |
 | Carga de entorno | `dotenv` `^18.0.9` |
 | Pruebas | `node --test` |
 
-### 3.2 Tecnología de la futura API
+### 3.2 Tecnología de la API
 
-**PENDIENTE**
+**IMPLEMENTADO LOCALMENTE / DESPLIEGUE NO VERIFICADO**
 
-No hay lenguaje ni framework definido. La API puede implementarse con Node.js, Python, Java, .NET u otra tecnología, siempre que respete el contrato de datos. Este documento es neutral respecto al stack.
+La implementación local usa .NET 10. Este documento no verifica su despliegue y mantiene el contrato de datos como fuente de verdad. No se afirma que el entorno desplegado use .NET 10 ni que su configuración de ejecución esté verificada.
 
 Si se usa un driver distinto, deben mantenerse:
 
@@ -243,10 +249,10 @@ La API debe usar su propio archivo de entorno, ignorado por Git, y un usuario ru
 | `npm run db:init:dev -- --yes` | Aplica el plan en desarrollo. |
 | `npm run db:verify:dev` | Verifica el estado de desarrollo. |
 | `npm run db:inspect:dev` | Inventario de colecciones e índices. |
-| `npm run db:export:api` | Genera los 22 esquemas de `VirGo-API/db/schema`. |
+| `npm run db:export:api` | Genera los 23 esquemas de `VirGo-API/db/schema`. |
 | `npm run db:export:api:check` | Falla si la API difiere del catálogo; no escribe. |
 | `python ../VirGo-API/db/tools/check_schema.py` | Valida límites y paridad offline. |
-| `npm test` | 82 pruebas unitarias. |
+| `npm test` | 82 pruebas unitarias: resultado histórico; reejecución pendiente. |
 | `npm run test:integration` | Pruebas contra MongoDB local; se omiten si no hay servidor. |
 
 Los comandos de producción son equivalentes, pero requieren revisión, respaldo y `--confirm-production`.
@@ -284,6 +290,7 @@ La API debe generar UUIDs para todos los `_id`, excepto en `counters` y `monthly
 | `users` | Cuentas y roles. | 1 | No |
 | `passwordResets` | Códigos de recuperación. | 2 | Sí |
 | `sessions` | Sesiones activas. | 4 | Sí |
+| `devices` | Dispositivos para notificaciones push. | 2 | No |
 | `paymentCards` | Tarjetas tokenizadas. | 2 | No |
 | `venues` | Catálogo de venues. | 3 | No |
 | `venueDates` | Días bloqueados o reservados. | 1 | No |
@@ -303,8 +310,10 @@ La API debe generar UUIDs para todos los `_id`, excepto en `counters` y `monthly
 | `notices` | Notificaciones por usuario. | 2 | Sí |
 | `assistantMessages` | Historial del asistente. | 2 | Sí |
 | `contactMessages` | Formulario de contacto. | 1 | No |
+| `reports` | Denuncias de usuarios (spec `113`). | 2 | No |
+| `blocks` | Bloqueos entre usuarios (spec `113`). | 2 | No |
 
-Total: **23 colecciones, 41 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 23 en total. El número total de definiciones de índice es 64.
+Total: **25 colecciones, 45 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 25 en total. El número total de definiciones de índice es 70.
 
 ### 4.3 Diagrama lógico simplificado
 
@@ -314,6 +323,7 @@ Total: **23 colecciones, 41 índices secundarios y 4 índices TTL**. Además, Mo
 erDiagram
   users ||--o{ sessions : owns
   users ||--o{ passwordResets : requests
+  users ||--o{ devices : registers
   users ||--o{ paymentCards : stores
   users ||--o{ venues : owns
   users ||--o{ providers : owns
@@ -383,8 +393,9 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 | `codeHash` | string | Sí | Hash del código; no el código en claro. |
 | `expiresAt` | Date | Sí | Fecha de expiración; TTL. |
 | `attempts` | int | Sí | Entre 0 y 5. |
+| `purpose` | string | No | Opcional; `password-reset` o `email-verification`. |
 
-**Validaciones adicionales:** todos los campos son obligatorios; `validationLevel: strict` y `validationAction: error`.
+**Validaciones adicionales:** los campos base son obligatorios; `purpose` es opcional. Se aplican `validationLevel: strict` y `validationAction: error`.
 
 **Índices:** `passwordResets.userId_1_unique` (`{ userId: 1 }`, único); `passwordResets.expiresAt_ttl` (`{ expiresAt: 1 }`, TTL con `expireAfterSeconds: 0`).
 
@@ -415,6 +426,28 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 **Referencias:** `userId` → `users._id`.
 
 **Reglas:** la API almacena únicamente hashes; logout y borrado de cuenta eliminan la sesión. Refresh rota el hash, desliza la expiración 30 días y elimina la sesión si detecta reutilización de un hash anterior.
+
+#### `devices`
+
+**Propósito:** tokens de dispositivo para notificaciones push (FCM).
+
+| Campo | Tipo | Obligatorio | Validación / referencia |
+| --- | --- | --- | --- |
+| `_id` | UUID string | Sí | Patrón UUID. |
+| `userId` | UUID string | Sí | Referencia lógica a `users._id`. |
+| `token` | string | Sí | Token de dispositivo; `maxLength: 512`; índice único. |
+| `platform` | string | Sí | Enum: `android`. |
+| `appVersion` | string | No | `maxLength: 20`. |
+| `createdAt` | Date | Sí | UTC. |
+| `updatedAt` | Date | Sí | UTC. |
+
+**Validaciones adicionales:** el validador declara `_id` explícitamente y no define `additionalProperties: false`.
+
+**Índices:** `devices.token_1_unique` (`{ token: 1 }`, único); `devices.userId_1_updatedAt_-1` (`{ userId: 1, updatedAt: -1 }`).
+
+**Referencias:** `userId` → `users._id`.
+
+**Reglas:** un registro por token; la API debe registrar o actualizar el token del dispositivo y su `updatedAt`. La plataforma soportada actualmente es solo `android`. La colección no tiene TTL; la desactivación o eliminación del token debe definirla la API.
 
 #### `paymentCards`
 
@@ -484,7 +517,7 @@ Las relaciones del diagrama son lógicas. MongoDB no valida su existencia ni int
 | `verified` | bool | Sí | Insignia de verificación. |
 | `status` | string | Sí | Enum: `draft`, `review`, `published`, `deleted`. |
 | `publishedAt` | Date | No | Última publicación UTC; se conserva al pausar en `draft`. |
-| `deletedAt` | Date | No | Fecha UTC de baja lógica; solo existe con `status=deleted`. |
+| `deletedAt` | Date | No | Fecha UTC de baja lógica; regla de API: solo con `status=deleted`. El validador solo exige `Date` si existe. |
 | `allies` | array de object | No | Puede estar vacío. |
 | `allies[].providerId` | UUID string | Sí, si el elemento existe | Referencia a `providers._id`. |
 | `allies[].name` | string | Sí, si el elemento existe | — |
@@ -1238,6 +1271,7 @@ La API nunca debe convertir `Decimal128` a `Number` para calcular dinero. Debe u
 - `notices.purgeAt` se usa para TTL de 90 días.
 - `assistantMessages.purgeAt` se usa para TTL de 30 días.
 - `assistantMessages.role`: `user`, `assistant`.
+- `devices.token` es único y `platform` solo acepta `android`.
 
 **PROPUESTO**
 
@@ -1246,6 +1280,7 @@ La API nunca debe convertir `Decimal128` a `Number` para calcular dinero. Debe u
 - Actualizar `lastMessage` y `lastAt` al enviar un mensaje.
 - Marcar mensajes como leídos con `readAt`.
 - Los avisos se crean como efecto de acciones del backend, no por el cliente.
+- Registrar y actualizar tokens de `devices` para notificaciones push FCM, conforme a la especificación 105.
 - El asistente solo escribe mensajes del usuario autenticado y respuestas generadas por el backend.
 
 **PENDIENTE**
@@ -1387,24 +1422,27 @@ Insertar la reseña y actualizar `rating.average`/`rating.count` del destino en 
 - Nunca almacenar contraseña en claro ni cifrado reversible.
 - Tokens de sesión y recuperación generados con CSPRNG.
 - Guardar solo `tokenHash`; comparar en tiempo constante.
-- Rotar tokens y revocar sesiones al cambiar contraseña.
-- Definir duración de sesión, expiración absoluta e inactividad.
 
 **IMPLEMENTADO**
 
 - `users.passwordHash` es string.
 - `sessions.tokenHash` es único.
 - `sessions` admite `device` y `revokedAt`; también se puede eliminar el documento.
+- `sessions.usedTokenHashes` registra los hashes de refresh tokens usados y `sessions.usedTokenHashes_1` soporta la detección de replay.
+- `POST /auth/refresh` en `VirGo-API` rota el refresh token, conserva los hashes usados, revoca la sesión completa ante replay y desliza la expiración 30 días.
+- `devices.token` es único; un registro por token de notificaciones push.
 - `passwordResets` usa `codeHash` y `attempts`.
 - `passwordResets.userId` es único: un código activo por usuario.
+
+La implementación de refresh está respaldada por `VirGo-API/specs/013-post-auth-refresh/spec.md`; la validación operativa en el entorno desplegado no se verificó aquí.
 
 **PENDIENTE**
 
 - Algoritmo y parámetros de hash.
 - Longitud y política de contraseñas.
-- Duración y renovación de sesiones.
-- Si se usa JWT, token opaco o ambos.
-- Rotación de tokens y detección de reuso.
+- Verificación operativa del mecanismo de autenticación en el entorno desplegado. El contrato y la implementación local documentan `Authorization: Bearer <JWT>`; no se verificó el entorno productivo.
+- Duración de sesión, expiración absoluta e inactividad. La rotación con sliding expiration de 30 días está implementada; no define por sí sola una política de expiración absoluta ni de inactividad.
+- Validación operativa del flujo de refresh en el entorno desplegado.
 
 ### 7.3 Autorización
 
@@ -1448,6 +1486,7 @@ La API debe verificar pertenencia con consultas a las colecciones correspondient
 **PROPUESTO**
 
 - `gatewayToken` es dato sensible: no devolverlo al cliente.
+- `devices.token` identifica un dispositivo: no exponerlo en respuestas públicas ni en logs.
 - No exponer `passwordHash`, `tokenHash`, `gatewayToken` ni `purgeAt` innecesariamente.
 - Minimizar datos personales en respuestas y logs.
 - Aplicar TLS en tránsito.
@@ -1484,15 +1523,18 @@ La API debe verificar pertenencia con consultas a las colecciones correspondient
 
 ## 8. Índices y rendimiento
 
-### 8.1 Inventario verificado
+### 8.1 Inventario declarado
 
 **IMPLEMENTADO**
+
+Esta tabla describe el catálogo declarado; no es el inventario vivo de `virgo_dev`. Para el inventario real, usar `db:inspect:dev`.
 
 | Colección | Índices | Detalle |
 | --- | ---: | --- |
 | `users` | 1 | `email_1_unique`: `{ email: 1 }`, único. |
 | `passwordResets` | 2 | `userId_1_unique`: `{ userId: 1 }`, único; `expiresAt_ttl`: `{ expiresAt: 1 }`, TTL. |
 | `sessions` | 4 | `tokenHash_1_unique`: `{ tokenHash: 1 }`, único; `usedTokenHashes_1`: `{ usedTokenHashes: 1 }`; `userId_1`: `{ userId: 1 }`; `purgeAt_ttl`: `{ purgeAt: 1 }`, TTL. |
+| `devices` | 2 | `token_1_unique`: `{ token: 1 }`, único; `userId_1_updatedAt_-1`: `{ userId: 1, updatedAt: -1 }`. |
 | `paymentCards` | 2 | `userId_1`: `{ userId: 1 }`; `userId_1_default_unique`: `{ userId: 1 }`, único parcial con `isDefault: true`. |
 | `venues` | 3 | `location_2dsphere_status_1`: `{ location: "2dsphere", status: 1 }`; `ownerId_1`: `{ ownerId: 1 }`; `status_1_zone_1_categories_1`: `{ status: 1, zone: 1, categories: 1 }`. |
 | `venueDates` | 1 | `venueId_1_date_1_unique`: `{ venueId: 1, date: 1 }`, único. |
@@ -1519,14 +1561,14 @@ La API debe verificar pertenencia con consultas a las colecciones correspondient
 
 | Tipo | Cantidad | Detalle |
 | --- | ---: | --- |
-| Colecciones | 22 | — |
-| Índices `_id_` automáticos | 22 | Uno por colección. |
-| Índices secundarios | 38 | Definidos en `src/catalog/indexes.js`. |
-| Índices únicos | 12 | Incluye los parciales de tarjeta predeterminada e idempotencia. |
+| Colecciones | 25 | — |
+| Índices `_id_` automáticos | 25 | Uno por colección. |
+| Índices secundarios | 45 | Definidos en `src/catalog/indexes.js`. |
+| Índices únicos | 15 | Incluye los parciales de tarjeta predeterminada e idempotencia, y los de `reports` y `blocks`. |
 | Índices TTL | 4 | `passwordResets`, `sessions`, `notices`, `assistantMessages`. |
 | Índices geoespaciales | 1 | `venues.location_2dsphere_status_1`. |
 | Índices parciales | 2 | `paymentCards.userId_1_default_unique` y `bookings.clientId_1_idempotencyKey_1_unique`. |
-| Total de definiciones | 60 | 22 `_id_` + 38 secundarios. |
+| Total de definiciones | 64 | 23 `_id_` + 41 secundarios. |
 
 ### 8.3 Índices únicos
 
@@ -1535,15 +1577,16 @@ La API debe verificar pertenencia con consultas a las colecciones correspondient
 1. `users.email_1_unique`.
 2. `passwordResets.userId_1_unique`.
 3. `sessions.tokenHash_1_unique`.
-4. `paymentCards.userId_1_default_unique` (parcial, `isDefault: true`).
-5. `venueDates.venueId_1_date_1_unique`.
-6. `providers.userId_1_unique`.
-7. `reviews.targetType_1_targetId_1_authorId_1_unique`.
-8. `monthlyStats.targetType_1_targetId_1_month_1_unique`.
-9. `bookings.folio_1_unique`.
-10. `bookings.clientId_1_idempotencyKey_1_unique` (parcial, `idempotencyKey` string).
-11. `favorites.userId_1_targetType_1_targetId_1_unique`.
-12. `conversations.clientId_1_targetType_1_targetId_1_unique`.
+4. `devices.token_1_unique`.
+5. `paymentCards.userId_1_default_unique` (parcial, `isDefault: true`).
+6. `venueDates.venueId_1_date_1_unique`.
+7. `providers.userId_1_unique`.
+8. `reviews.targetType_1_targetId_1_authorId_1_unique`.
+9. `monthlyStats.targetType_1_targetId_1_month_1_unique`.
+10. `bookings.folio_1_unique`.
+11. `bookings.clientId_1_idempotencyKey_1_unique` (parcial, `idempotencyKey` string).
+12. `favorites.userId_1_targetType_1_targetId_1_unique`.
+13. `conversations.clientId_1_targetType_1_targetId_1_unique`.
 
 No hay índice único sobre `reviews.bookingId`, `gigs`, `messages` ni `contactMessages`.
 
@@ -1569,6 +1612,8 @@ MongoDB no elimina documentos en el instante exacto de expiración. La API debe 
 | Login por email | `users.email_1_unique`. |
 | Validar sesión por token | `sessions.tokenHash_1_unique`. |
 | Sesiones de un usuario | `sessions.userId_1`. |
+| Resolver dispositivo por token push | `devices.token_1_unique`. |
+| Dispositivos de un usuario | `devices.userId_1_updatedAt_-1`. |
 | Tarjetas de un usuario | `paymentCards.userId_1`. |
 | Catálogo por zona/categoría/estado | `venues.status_1_zone_1_categories_1`. |
 | Venues cercanos | `venues.location_2dsphere_status_1`. |
@@ -1618,7 +1663,7 @@ MongoDB no elimina documentos en el instante exacto de expiración. La API debe 
 
 ## 9. Contratos y endpoints propuestos
 
-> **Estado:** todos los endpoints de esta sección son **PROPUESTOS**. No existe una API implementada en `VirGo-Database`. Los nombres, cuerpos y códigos pueden ajustarse, pero deben respetar el contrato de datos de la sección 4.
+> **Estado:** todos los endpoints de esta sección son **PROPUESTOS**. No existe una API implementada en `VirGo-Database`; la implementación local vive en `VirGo-API` y su despliegue no se verifica aquí. Los nombres, cuerpos y códigos pueden ajustarse, pero deben respetar el contrato de datos de la sección 4.
 
 ### 9.1 Convenciones HTTP
 
@@ -1627,7 +1672,7 @@ MongoDB no elimina documentos en el instante exacto de expiración. La API debe 
 - Prefijo: `/api/v1`.
 - Formato: JSON UTF-8.
 - IDs de ruta: UUID string.
-- Autenticación: `Authorization: Bearer <access_token>` o cookie segura, según se decida.
+- Autenticación: `Authorization: Bearer <access_token>` (JWT) en el contrato y la implementación local; la verificación operativa del entorno desplegado queda pendiente.
 - Respuesta exitosa simple: `{ "data": ... }`.
 - Respuesta paginada: `{ "data": [...], "meta": { "nextCursor": "...", "hasMore": true } }`.
 - Error: `{ "error": { "code": "...", "message": "...", "details": ..., "requestId": "..." } }`.
@@ -2157,8 +2202,8 @@ No devolver mensajes internos de MongoDB al cliente.
 
 - Algoritmo y parámetros de hash de contraseña.
 - Política de contraseñas y bloqueo por intentos.
-- Sesiones: duración, renovación, revocación e inactividad.
-- JWT, token opaco o cookies.
+- Política de duración de sesión, expiración absoluta e inactividad, y validación operativa de sesiones/refresh en el entorno desplegado.
+- Verificación operativa de `Authorization: Bearer <JWT>` en el entorno desplegado; el contrato y la implementación local lo documentan.
 - MFA y verificación de correo/teléfono.
 - Rol administrativo y separación de funciones.
 - Gestión de secretos y rotación.
@@ -2173,7 +2218,7 @@ No devolver mensajes internos de MongoDB al cliente.
 
 **PENDIENTE**
 
-- Lenguaje y framework de la API.
+- Stack y configuración del entorno desplegado: framework, versiones, hosting y configuración de ejecución. El stack local verificado es .NET 10; el entorno desplegado no se verificó.
 - Pasarela de pagos e identificador de evento para idempotencia.
 - Mecanismo de migraciones si el esquema deja de ser compatible.
 - Locks y coordinación de despliegues.
@@ -2224,7 +2269,7 @@ El archivo `C:\Users\Lobo\Modelo de datos VirGo.md` es un modelo histórico. No 
 
 **PROPUESTO**
 
-1. Definir stack, autenticación y convenciones de error.
+1. Definir stack y configuración del entorno desplegado, autenticación y convenciones de error.
 2. Configurar conexión, entornos y observabilidad.
 3. Implementar salud y apagado ordenado.
 4. Implementar cuentas, login, logout y recuperación.
@@ -2343,7 +2388,7 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 | `src/init/plan.js` | Cálculo de operaciones y detección de deriva. |
 | `src/init/apply.js` | Aplicación idempotente. |
 | `src/init/verify.js` | Verificación posterior. |
-| `src/init/inspect.js` | Inventario real. |
+| `VirGo-Database/src/cli/inspect.js` | Inventario real. |
 | `src/export/schema.js` | Exportación determinista a `VirGo-API/db/schema`. |
 | `src/cli/*` | Comandos y guardas. |
 | `specs/000-base-datos` y `specs/001-contrato-con-api` | Decisiones y verificación del contrato. |
@@ -2352,25 +2397,24 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 | `docs/ARCHITECTURE.md` | Capas y separación de responsabilidades. |
 | `docs/COLLECTIONS.md` | Resumen de colecciones e índices. |
 | `docs/ATLAS_SETUP.md` | Usuarios, red y ambientes. |
-| `tests/**` | Comportamiento verificado. |
+| `tests/**` | Comportamiento cubierto por pruebas; no reejecutadas en esta revisión. |
 | `C:\Users\Lobo\Modelo de datos VirGo.md` | Contexto histórico; no es fuente de campos. |
 
-### 12.2 Estado verificado
+### 12.2 Estado del catálogo
 
 **IMPLEMENTADO**
 
-- `virgo_dev` contiene 23 colecciones.
+- El catálogo declara 23 colecciones.
 - 41 índices secundarios.
-- 22 índices `_id_`.
-- 12 índices únicos.
+- 23 índices `_id_`.
+- 13 índices únicos.
 - 4 índices TTL.
 - 1 índice `2dsphere`.
 - 2 índices parciales.
-- 0 documentos de negocio.
-- `db:verify:dev` e `inspect` reportan el estado esperado.
+- La base `virgo_dev` debe revalidarse con `db:verify:dev` e `inspect` contra el catálogo actualizado antes de tratar estas cifras como inventario verificado.
 - `.env.development` existe y está ignorado por Git.
 - Producción `virgo` no fue modificada ni verificada en esta entrega.
-- No se crearon endpoints. El contrato se actualizó, exportó y verificó contra `VirGo-API/db/schema`.
+- No se modificaron endpoints ni la implementación de `VirGo-API` en esta actualización. La exportación contra `VirGo-API/db/schema` se verificó localmente con `db:export:api:check` el 2026-12-08: 23 archivos, sin diferencias.
 
 ### 12.3 Cobertura del documento
 
@@ -2379,11 +2423,11 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 | Área | Cobertura |
 | --- | --- |
 | Modelo de datos | 23 colecciones con campos, tipos y reglas. |
-| Índices | 38 secundarios, 4 TTL, 12 únicos, 1 geoespacial, 2 parciales. |
+| Índices | 41 secundarios, 4 TTL, 13 únicos, 1 geoespacial, 2 parciales. |
 | Reglas de negocio | Implementadas, aprobadas, propuestas y pendientes separadas. |
 | Transacciones | Confirmación, cancelación, folios y ratings. |
 | Seguridad | Autenticación, autorización, validación y datos sensibles. |
-| Endpoints | Contratos propuestos por módulo; no implementados. |
+| Endpoints | Contratos propuestos por módulo; implementación local en `VirGo-API`, despliegue no verificado. |
 | Operación | Inicialización, verificación, TTL y guardas. |
 | Fuentes | Inventario y divergencias del modelo externo. |
 
@@ -2391,15 +2435,15 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 
 **NO VERIFICABLE / PENDIENTE**
 
-- No existe código de API que validar.
+- No se auditó la implementación local de `VirGo-API`; este documento no valida endpoints ni despliegue.
 - No hay pasarela de pagos ni webhooks.
 - No hay proveedor de correo.
 - No hay proveedor de IA.
 - No hay datos de negocio para probar consultas reales.
 - No se verificó producción.
 - No se definieron todos los contratos de request/response.
-- No se definió el stack de la API.
-- No se definieron políticas de contraseña, sesión, retención o privacidad.
+- El stack local es .NET 10; el stack desplegado y su configuración de producción no se verificaron.
+- No se definieron todas las políticas de contraseña, duración de sesión, expiración absoluta, inactividad, retención o privacidad.
 - No se definieron reglas de negocio para varios pendientes de la sección 10.
 - No se probó comportamiento de TTL en producción.
 - No se probó restauración de respaldos.
@@ -2409,7 +2453,7 @@ Separar dominio, acceso a datos y transporte. No acoplar controladores directame
 
 **PROPUESTO**
 
-1. Aprobar stack, autenticación y política de sesiones.
+1. Aprobar stack y configuración del entorno desplegado, autenticación y política de sesiones.
 2. Resolver los pendientes que bloquean reservaciones y pagos.
 3. Implementar un vertical slice: registro, login, venue publicado, cotización y reservación.
 4. Validar concurrencia de fechas y folios con pruebas de integración.

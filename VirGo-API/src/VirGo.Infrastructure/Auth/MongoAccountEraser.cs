@@ -15,7 +15,7 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
 {
     private static readonly string[] ActiveBookingStatuses = ["pending_payment", "confirmed"];
     private static readonly string[] OpenQuoteStatuses = ["sent", "answered"];
-    private static readonly string[] OwnedByUserId = ["sessions", "passwordResets", "notices", "paymentCards", "assistantMessages", "contactMessages", "devices", "mfaChallenges"];
+    private static readonly string[] OwnedByUserId = ["sessions", "passwordResets", "notices", "paymentCards", "assistantMessages", "contactMessages", "devices", "reports", "blocks", "mfaChallenges"];
     private static readonly FilterDefinitionBuilder<BsonDocument> Filter = Builders<BsonDocument>.Filter;
     private static readonly UpdateDefinitionBuilder<BsonDocument> Update = Builders<BsonDocument>.Update;
 
@@ -112,6 +112,8 @@ public sealed class MongoAccountEraser(IMongoClient client, IMongoDatabase datab
                 {
                     await DeleteManyAsync(transaction, name, Filter.Eq("userId", userId), token);
                 }
+                // Spec 113: también los bloqueos que otras personas le hicieron.
+                await DeleteManyAsync(transaction, "blocks", Filter.Eq("blockedUserId", userId), token);
 
                 var user = await Collection("users").DeleteOneAsync(transaction, Filter.Eq("_id", userId), cancellationToken: token);
                 return user.DeletedCount == 1 ? DeleteAccountResult.Deleted : DeleteAccountResult.NotFound;

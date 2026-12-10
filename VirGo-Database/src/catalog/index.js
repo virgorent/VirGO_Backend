@@ -36,6 +36,10 @@ import {
   contactMessagesValidator
 } from './validators/support.js';
 import {
+  blocksValidator,
+  reportsValidator
+} from './validators/safety.js';
+import {
   venueDatesValidator,
   venuesValidator
 } from './validators/venues.js';
@@ -64,7 +68,9 @@ const definitions = [
   ['messages', messagesValidator],
   ['notices', noticesValidator],
   ['assistantMessages', assistantMessagesValidator],
-  ['contactMessages', contactMessagesValidator]
+  ['contactMessages', contactMessagesValidator],
+  ['reports', reportsValidator],
+  ['blocks', blocksValidator]
 ];
 
 export const COLLECTIONS = definitions.map(([name, validator]) => ({

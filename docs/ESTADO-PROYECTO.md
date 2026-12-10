@@ -53,9 +53,9 @@
 
 ## Base de datos (MongoDB Atlas, M0 gratuito)
 
-- `VirGo-Database` es la fuente de verdad: 22 colecciones con validadores `$jsonSchema` e índices.
+- `VirGo-Database` es la fuente de verdad: 23 colecciones con validadores `$jsonSchema` e índices.
 - Producción usa la base `virgo`.
-- **Pendiente:** remediar 26 diferencias con respaldo previo, congelamiento de escritura y decisión Go/No-Go del equipo.
+- **Pendiente:** recalcular las diferencias de producción contra el catálogo actual 23/41 y remediarlas con respaldo previo, congelamiento de escritura y decisión Go/No-Go del equipo. La auditoría del 2026-11-13 reportó 26 diferencias contra el catálogo 22/38; ese número no representa la deriva actual.
 - **Pendiente:** cargar datos de ejemplo.
 
 ## Móvil (Kotlin + Jetpack Compose)
@@ -99,6 +99,6 @@
 
 1. Aprobación de la prueba cerrada y 14 días con 12 *testers*.
 2. **Móvil:** botón "Eliminar cuenta" y registro conectado a la API (v0.3.0).
-3. **Base de datos:** remediar las 26 diferencias, cargar datos de ejemplo y crear un usuario dedicado para la API.
+3. **Base de datos:** revalidar `virgo` contra el catálogo actual 23/41, remediar la deriva confirmada, cargar datos de ejemplo y crear un usuario dedicado para la API.
 4. **API:** los siguientes specs aprobados; 10 endpoints esperan decisiones del equipo.
 5. Producción en Google Play.

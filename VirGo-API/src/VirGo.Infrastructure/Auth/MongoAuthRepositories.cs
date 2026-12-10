@@ -50,6 +50,17 @@ public sealed class MongoUserRepository(IMongoDatabase database) : IUserReposito
         }
     }
 
+    public async Task<User?> UpdateProfileAsync(string userId, string name, string phone, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<BsonDocument>.Filter.Eq("_id", userId);
+        var update = Builders<BsonDocument>.Update
+            .Set("name", name)
+            .Set("phone", phone)
+            .Set("updatedAt", new BsonDateTime(now));
+        await users.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
+        return await FindByIdAsync(userId, cancellationToken);
+    }
+
     public async Task UpdateAsync(User user, CancellationToken cancellationToken = default)
     {
         var filter = Builders<BsonDocument>.Filter.Eq("_id", user.Id);

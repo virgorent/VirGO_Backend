@@ -108,6 +108,7 @@ Cada consulta se resuelve con **una** lectura que usa un índice.
 | `userId` | UUID | **Índice único**: un código vigente por persona |
 | `codeHash` | string | Código de 6 dígitos en hash |
 | `attempts` | int | Intentos fallidos (máximo 5) |
+| `purpose` | string | Opcional: `password-reset` o `email-verification` |
 | `expiresAt` | Date | Ahora + 15 min; **índice TTL**: MongoDB lo borra solo |
 
 #### `sessions`
@@ -403,7 +404,7 @@ Se validan con `enum` en el `$jsonSchema` de cada colección y en los DTO de la 
 
 ## 7. Orden sugerido para crearla (por módulos funcionales)
 
-Las 22 colecciones se declaran en `VirGo-Database/src/catalog/`. `VirGo-API/db/schema/` se genera desde ese catálogo con `npm run db:export:api`, y la API crea o actualiza las colecciones al arrancar desde esos archivos (`MongoIndexInitializer`); la estructura la administra `VirGo-Database` (`npm run db:plan:dev` y `db:init:dev`) y no se edita a mano en Atlas.
+Las 23 colecciones se declaran en `VirGo-Database/src/catalog/`. `VirGo-API/db/schema/` se genera desde ese catálogo con `npm run db:export:api`. La estructura la administra `VirGo-Database` con los procesos explícitos `db:plan:dev` y `db:init:dev`; la API no crea ni actualiza colecciones ni índices al arrancar. La estructura no se edita a mano en Atlas.
 
 1. **Cuentas:** `users`, `sessions` (specs `003` y `004`), `passwordResets` y `paymentCards`.
 2. **Catálogo:** `venues`, `venueDates` y `providers`.

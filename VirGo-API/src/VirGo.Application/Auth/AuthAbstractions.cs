@@ -35,6 +35,9 @@ public interface IUserRepository
 
     Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default);
 
+    /// <summary>Spec 113: cambia nombre y teléfono. Devuelve el usuario actualizado, o null si no existe.</summary>
+    Task<User?> UpdateProfileAsync(string userId, string name, string phone, DateTime now, CancellationToken cancellationToken = default);
+
     /// <summary>Spec 113: activa o desactiva la verificación en dos pasos.</summary>
     Task SetMfaEnabledAsync(string userId, bool enabled, DateTime now, CancellationToken cancellationToken = default);
 }

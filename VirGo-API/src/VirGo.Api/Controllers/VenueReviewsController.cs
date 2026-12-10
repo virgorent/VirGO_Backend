@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirGo.Api.Dto;
@@ -32,12 +33,13 @@ public sealed class VenueReviewsController(IVenueRepository venues, IReviewReade
         {
             rating = venue.RatingAverage,
             count = venue.RatingCount,
-            data = paged.Items.Select(ToResponse),
+            data = paged.Items.Select(review => ToResponse(review, User.FindFirstValue("sub"))),
             page = PageQuery.Meta(paged)
         });
     }
 
-    private static ReviewResponse ToResponse(Domain.Providers.PublicReview review) => new(
+    // `076` RF-03: `mine` marca las reseñas de quien consulta con sesión, sin exponer el id del autor.
+    private static ReviewResponse ToResponse(Domain.Providers.PublicReview review, string? viewerId) => new(
         review.Id,
         review.AuthorName,
         review.Stars,
@@ -45,7 +47,8 @@ public sealed class VenueReviewsController(IVenueRepository venues, IReviewReade
         review.CreatedAt,
         review.ReplyText is null || review.ReplyAt is null
             ? null
-            : new ReviewReplyResponse(review.ReplyText, review.ReplyAt.Value));
+            : new ReviewReplyResponse(review.ReplyText, review.ReplyAt.Value),
+        !string.IsNullOrWhiteSpace(viewerId) && review.AuthorId == viewerId);
 
     private ObjectResult ValidationProblem(Dictionary<string, string[]> errors)
     {

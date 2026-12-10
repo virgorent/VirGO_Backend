@@ -17,6 +17,7 @@ public sealed class AuthController(
     RegisterHandler registerHandler,
     LogoutHandler logoutHandler,
     PasswordRecoveryHandler recoveryHandler,
+    ChangePasswordHandler changePasswordHandler,
     MfaHandler mfaHandler) : ControllerBase
 {
     [HttpPost("register")]
@@ -216,6 +217,36 @@ public sealed class AuthController(
         return reset ? NoContent() : Problem(statusCode: StatusCodes.Status400BadRequest, title: "El código no es válido o ya expiró.");
     }
 
+    /// <summary>Spec 113: cambia la contraseña con sesión iniciada. Al cambiarla se cierran todas las sesiones.</summary>
+    [HttpPost("password/change")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword(PasswordChangeRequest request, CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirst("sub")?.Value;
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (string.IsNullOrEmpty(request.CurrentPassword)) errors["currentPassword"] = ["Escribe tu contraseña actual."];
+        if (string.IsNullOrEmpty(request.NewPassword) || request.NewPassword.Length < 8 || request.NewPassword.Length > 128)
+        {
+            errors["newPassword"] = ["La contraseña debe tener entre 8 y 128 caracteres."];
+        }
+        else if (request.NewPassword == request.CurrentPassword)
+        {
+            errors["newPassword"] = ["La nueva contraseña debe ser distinta de la actual."];
+        }
+        if (errors.Count > 0) return ValidationProblem(errors);
+
+        var result = await changePasswordHandler.HandleAsync(userId, request.CurrentPassword!, request.NewPassword!, cancellationToken);
+        return result switch
+        {
+            ChangePasswordResult.Changed => NoContent(),
+            ChangePasswordResult.WrongPassword => ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["currentPassword"] = ["La contraseña actual no es correcta."] }),
+            ChangePasswordResult.LockedOut => Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Demasiados intentos. Intenta de nuevo más tarde."),
+            _ => Unauthorized()
+        };
+    }
+
     [HttpPost("email/verify")]
     [AllowAnonymous]
     public async Task<IActionResult> VerifyEmail(EmailVerifyRequest request, CancellationToken cancellationToken)
@@ -385,3 +416,5 @@ public sealed class AuthController(
         return parsed is not null;
     }
 }
+
+public sealed record PasswordChangeRequest(string? CurrentPassword, string? NewPassword);
