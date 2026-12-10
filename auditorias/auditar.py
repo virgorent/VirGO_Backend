@@ -51,6 +51,20 @@ class Repo:
         return hits
 
 
+def repo_variable(repo_path: str, name: str) -> str | None:
+    """Lee una variable de Actions del repo con gh. None si no se puede leer."""
+    url = git(repo_path, "remote", "get-url", "origin").strip()
+    m = re.search(r"github\.com[:/]([^/]+/[^/.]+)", url)
+    if not m:
+        return None
+    result = subprocess.run(["gh", "api", f"repos/{m.group(1)}/actions/variables/{name}", "--jq", ".value"],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode == 0:
+        return result.stdout.strip()
+    # 404: la variable no existe, equivale a no activada.
+    return "" if "404" in (result.stdout + result.stderr) else None
+
+
 def first(hits: list[str]) -> str:
     return hits[0] if hits else ""
 
@@ -71,7 +85,9 @@ def backend_controls(r: Repo) -> list[tuple[str, int, str]]:
     roles = r.grep(r"Authorize\(Roles", src)
     refresh = r.grep(r"HttpPost\(\"refresh\"\)", src + "/VirGo.Api/Controllers")
     mfa = r.grep(r"mfa/verify", src)
-    waf = "AWS::WAFv2::WebACL" in tpl
+    waf_code = "AWS::WAFv2::WebACL" in tpl
+    waf_flag = repo_variable(r.path, "ENABLE_WAF") if waf_code else None
+    waf = waf_code and (waf_flag or "").lower() == "true"
     pentest = r.find(r"(?i)pentest.*\.(md|pdf)$")
     return [
         control("SAST (CodeQL/Semgrep en CI)", bool(codeql) and "semgrep" in ci.lower(),
@@ -92,7 +108,9 @@ def backend_controls(r: Repo) -> list[tuple[str, int, str]]:
         control("Observabilidad (logs, métricas, alarmas)", "AWS::CloudWatch::Alarm" in tpl and "Tracing: Active" in tpl,
                 "infra/template.yaml (CloudWatch::Alarm + Tracing: Active)", "alarmas y tracing en template.yaml"),
         control("Logs sin datos personales", bool(r.grep(r"Mask(ed)?Address|MaskEmail", src)), first(r.grep(r"Mask(ed)?Address|MaskEmail", src)), "enmascarado de correos en logs"),
-        control("WAF delante de la API", waf, "infra/template.yaml (AWS::WAFv2::WebACL)", "AWS::WAFv2::WebACL en template.yaml"),
+        control("WAF delante de la API", waf, "infra/template.yaml (AWS::WAFv2::WebACL) + variable ENABLE_WAF=true",
+                "AWS::WAFv2::WebACL en template.yaml" if not waf_code
+                else ("variable ENABLE_WAF=true (no se pudo leer con gh)" if waf_flag is None else f"WAF no activado (ENABLE_WAF={waf_flag or 'sin definir'})")),
         control("Pentest externo documentado", bool(pentest), first(pentest), "informe de pentest (*pentest*.md/pdf)"),
         control("MFA", bool(mfa), first(mfa), "endpoint mfa/verify"),
     ]
