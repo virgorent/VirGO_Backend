@@ -672,3 +672,10 @@ Bitácora oficial del proyecto (Art. X de [`constitution.md`](constitution.md)).
 - **Qué:** integrar `develop`, que ya contiene el PR #117, en la rama del PR #123. Se conservan completas las dos entradas anteriores de esta bitácora; no se modifica código para resolver el conflicto.
 - **Verificación:** revisión de los archivos sin fusionar y `git diff --check`; el CI del nuevo commit debe validarse antes de fusionar #123.
 - **Pendiente:** checks del PR, promoción por PR `develop → release → main` y despliegue autorizado.
+### 2026-12-09 · AWS WAF delante de la API con CloudFront (spec 908)
+
+- **Autor:** Karasu (líder) + Claude. **Aprobado por Karasu** («sí, apruebo las tres», 2026-12-08), con la condición de no generar cargos.
+- **Qué se hizo:** `ApiDistribution` (CloudFront, sin caché, `Authorization` reenviado, sin `Host`) delante del HTTP API; Web ACL `virgo-api-waf` con 4 reglas (límite 1 000/5 min por IP, `CommonRuleSet` con `SizeRestrictions_BODY` en Count, `KnownBadInputs`, `AmazonIpReputationList`) condicionado a `EnableWaf` (variable `ENABLE_WAF`, por defecto `false`). CloudFront agrega `X-Origin-Verify` (secreto en SSM); la API lo comprueba en tiempo constante, toma la IP real de `CloudFront-Viewer-Address` y, con `Security:RequireOriginVerify`, responde 403 a la URL directa.
+- **Costo:** US$0 con la distribución en el plan Free de tarifa fija de CloudFront (incluye WAF hasta 5 reglas). El WAF no se crea hasta suscribir el plan, para no pagar horas en pago por uso. Alerta: presupuesto `virgo-1usd`.
+- **Evidencia:** Unit 201, Integration 335 (+3 omitidas sin Redis), Security 56, Contract 32, Database 106 (+4 omitidas); `cfn-lint`, `sam validate --lint` y Checkov (0 fallas) en local.
+- **Pendiente:** pasos 0–7 de la spec (secreto en SSM y `virgo-bootstrap` por Karasu, deploy sin WAF, suscripción al plan Free, `ENABLE_WAF=true`, app 0.3.4 con la URL de CloudFront y *pinning* revisado, `RequireOriginVerify=true`). Cierra el control «WAF» de `auditorias/backend.md` tras el paso 4.
