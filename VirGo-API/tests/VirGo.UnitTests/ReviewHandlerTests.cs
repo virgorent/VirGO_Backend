@@ -173,6 +173,8 @@ public sealed class ReviewHandlerTests
         public Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
         public Task<User?> UpdateProfileAsync(string userId, string name, string phone, DateTime now, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
+
+        public Task SetMfaEnabledAsync(string userId, bool enabled, DateTime now, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class StubProviderRepository(string ownerId, string providerId) : IProviderRepository

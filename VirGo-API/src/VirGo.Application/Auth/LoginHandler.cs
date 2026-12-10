@@ -7,12 +7,10 @@ public sealed class LoginHandler
 {
     private const int LockoutThreshold = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
-    private const int RefreshTokenDays = 30;
     private readonly IUserRepository users;
-    private readonly ISessionRepository sessions;
     private readonly IPasswordHasher passwordHasher;
-    private readonly ITokenService tokenService;
-    private readonly IRefreshTokenGenerator refreshTokenGenerator;
+    private readonly SessionIssuer sessionIssuer;
+    private readonly MfaHandler? mfa;
     private readonly IClock clock;
     private readonly User fakeUser;
 
@@ -22,13 +20,13 @@ public sealed class LoginHandler
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
         IRefreshTokenGenerator refreshTokenGenerator,
-        IClock clock)
+        IClock clock,
+        MfaHandler? mfa = null)
     {
         this.users = users;
-        this.sessions = sessions;
         this.passwordHasher = passwordHasher;
-        this.tokenService = tokenService;
-        this.refreshTokenGenerator = refreshTokenGenerator;
+        sessionIssuer = new SessionIssuer(sessions, tokenService, refreshTokenGenerator, clock);
+        this.mfa = mfa;
         this.clock = clock;
         fakeUser = new User
         {
@@ -88,20 +86,14 @@ public sealed class LoginHandler
             await users.ResetLoginFailuresAsync(user.Id, now, cancellationToken);
         }
 
-        var refreshToken = refreshTokenGenerator.Create();
-        var session = new Session
+        if (user.MfaEnabled)
         {
-            Id = Guid.NewGuid().ToString("D"),
-            UserId = user.Id,
-            TokenHash = refreshTokenGenerator.Hash(refreshToken),
-            CreatedAt = now,
-            ExpiresAt = now.AddDays(RefreshTokenDays),
-            PurgeAt = now.AddDays(RefreshTokenDays + 7)
-        };
-        await sessions.AddAsync(session, cancellationToken);
+            // Spec 113: con la verificación en dos pasos activa no se entregan tokens hasta validar el código.
+            if (mfa is null) throw new InvalidOperationException("MFA is enabled for the user but MfaHandler is not configured.");
+            return new(null, null, null, await mfa.StartLoginAsync(user, cancellationToken));
+        }
 
-        var accessToken = tokenService.CreateAccessToken(user, session, now);
-        return new(new LoginResult(accessToken, refreshToken, session.ExpiresAt, user), null);
+        return new(await sessionIssuer.IssueAsync(user, cancellationToken), null);
     }
 
     private static int RetryAfterSeconds(DateTime lockoutEndsAt, DateTime now) =>

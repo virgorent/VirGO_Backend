@@ -15,11 +15,16 @@ public static class EmailTemplates
     public const string PasswordReset = "password-reset";
     public const string EmailVerification = "email-verification";
 
+    /// <summary>Spec 113: código de verificación en dos pasos.</summary>
+    public const string MfaCode = "mfa-code";
+
     public static bool IsKnown(string template) =>
-        template is PasswordReset or EmailVerification;
+        template is PasswordReset or EmailVerification or MfaCode;
 
     public static EmailMessage Build(string template, string to, string code, int expiresInMinutes)
     {
+        if (template == MfaCode) return BuildMfa(to, code, expiresInMinutes);
+
         var (subject, intro, ignore) = template switch
         {
             PasswordReset => (
@@ -41,6 +46,17 @@ public static class EmailTemplates
             $"<p>El código vence en {minutes} minutos.</p>" +
             $"<p>{WebUtility.HtmlEncode(ignore)}</p><p>Equipo VirGo</p>";
         return new EmailMessage(to, subject, text, html);
+    }
+
+    private static EmailMessage BuildMfa(string to, string code, int expiresInMinutes)
+    {
+        var minutes = expiresInMinutes.ToString(CultureInfo.InvariantCulture);
+        var text = $"Tu código de acceso a VirGo es {code}. Vence en {minutes} minutos. Si no fuiste tú, cambia tu contraseña.\n\nEquipo VirGo";
+        var html =
+            "<p>Tu código de acceso a VirGo es:</p>" +
+            $"<p style=\"font-size:24px;font-weight:bold;letter-spacing:4px\">{WebUtility.HtmlEncode(code)}</p>" +
+            $"<p>Vence en {minutes} minutos. Si no fuiste tú, cambia tu contraseña.</p><p>Equipo VirGo</p>";
+        return new EmailMessage(to, "Tu código de acceso a VirGo", text, html);
     }
 
     /// <summary>Masks an address for logs: ana.perez@gmail.com → a***@gmail.com.</summary>
