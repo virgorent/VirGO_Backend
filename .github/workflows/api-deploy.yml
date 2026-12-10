@@ -45,12 +45,14 @@ jobs:
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           SENDER_EMAIL: ${{ vars.SENDER_EMAIL }}
           CFN_EXEC_ROLE_ARN: ${{ vars.AWS_CFN_EXEC_ROLE_ARN }}
+          # 908: "true" solo después de suscribir ApiDistribution al plan Free de tarifa fija de CloudFront.
+          ENABLE_WAF: ${{ vars.ENABLE_WAF == 'true' && 'true' || 'false' }}
         # CloudFormation crea los recursos con virgo-cfn-exec; el rol de GitHub solo actualiza el stack (900, ADR-53).
         # Con --template-file, SAM busca samconfig.toml junto a la plantilla compilada; por eso la ruta es absoluta.
         run: >-
           sam deploy --template-file .aws-sam/build/template.yaml --config-file "$PWD/infra/samconfig.toml"
           --role-arn "$CFN_EXEC_ROLE_ARN"
-          --parameter-overrides "AlertEmail=${ALERT_EMAIL}" "SenderEmail=${SENDER_EMAIL}"
+          --parameter-overrides "AlertEmail=${ALERT_EMAIL}" "SenderEmail=${SENDER_EMAIL}" "EnableWaf=${ENABLE_WAF}"
           --no-confirm-changeset --no-fail-on-empty-changeset --no-progressbar
       - name: Read API URL
         id: stack

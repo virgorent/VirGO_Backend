@@ -18,7 +18,7 @@ public enum LoginFailure
     LockedOut
 }
 
-public sealed record LoginOutcome(LoginResult? Result, LoginFailure? Failure, int? RetryAfterSeconds = null)
+public sealed record LoginOutcome(LoginResult? Result, LoginFailure? Failure, int? RetryAfterSeconds = null, MfaLoginChallenge? Mfa = null)
 {
     public bool IsSuccess => Result is not null;
 }

@@ -174,6 +174,18 @@ public sealed class InMemoryUserRepository : IUserRepository
         user.UpdatedAt = now;
         return Task.FromResult(true);
     }
+
+    public Task SetMfaEnabledAsync(string userId, bool enabled, DateTime now, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = users.Values.FirstOrDefault(candidate => candidate.Id == userId);
+        if (user is not null)
+        {
+            user.MfaEnabled = enabled;
+            user.UpdatedAt = now;
+        }
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class InMemoryPasswordResetRepository : IPasswordResetRepository

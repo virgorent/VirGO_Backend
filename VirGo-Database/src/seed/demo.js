@@ -37,6 +37,7 @@ export const DEMO_IDS = {
   conversation: demoId('conversation:venue'),
   session: demoId('session:client'),
   device: demoId('device:client'),
+  mfaChallenge: demoId('mfa-challenge:client'),
   card: demoId('card:client'),
   passwordReset: demoId('password-reset:client'),
   favorite: demoId('favorite:venue'),
@@ -392,6 +393,20 @@ const buildDocuments = () => ({
       appVersion: '0.3.1',
       createdAt: CREATED_AT,
       updatedAt: CREATED_AT
+    }
+  ],
+  mfaChallenges: [
+    {
+      _id: DEMO_IDS.mfaChallenge,
+      userId: DEMO_IDS.client,
+      purpose: 'login',
+      tokenHash: createHash('sha256').update('demo-mfa-token-no-real').digest('hex').toUpperCase(),
+      codeHash: createHash('sha256').update('demo-mfa-code-no-real').digest('hex').toUpperCase(),
+      attempts: 0,
+      resends: 0,
+      lastSentAt: CREATED_AT,
+      expiresAt: EXPIRES_AT,
+      createdAt: CREATED_AT
     }
   ],
   paymentCards: [
