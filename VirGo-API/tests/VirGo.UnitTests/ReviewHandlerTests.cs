@@ -130,6 +130,12 @@ public sealed class ReviewHandlerTests
             review = review with { Reply = reply };
             return Task.FromResult<ReviewRecord?>(review);
         }
+
+        public Task<ReviewRecord?> UpdateByAuthorAsync(string reviewId, string authorId, int stars, string text, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ReviewRecord?>(null);
+
+        public Task<bool> DeleteByAuthorAsync(string reviewId, string authorId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
     }
 
     private sealed class StubBookingRepository(Booking booking) : IBookingRepository
@@ -165,6 +171,8 @@ public sealed class ReviewHandlerTests
         public Task SetPasswordAsync(string userId, string passwordHash, DateTime now, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task SetProviderIdAsync(string userId, string providerId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<bool> SetVerifiedAsync(string userId, DateTime now, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public Task<User?> UpdateProfileAsync(string userId, string name, string phone, DateTime now, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
     }
 
     private sealed class StubProviderRepository(string ownerId, string providerId) : IProviderRepository

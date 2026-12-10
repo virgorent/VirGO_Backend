@@ -289,6 +289,41 @@ public sealed class EventsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await AssertFieldErrorsAsync(response, "title", "dueDate", "done");
     }
 
+    [Fact]
+    public async Task ClientCanDeleteOwnEventWithItsGuestsAndTasks()
+    {
+        using var client = await NewClientAsync(UserRole.Client);
+        using var other = await NewClientAsync(UserRole.Client);
+        using var anonymous = factory.CreateClient();
+        var eventId = await CreateEventAsync(client);
+        await CreateGuestAsync(client, eventId);
+        await CreateTaskAsync(client, eventId);
+
+        using var noToken = await anonymous.DeleteAsync($"/api/v1/events/{eventId}");
+        using var foreign = await other.DeleteAsync($"/api/v1/events/{eventId}");
+        using var invalidId = await client.DeleteAsync("/api/v1/events/no-es-uuid");
+        using var deleted = await client.DeleteAsync($"/api/v1/events/{eventId}");
+        using var again = await client.DeleteAsync($"/api/v1/events/{eventId}");
+        using var detail = await client.GetAsync($"/api/v1/events/{eventId}");
+        using var guests = await client.GetAsync($"/api/v1/events/{eventId}/guests");
+        using var tasks = await client.GetAsync($"/api/v1/events/{eventId}/tasks");
+        using var list = await client.GetAsync("/api/v1/events");
+        using var listBody = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, noToken.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, invalidId.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, detail.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, guests.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, tasks.StatusCode);
+        Assert.Empty(listBody.RootElement.GetProperty("data").EnumerateArray());
+        using var scope = factory.Services.CreateScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<VirGo.Application.Events.IEventGuestRepository>().ListAsync(eventId));
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<VirGo.Application.Events.IEventTaskRepository>().ListAsync(eventId));
+    }
+
     private static object ValidEvent(string name, string? venueId = null) => new
     {
         name,

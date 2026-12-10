@@ -7,7 +7,7 @@
 | Proyecto de datos | `VirGo-Database` |
 | Base de datos de desarrollo | `virgo_dev` |
 | Base de datos de producción prevista | `virgo` |
-| Estado del catálogo | 23 colecciones, 41 índices secundarios, 13 únicos, 2 parciales, 4 TTL, 1 geoespacial y 64 definiciones (declarado; no es inventario real de MongoDB) |
+| Estado del catálogo | 25 colecciones, 45 índices secundarios, 15 únicos, 2 parciales, 4 TTL, 1 geoespacial y 70 definiciones (declarado; no es inventario real de MongoDB) |
 | Estado de esquemas exportados | 23 archivos en `VirGo-API/db/schema`; paridad estática verificada localmente con `db:export:api:check` el 2026-12-08, sin diferencias |
 | Estado de `virgo_dev` | No inspeccionado para esta actualización; revalidación pendiente con `db:verify:dev` e `inspect` |
 | Estado de la API | Implementación local en `VirGo-API`; despliegue no verificado |
@@ -94,7 +94,7 @@ Mantener de forma versionada, verificable e idempotente:
 
 **IMPLEMENTADO**
 
-- 23 colecciones.
+- 25 colecciones (spec `113` de la API agregó `reports` y `blocks`).
 - Validadores estrictos con `validationLevel: strict` y `validationAction: error`.
 - 41 índices secundarios, incluidos 13 únicos, 4 TTL, 1 geoespacial y 2 parciales.
 - Inicializador idempotente con modos `plan`, `validate` y `apply`.
@@ -310,8 +310,10 @@ La API debe generar UUIDs para todos los `_id`, excepto en `counters` y `monthly
 | `notices` | Notificaciones por usuario. | 2 | Sí |
 | `assistantMessages` | Historial del asistente. | 2 | Sí |
 | `contactMessages` | Formulario de contacto. | 1 | No |
+| `reports` | Denuncias de usuarios (spec `113`). | 2 | No |
+| `blocks` | Bloqueos entre usuarios (spec `113`). | 2 | No |
 
-Total: **23 colecciones, 41 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 23 en total. El número total de definiciones de índice es 64.
+Total: **25 colecciones, 45 índices secundarios y 4 índices TTL**. Además, MongoDB crea un índice `_id_` automático por colección: 25 en total. El número total de definiciones de índice es 70.
 
 ### 4.3 Diagrama lógico simplificado
 
@@ -1559,10 +1561,10 @@ Esta tabla describe el catálogo declarado; no es el inventario vivo de `virgo_d
 
 | Tipo | Cantidad | Detalle |
 | --- | ---: | --- |
-| Colecciones | 23 | — |
-| Índices `_id_` automáticos | 23 | Uno por colección. |
-| Índices secundarios | 41 | Definidos en `src/catalog/indexes.js`. |
-| Índices únicos | 13 | Incluye los parciales de tarjeta predeterminada e idempotencia. |
+| Colecciones | 25 | — |
+| Índices `_id_` automáticos | 25 | Uno por colección. |
+| Índices secundarios | 45 | Definidos en `src/catalog/indexes.js`. |
+| Índices únicos | 15 | Incluye los parciales de tarjeta predeterminada e idempotencia, y los de `reports` y `blocks`. |
 | Índices TTL | 4 | `passwordResets`, `sessions`, `notices`, `assistantMessages`. |
 | Índices geoespaciales | 1 | `venues.location_2dsphere_status_1`. |
 | Índices parciales | 2 | `paymentCards.userId_1_default_unique` y `bookings.clientId_1_idempotencyKey_1_unique`. |

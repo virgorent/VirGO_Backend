@@ -10,6 +10,7 @@ using VirGo.Api.Dto;
 using VirGo.Api.Paging;
 using VirGo.Application.Common;
 using VirGo.Application.Jobs;
+using VirGo.Application.Providers;
 using VirGo.Domain.Marketplace;
 
 namespace VirGo.Api.Controllers;
@@ -17,7 +18,7 @@ namespace VirGo.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/quotes")]
-public sealed class QuotesController(QuoteHandler handler, IUserRepository users, IQuoteRepository quotes, IVenueRepository venues, IClock clock, IJobPublisher jobs) : ControllerBase
+public sealed class QuotesController(QuoteHandler handler, IUserRepository users, IQuoteRepository quotes, IVenueRepository venues, IProviderRepository providers, IClock clock, IJobPublisher jobs) : ControllerBase
 {
     [HttpPost]
     [Authorize(Roles = "client")]
@@ -51,9 +52,7 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: "La solicitud de cotización es inválida.");
         }
 
-        return result.Quote is null
-            ? NotFound()
-            : Created($"/api/v1/quotes/{result.Quote.Id}", QuoteView.From(result.Quote));
+        return result.Quote is null ? NotFound() : Created($"/api/v1/quotes/{result.Quote.Id}", QuoteView.From(result.Quote));
     }
 
     [HttpGet]
@@ -64,7 +63,9 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         var pageErrors = PageQuery.TryCreate(page, pageSize, out var pageRequest);
         if (pageErrors.Count > 0) return ValidationProblem(pageErrors);
         var ownedVenues = await venues.ListOwnedAsync(userId, cancellationToken);
-        var paged = PagedList.From(await quotes.ListVisibleAsync(userId, ownedVenues.Select(venue => venue.Id).ToArray(), pageRequest, cancellationToken), pageRequest);
+        var provider = await providers.FindByUserAsync(userId, cancellationToken);
+        var targetIds = ownedVenues.Select(venue => venue.Id).Concat(provider is null ? [] : [provider.Id]).ToArray();
+        var paged = PagedList.From(await quotes.ListVisibleAsync(userId, targetIds, pageRequest, cancellationToken), pageRequest);
         return Ok(new { data = paged.Items.Select(QuoteView.From), page = PageQuery.Meta(paged) });
     }
 
@@ -74,13 +75,14 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         var userId = User.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(userId) || !Guid.TryParse(id, out var parsedId)) return NotFound();
         var ownedVenues = await venues.ListOwnedAsync(userId, cancellationToken);
-        var quote = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, ownedVenues.Select(venue => venue.Id).ToArray(), cancellationToken);
+        var provider = await providers.FindByUserAsync(userId, cancellationToken);
+        var targetIds = ownedVenues.Select(venue => venue.Id).Concat(provider is null ? [] : [provider.Id]).ToArray();
+        var quote = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, targetIds, cancellationToken);
         return quote is null ? NotFound() : Ok(QuoteView.From(quote));
     }
 
-    // Hoy solo existen cotizaciones a salón: responde el propietario del salón destino.
     [HttpPost("{id}/response")]
-    [Authorize(Roles = "owner")]
+    [Authorize(Roles = "owner,provider")]
     public async Task<IActionResult> Respond(string id, QuoteResponseRequest? request, CancellationToken cancellationToken)
     {
         var userId = User.FindFirstValue("sub");
@@ -96,9 +98,13 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         }
 
         var ownedVenues = await venues.ListOwnedAsync(userId, cancellationToken);
-        var quote = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, ownedVenues.Select(venue => venue.Id).ToArray(), cancellationToken);
-        if (quote is null || !ownedVenues.Any(venue => venue.Id == quote.TargetId)) return NotFound();
-        if (IsExpired(quote) || quote.Status != "sent") return Conflict();
+        var provider = await providers.FindByUserAsync(userId, cancellationToken);
+        var targetIds = ownedVenues.Select(venue => venue.Id).Concat(provider is null ? [] : [provider.Id]).ToArray();
+        var quote = await quotes.FindVisibleAsync(parsedId.ToString("D"), userId, targetIds, cancellationToken);
+        var ownsTarget = quote is not null && (quote.TargetType == "venue" && User.IsInRole("owner") && ownedVenues.Any(venue => venue.Id == quote.TargetId)
+            || quote.TargetType == "provider" && User.IsInRole("provider") && provider?.Id == quote.TargetId);
+        if (!ownsTarget) return NotFound();
+        if (IsExpired(quote!) || quote!.Status != "sent") return Conflict();
         var answeredAt = clock.UtcNow;
         var updated = await quotes.UpdateAsync(Transition(quote, "answered", new QuoteResponse
         {
@@ -213,9 +219,9 @@ public sealed class QuotesController(QuoteHandler handler, IUserRepository users
         {
             errors["target.id"] = ["El destino debe ser un identificador válido."];
         }
-        if (!string.Equals(request.Target?.Type, "venue", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(request.Target?.Type) || !new[] { "venue", "provider" }.Contains(request.Target.Type, StringComparer.OrdinalIgnoreCase))
         {
-            errors["target.type"] = ["Solo se pueden cotizar salones."];
+            errors["target.type"] = ["El destino debe ser un salón o proveedor publicado."];
         }
         if (string.IsNullOrWhiteSpace(request.EventType) || !AllowedEventTypes.Contains(request.EventType, StringComparer.Ordinal))
         {

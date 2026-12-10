@@ -5,7 +5,7 @@
 | Módulo | `077-delete-reviews-id` |
 | Endpoint | `DELETE /api/v1/reviews/:id` |
 | Versión | 1.0.0 |
-| Estado | Borrador; **requiere decisión** |
+| Estado | Aprobado por ccabrera-dev8 en chat (2026-12-09) |
 | Fecha | 2026-11-05 |
 | Grupo | Reseñas |
 | Fuente | `VirGo-Database/docs/API-HANDOFF.md` §9.10 |

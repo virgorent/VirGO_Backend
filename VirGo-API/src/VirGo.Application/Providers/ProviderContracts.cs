@@ -40,6 +40,9 @@ public interface IGigRepository
     Task AddAsync(Gig gig, CancellationToken cancellationToken = default);
 
     Task UpdateAsync(Gig gig, CancellationToken cancellationToken = default);
+
+    /// <summary>`042`: borra un servicio de la agenda propia; devuelve false si no existe o es ajeno.</summary>
+    Task<bool> DeleteAsync(string id, string providerId, CancellationToken cancellationToken = default);
 }
 
 public interface IReviewReader
