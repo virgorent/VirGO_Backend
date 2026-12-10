@@ -46,10 +46,10 @@ test('integracion contra MongoDB local', {
     await dropTestDb(connection);
   });
 
-  await t.test('crea las 25 colecciones y sus indices', async () => {
+  await t.test('crea las 26 colecciones y sus indices', async () => {
     const plan = await buildPlan(db);
     assert.equal(plan.errors.length, 0);
-    assert.equal(plan.summary.collections, 25);
+    assert.equal(plan.summary.collections, 26);
 
     await applyPlan(db, plan);
 
@@ -66,7 +66,7 @@ test('integracion contra MongoDB local', {
       const indexes = await db.collection(collectionName).listIndexes().toArray();
       secondaryIndexes += indexes.filter((index) => index.name !== '_id_').length;
     }
-    assert.equal(secondaryIndexes, 45);
+    assert.equal(secondaryIndexes, 48);
   });
 
   await t.test('la segunda ejecucion es idempotente', async () => {

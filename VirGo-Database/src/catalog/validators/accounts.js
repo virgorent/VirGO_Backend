@@ -22,6 +22,7 @@ export const usersValidator = jsonSchema(
     phone: string(16),
     providerId: uuid(),
     isVerified: bool(),
+    mfaEnabled: bool(),
     createdAt: date(),
     updatedAt: date(),
     failedLoginCount: int(0),
@@ -81,6 +82,27 @@ export const devicesValidator = jsonSchema('devices', {
   createdAt: date(),
   updatedAt: date()
 }, ['_id', 'userId', 'token', 'platform', 'createdAt', 'updatedAt']);
+
+// 113: retos de verificación en dos pasos por correo. Solo hashes; vencen con TTL.
+const sha256Hex = () => ({ bsonType: 'string', pattern: '^[0-9A-F]{64}$' });
+
+export const mfaChallengesValidator = jsonSchema(
+  'mfaChallenges',
+  {
+    _id: uuid(),
+    userId: uuid(),
+    purpose: enumOf(['login', 'enable']),
+    tokenHash: sha256Hex(),
+    codeHash: sha256Hex(),
+    attempts: int(0, 5),
+    resends: int(0, 3),
+    lastSentAt: date(),
+    expiresAt: date(),
+    createdAt: date()
+  },
+  ['_id', 'userId', 'purpose', 'tokenHash', 'codeHash', 'attempts', 'resends', 'lastSentAt', 'expiresAt', 'createdAt'],
+  { additionalProperties: false }
+);
 
 export const paymentCardsValidator = jsonSchema(
   'paymentCards',

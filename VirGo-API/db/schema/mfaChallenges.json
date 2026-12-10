@@ -1,0 +1,98 @@
+{
+  "collection": "mfaChallenges",
+  "validationLevel": "strict",
+  "validationAction": "error",
+  "validator": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "title": "mfaChallenges",
+      "required": [
+        "_id",
+        "userId",
+        "purpose",
+        "tokenHash",
+        "codeHash",
+        "attempts",
+        "resends",
+        "lastSentAt",
+        "expiresAt",
+        "createdAt"
+      ],
+      "properties": {
+        "_id": {
+          "bsonType": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "userId": {
+          "bsonType": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "purpose": {
+          "bsonType": "string",
+          "enum": [
+            "login",
+            "enable"
+          ]
+        },
+        "tokenHash": {
+          "bsonType": "string",
+          "pattern": "^[0-9A-F]{64}$"
+        },
+        "codeHash": {
+          "bsonType": "string",
+          "pattern": "^[0-9A-F]{64}$"
+        },
+        "attempts": {
+          "bsonType": "int",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "resends": {
+          "bsonType": "int",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "lastSentAt": {
+          "bsonType": "date"
+        },
+        "expiresAt": {
+          "bsonType": "date"
+        },
+        "createdAt": {
+          "bsonType": "date"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "indexes": [
+    {
+      "name": "tokenHash_1_unique",
+      "key": {
+        "tokenHash": 1
+      },
+      "options": {
+        "unique": true
+      }
+    },
+    {
+      "name": "userId_1_purpose_1_unique",
+      "key": {
+        "userId": 1,
+        "purpose": 1
+      },
+      "options": {
+        "unique": true
+      }
+    },
+    {
+      "name": "expiresAt_ttl",
+      "key": {
+        "expiresAt": 1
+      },
+      "options": {
+        "expireAfterSeconds": 0
+      }
+    }
+  ]
+}

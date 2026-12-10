@@ -96,6 +96,11 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-samclisourcebucket-*
                   - !Sub arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-samclisourcebucket-*/*
+              # 908: CloudFormation resuelve {{resolve:ssm:...}} al crear el change set.
+              - Sid: ResolveOriginVerifySecret
+                Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/virgo/prod/Security/OriginVerifySecret
               - Sid: HandTheExecutionRoleToCloudFormation
                 Effect: Allow
                 Action: iam:PassRole
@@ -301,6 +306,37 @@ Resources:
                   - cloudfront:GetCachePolicy
                   - cloudfront:GetResponseHeadersPolicy
                 Resource: '*'
+              # 908 · Distribución de la API con políticas propias y AWS WAF (solo virgo-api-waf).
+              - Sid: ApiDistributionPolicies
+                Effect: Allow
+                Action:
+                  - cloudfront:CreateCachePolicy
+                  - cloudfront:UpdateCachePolicy
+                  - cloudfront:DeleteCachePolicy
+                  - cloudfront:CreateOriginRequestPolicy
+                  - cloudfront:UpdateOriginRequestPolicy
+                  - cloudfront:DeleteOriginRequestPolicy
+                  - cloudfront:GetOriginRequestPolicy
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:cache-policy/*
+                  - !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:origin-request-policy/*
+              - Sid: ApiWebAcl
+                Effect: Allow
+                Action:
+                  - wafv2:CreateWebACL
+                  - wafv2:UpdateWebACL
+                  - wafv2:DeleteWebACL
+                  - wafv2:GetWebACL
+                  - wafv2:TagResource
+                  - wafv2:UntagResource
+                  - wafv2:ListTagsForResource
+                Resource:
+                  - !Sub arn:${AWS::Partition}:wafv2:us-east-1:${AWS::AccountId}:global/webacl/virgo-api-waf/*
+                  - !Sub arn:${AWS::Partition}:wafv2:us-east-1:*:global/managedruleset/*/*
+              - Sid: OriginVerifySecret
+                Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/virgo/prod/Security/OriginVerifySecret
               - Sid: Schedules
                 Effect: Allow
                 Action:
