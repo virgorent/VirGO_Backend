@@ -10,7 +10,7 @@
     <PackageReference Include="AWSSDK.SimpleEmailV2" Version="4.1.1.2" />
     <PackageReference Include="AWSSDK.SQS" Version="4.1.0.4" />
     <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
-    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.16" />
     <PackageReference Include="Scrutor" Version="6.1.0" />
